@@ -51,8 +51,19 @@ function readableLayout(value,size,mobile,settings={},name=''){
  if(value?.quote&&!identityBoxes.some(box=>overlaps(quoteBox,box)))result.quote={...savedQuote,width:mobile?148:245}
  const flowerBox=rectangle(savedFlowers,mobile?142:230,mobile?142:230)
  if(value?.flowers&&![...identityBoxes,rectangle(result.quote,result.quote.width,115)].some(box=>overlaps(flowerBox,box)))result.flowers=savedFlowers
- const candleBox=rectangle(result.candle,mobile?58:88,mobile?58:88)
- if(overlaps(candleBox,identityBoxes[1]))result.candle={x:(p.right-(mobile?25:38))/size.width,y:(p.bottom-30)/size.height,scale:1}
+ const candleSize=mobile?58:88
+ const protectedBoxes=[...identityBoxes,rectangle(result.quote,result.quote.width,115),rectangle(result.flowers,mobile?142:230,mobile?142:230)]
+ const candleIsClear=item=>!protectedBoxes.some(box=>overlaps(rectangle(item,candleSize,candleSize),box))
+ if(!candleIsClear(result.candle)){
+  // Old saved positions may collide with the readable quote after responsive fitting.
+  // Try the free centre first, then scan remaining space without covering text.
+  const candidates=[{x:.5,y:(size.height-65)/size.height,scale:1}]
+  for(let y=size.height-candleSize/2-12;y>=candleSize/2+12;y-=candleSize+12){
+   for(let x=candleSize/2+12;x<=size.width-candleSize/2-12;x+=candleSize+12)candidates.push({x:x/size.width,y:y/size.height,scale:1})
+  }
+  const clear=candidates.find(candleIsClear)
+  if(clear)result.candle=clear
+ }
  result.name.requiredHeight=Math.max(mobile?440:390,nameY+height/2+180,p.bottom+(mobile?110:180))
  return result
 }
