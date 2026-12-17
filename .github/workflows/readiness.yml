@@ -1,0 +1,17 @@
+name: Production readiness
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check database and web application
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --retry 2 --retry-delay 5 --max-time 25 -fsS https://api.vspomin.ai/api/v1/ready/ | jq -e '.status == "ok"'
+          curl --retry 2 --retry-delay 5 --max-time 25 -fsSL https://vspomin.ai/app/ | grep 'id="root"' > /dev/null

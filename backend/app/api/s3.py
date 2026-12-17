@@ -7,7 +7,8 @@ import uuid
 from pathlib import Path
 
 from app.db import get_db
-from app.models import Memorial
+from app.models import Memorial, UserRole
+from app.auth import get_current_user, require_memorial_access
 from app.schemas import PresignedUploadUrlRequest, PresignedUploadUrlResponse
 from app.services.s3_service import get_presigned_upload_url
 from app.config import settings
@@ -20,6 +21,7 @@ async def get_presigned_upload_url_endpoint(
     request: PresignedUploadUrlRequest,
     memorial_id: int = Query(..., description="ID мемориала"),
     db: Session = Depends(get_db),
+    user=Depends(get_current_user),
 ):
     """
     Получить presigned URL для прямой загрузки файла в S3.
@@ -44,6 +46,7 @@ async def get_presigned_upload_url_endpoint(
             detail="Memorial not found"
         )
     
+    require_memorial_access(memorial_id, user, db, min_role=UserRole.EDITOR)
     # Проверка размера файла
     if request.file_size > settings.MAX_UPLOAD_SIZE:
         raise HTTPException(

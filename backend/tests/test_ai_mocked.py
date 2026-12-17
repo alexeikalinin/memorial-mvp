@@ -76,8 +76,10 @@ def test_voice_reply_starts_video_animation(cloned, auth_client, memorial, db_se
         "Я учился в МГУ.", voice_id="test-fish-voice" if cloned else None, provider="fish_audio",
         speed=1.0, pronunciations={}, model=None,
     )
+    signed_url = video_service.await_args.kwargs["image_url"]
+    assert signed_url.startswith(f"https://api.example.test/api/v1/media/portrait/{person.id}/avatar.jpg?ticket=")
     video_service.assert_awaited_once_with(
-        image_url=f"https://api.example.test/api/v1/media/portrait/{person.id}/avatar.jpg",
+        image_url=signed_url,
         script=data["answer"],
         audio_url=f"https://api.example.test{data['audio_url']}",
     )

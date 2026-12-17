@@ -112,6 +112,8 @@ async def animate_photo(
             detail="Media not found"
         )
     
+    from app.auth import require_memorial_access
+    require_memorial_access(media.memorial_id, current_user, db, min_role=UserRole.EDITOR)
     if media.media_type != MediaType.PHOTO:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -127,7 +129,8 @@ async def animate_photo(
     # Providers receive the prepared JPEG, never the original gallery file.
     image_url = f"{(settings.PUBLIC_API_URL or 'http://localhost:8000').rstrip('/')}/api/v1/media/avatar/{media.id}.jpg"
 
-    # Запуск фоновой задачи
+    from app.api.media import signed_media_url
+    image_url = signed_media_url(image_url, f"avatar:{media.id}")
     try:
         task = animate_photo_task.delay(
             media_id=request.media_id,
@@ -345,7 +348,9 @@ async def _avatar_chat_response(
         Memory.status == "approved",
     ).all()
     
-    if not all_memories:
+    from app.services.profile_facts import profile_answer
+    fact = profile_answer(request.question, memorial, request.language)
+    if not all_memories and not fact:
         no_mem_msg = (
             "I don't have any memories yet. Please add some memories so I can answer questions."
             if request.language == "en" else
@@ -367,7 +372,7 @@ async def _avatar_chat_response(
         raise HTTPException(409, "Сохранённый ответ устарел или недоступен. Задайте вопрос снова.")
 
     overview = is_memory_overview_question(request.question)
-    if not overview and saved_speech is None:
+    if not fact and not overview and saved_speech is None:
         # Проверяем, есть ли воспоминания с embeddings
         # Важно: используем новый запрос к БД, чтобы избежать проблем с кэшем сессии
         # Сначала проверяем через прямой SQL запрос
@@ -474,7 +479,9 @@ async def _avatar_chat_response(
     try:
         has_family_context = False
         similar_memories = []
-        if saved_speech is not None:
+        if fact:
+            context_chunks = []
+        elif saved_speech is not None:
             context_chunks = [{
                 "text": saved_speech.content, "memory_id": saved_speech.id,
                 "title": saved_speech.title, "source_memorial_id": request.memorial_id,
@@ -492,27 +499,23 @@ async def _avatar_chat_response(
                     min_score=0.1,
                 )
             except Exception:
-                import logging
                 logging.getLogger(__name__).warning(
                     "Vector search unavailable for memorial %s; using approved DB memories",
                     request.memorial_id, exc_info=True,
                 )
                 similar_memories = []
         
-            print(f"🔍 Found {len(similar_memories)} similar memories for question: '{request.question}'")
-            for i, mem in enumerate(similar_memories):
-                print(f"  {i+1}. Memory ID: {mem.get('memory_id')}, Score: {mem.get('score', 0):.3f}, Title: {mem.get('title', 'N/A')}")
-        
             # ВАЖНО: Всегда получаем полный текст из БД, так как в векторной БД
             # текст может быть обрезанным (например, только 1000 символов в Qdrant payload)
             context_chunks = []
             for mem in similar_memories:
                 memory_id = mem.get("memory_id")
-                source_memorial_id = mem.get("source_memorial_id")
+
                 if memory_id:
                     # Всегда получаем полный текст из БД для гарантии полноты контекста
                     memory = db.query(Memory).filter(Memory.id == memory_id, Memory.status == "approved", Memory.memorial_id.in_(search_memorial_ids)).first()
                     if memory:
+                        source_memorial_id = memory.memorial_id
                         text = memory.content
                         # Добавляем метку, если воспоминание от родственника
                         if source_memorial_id and source_memorial_id != request.memorial_id and source_memorial_id in family_memorial_map:
@@ -534,15 +537,9 @@ async def _avatar_chat_response(
                         print(f"✅ Added context chunk: Memory #{memory.id}, text length: {len(memory.content)} chars")
                     else:
                         print(f"⚠️ Memory {memory_id} not found in database")
-                elif mem.get("text"):
-                    # Fallback: если memory_id нет, используем текст из payload
-                    # (но это не должно происходить в нормальной работе)
-                    context_chunks.append(mem)
-                    print(f"⚠️ Using text from payload (no memory_id): {len(mem.get('text', ''))} chars")
-        
         # A nonempty result can still be stale: include approved entries omitted
         # by top-k/indexing, including newly moderated memories, within a budget.
-        if not overview and saved_speech is None:
+        if not fact and not overview and saved_speech is None:
             included_ids = {chunk.get("memory_id") for chunk in context_chunks}
             remaining = 18000
             for memory in sorted(all_memories, key=lambda item: item.id, reverse=True):
@@ -562,7 +559,7 @@ async def _avatar_chat_response(
                 included_ids.add(memory.id)
                 remaining -= len(piece)
 
-        if not context_chunks:
+        if not context_chunks and not fact:
             print(f"❌ No context chunks after RAG + DB fallback (similar_hits={len(similar_memories)})")
             no_info_msg = (
                 "I can't find information about that in my memories."
@@ -628,7 +625,9 @@ async def _avatar_chat_response(
                 persona_prompt = family_note
 
         # Генерация ответа через OpenAI с улучшенным RAG
-        if saved_speech is not None:
+        if fact:
+            answer, source_ids = fact, ["profile"]
+        elif saved_speech is not None:
             answer = saved_speech.content
             source_ids = [f"memory_{saved_speech.id}"]
         else:
@@ -642,7 +641,7 @@ async def _avatar_chat_response(
         
         # Формируем читаемые источники (язык подписи = язык запроса)
         mem_label = "Memory" if request.language == "en" else "Воспоминание"
-        sources = []
+        sources = [("Memorial profile" if request.language == "en" else "Карточка мемориала")] if fact else []
         for chunk in context_chunks:
             memory_id = chunk.get("memory_id")
             title = chunk.get("title", "")
@@ -712,6 +711,9 @@ async def _avatar_chat_response(
                 cover_media = db.query(Media).filter(Media.id == avatar_source_id).first()
                 if cover_media:
                     public_image_url = f"{(settings.PUBLIC_API_URL or 'http://localhost:8000').rstrip('/')}/api/v1/media/portrait/{memorial.id}/avatar.jpg"
+                    if not memorial.is_public:
+                        from app.api.media import signed_media_url
+                        public_image_url = signed_media_url(public_image_url, f"portrait:{memorial.id}:avatar")
                     # Формируем публичный audio_url для D-ID (нужен абсолютный URL)
                     if audio_url.startswith("/"):
                         public_audio_url = f"{settings.PUBLIC_API_URL}{audio_url}"
@@ -1247,6 +1249,7 @@ async def start_live_avatar_session(
     if not memorial:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Memorial not found")
 
+    require_memorial_access(memorial.id, current_user, db)
     check_live_session_quota(current_user, db)
     increment_live_session_usage(current_user, db)
 

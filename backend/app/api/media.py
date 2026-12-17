@@ -8,6 +8,29 @@ from typing import Optional
 import mimetypes
 
 from app.db import get_db
+from app.auth import get_optional_user, require_memorial_access
+from jose import jwt, JWTError
+from datetime import datetime, timedelta, timezone
+
+
+def signed_media_url(url, resource):
+    token = jwt.encode({"aud": "media-read", "resource": resource,
+                        "exp": datetime.now(timezone.utc) + timedelta(hours=1)},
+                       settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    return f"{url}?ticket={token}"
+
+
+def authorize_media(db, user, memorial_id, ticket, resource):
+    if ticket:
+        try:
+            claims = jwt.decode(ticket, settings.SECRET_KEY, algorithms=[settings.ALGORITHM],
+                                audience="media-read", options={"require_exp": True, "require_aud": True})
+            if claims.get("resource") == resource:
+                return
+        except JWTError:
+            pass
+    require_memorial_access(memorial_id, user, db, allow_public=True)
+
 from app.i18n import get_lang, tr
 from app.models import Media, MediaType, Memorial
 from app.config import settings
@@ -55,11 +78,12 @@ async def get_audio_file(filename: str, lang: str = Depends(get_lang)):
 
 
 @router.get("/avatar/{media_id}.jpg")
-def get_avatar_reference(media_id: int, db: Session = Depends(get_db)):
+def get_avatar_reference(media_id: int, db: Session = Depends(get_db), ticket: Optional[str] = None, user=Depends(get_optional_user)):
     """A provider-neutral reference copy; originals and gallery previews stay intact."""
     media = db.query(Media).filter(Media.id == media_id).first()
     if not media:
         raise HTTPException(status_code=404, detail="Media not found")
+    authorize_media(db, user, media.memorial_id, ticket, f"avatar:{media.id}")
     if media.media_type != MediaType.PHOTO:
         raise HTTPException(status_code=400, detail="Avatar reference must be a photo")
     return _portrait_response(media)
@@ -89,12 +113,13 @@ def _portrait_response(media, crop=None):
 
 
 @router.get("/portrait/{memorial_id}/{kind}.jpg")
-def get_memorial_portrait(memorial_id: int, kind: str, db: Session = Depends(get_db)):
+def get_memorial_portrait(memorial_id: int, kind: str, db: Session = Depends(get_db), ticket: Optional[str] = None, user=Depends(get_optional_user)):
     if kind not in ("cover", "avatar"):
         raise HTTPException(status_code=400, detail="Unknown portrait type")
     memorial = db.query(Memorial).filter(Memorial.id == memorial_id).first()
     if not memorial:
         raise HTTPException(status_code=404, detail="Memorial not found")
+    authorize_media(db, user, memorial_id, ticket, f"portrait:{memorial_id}:{kind}")
     options = memorial.portrait_settings or {}
     selected = options.get("avatar") if kind == "avatar" else None
     media_id = selected.get("media_id") if selected else memorial.cover_photo_id
@@ -105,12 +130,14 @@ def get_memorial_portrait(memorial_id: int, kind: str, db: Session = Depends(get
     return _portrait_response(media, crop)
 
 
-@router.get("/{media_id_path:path}")  # Используем path для поддержки расширений
+@router.get("/{media_id_path}")  # Используем path для поддержки расширений
 async def get_media_file(
     media_id_path: str,  # Может быть "10" или "10.jpg"
     thumbnail: Optional[str] = None,
     db: Session = Depends(get_db),
     lang: str = Depends(get_lang),
+    user=Depends(get_optional_user),
+    ticket: Optional[str] = None,
 ):
     # Извлекаем media_id из пути (убираем расширение если есть)
     media_id_str = media_id_path.split('.')[0]
@@ -134,6 +161,7 @@ async def get_media_file(
             detail=tr(lang, "media_not_found")
         )
 
+    authorize_media(db, user, media.memorial_id, ticket, f"media:{media.id}")
     file_path = _resolve_local_path(media.file_path)
 
     # --- Сначала всегда пробуем локальные файлы (uploads/).
@@ -188,6 +216,8 @@ async def get_media_info(
     media_id: int,
     db: Session = Depends(get_db),
     lang: str = Depends(get_lang),
+    user=Depends(get_optional_user),
+    ticket: Optional[str] = None,
 ):
     """
     Получить информацию о медиа-файле (метаданные).
@@ -199,6 +229,7 @@ async def get_media_info(
             detail=tr(lang, "media_not_found")
         )
     
+    authorize_media(db, user, media.memorial_id, ticket, f"media:{media.id}")
     file_path = _resolve_local_path(media.file_path)
     file_exists = file_path.exists()
     

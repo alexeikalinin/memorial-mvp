@@ -109,7 +109,7 @@ function MemorialPublic() {
         setPhotos(Array.isArray(mediaRes.data) ? mediaRes.data.filter((m) => m.media_type === 'photo') : [])
       } catch (err) {
         if (!cancelled) setAccessDenied([401,403].includes(err.response?.status))
-        if (!cancelled) setError([401, 403].includes(err.response?.status) ? t('public.private_memorial') : err.response?.data?.detail || t('public.not_found'))
+        if (!cancelled) setError([401, 403].includes(err.response?.status) ? t('public.private_memorial') : err.response?.status === 404 ? t('public.not_found') : (lang === 'en' ? 'Cannot load this page right now. Please refresh it in a moment.' : 'Сейчас страницу загрузить не удалось. Попробуйте обновить её чуть позже.'))
       } finally {
         if (!cancelled) setLoading(false)
       }

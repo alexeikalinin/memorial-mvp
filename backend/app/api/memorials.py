@@ -526,7 +526,14 @@ async def get_memorial_media(
     Получить все медиа-файлы мемориала. Публичные мемориалы доступны без авторизации.
     """
     require_memorial_access(memorial_id, current_user, db, allow_public=True)
-    return db.query(Media).filter(Media.memorial_id == memorial_id).all()
+    items = db.query(Media).filter(Media.memorial_id == memorial_id).all()
+    from app.api.media import signed_media_url
+    results = [MediaResponse.model_validate(item) for item in items]
+    for item in results:
+        if not item.file_url and item.media_type in (MediaType.AUDIO, MediaType.VIDEO):
+            base = (settings.PUBLIC_API_URL or "").rstrip("/")
+            item.file_url = signed_media_url(f"{base}/api/v1/media/{item.id}", f"media:{item.id}")
+    return results
 
 
 @router.delete("/{memorial_id}/media/{media_id}", status_code=status.HTTP_204_NO_CONTENT)

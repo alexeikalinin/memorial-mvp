@@ -7,7 +7,8 @@ from typing import List, Optional
 
 from app.config import settings
 from app.db import get_db
-from app.models import Memory, Memorial
+from app.models import Memory, Memorial, UserRole
+from app.auth import get_current_user, require_memorial_access
 from app.services.ai_tasks import (
     get_embedding,
     upsert_memory_embedding,
@@ -72,6 +73,7 @@ async def admin_rebuild_all_embeddings(
 async def recreate_memory_embedding(
     memory_id: int,
     db: Session = Depends(get_db),
+    user=Depends(get_current_user),
 ):
     """
     Пересоздать embedding для воспоминания.
@@ -83,6 +85,7 @@ async def recreate_memory_embedding(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Memory not found"
         )
+    require_memorial_access(memory.memorial_id, user, db, min_role=UserRole.EDITOR)
     
     # Запускаем задачу в фоне
     task = create_memory_embedding_task.delay(
@@ -102,6 +105,7 @@ async def recreate_memory_embedding(
 async def recreate_all_memorial_embeddings(
     memorial_id: int,
     db: Session = Depends(get_db),
+    user=Depends(get_current_user),
 ):
     """
     Пересоздать embeddings для всех воспоминаний мемориала.
@@ -112,6 +116,7 @@ async def recreate_all_memorial_embeddings(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Memorial not found"
         )
+    require_memorial_access(memorial_id, user, db, min_role=UserRole.EDITOR)
     
     memories = db.query(Memory).filter(Memory.memorial_id == memorial_id).all()
     
@@ -137,6 +142,7 @@ async def recreate_all_memorial_embeddings(
 async def delete_memory_embedding_endpoint(
     memory_id: int,
     db: Session = Depends(get_db),
+    user=Depends(get_current_user),
 ):
     """
     Удалить embedding воспоминания из Pinecone.
@@ -148,6 +154,7 @@ async def delete_memory_embedding_endpoint(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Memory not found"
         )
+    require_memorial_access(memory.memorial_id, user, db, min_role=UserRole.EDITOR)
     
     if not memory.embedding_id:
         raise HTTPException(
@@ -177,6 +184,7 @@ async def delete_memory_embedding_endpoint(
 async def get_embeddings_status(
     memorial_id: int,
     db: Session = Depends(get_db),
+    user=Depends(get_current_user),
 ):
     """
     Получить статус embeddings для мемориала.
@@ -188,6 +196,7 @@ async def get_embeddings_status(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Memorial not found"
         )
+    require_memorial_access(memorial_id, user, db, min_role=UserRole.EDITOR)
     
     memories = db.query(Memory).filter(Memory.memorial_id == memorial_id).all()
     

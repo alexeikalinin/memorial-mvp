@@ -1,8 +1,11 @@
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
+import { useLanguage } from '../contexts/LanguageContext'
+
 export default function ProtectedRoute() {
-  const { user, isLoading } = useAuth()
+  const { lang } = useLanguage()
+  const { user, isLoading, sessionUnavailable } = useAuth()
 
   if (isLoading) {
     return (
@@ -19,5 +22,15 @@ export default function ProtectedRoute() {
     return <Navigate to="/login" replace />
   }
 
+  if (!user && sessionUnavailable) {
+    return (
+      <div role="alert" style={{ padding: '2rem', textAlign: 'center' }}>
+        <p>{lang === 'en' ? 'We could not load your account. Please try again.' : 'Не удалось загрузить ваш профиль. Попробуйте ещё раз.'}</p>
+        <button className="btn btn-primary" onClick={() => window.location.reload()}>
+          {lang === 'en' ? 'Try again' : 'Повторить'}
+        </button>
+      </div>
+    )
+  }
   return <Outlet />
 }

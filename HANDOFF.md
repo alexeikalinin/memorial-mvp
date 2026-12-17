@@ -1,3 +1,5 @@
+18.12.2026 — P0 готов к публикации из чистой копии main a44e236. После выкладки проверить /api/v1/ready/, публичную ссылку, чат и вход. Ограничения и результаты см. SESSION_LOG.md.
+
 30.10 LOCAL readiness: hero full dates under portrait/no midword wraps/responsive decoration; tree CSS zoom; mobile date/maiden/editMemory/family/refresh fixes+Expo patch. Front39/build, mobile20/typecheck/lint, doctor20/20, Node24 iOS/Android exports, synthetic browser flows/screens/actions passed. Native Xcode/device/signing pending. mobile/TEST_ON_MAC.md + docs/MOBILE_READINESS_2026-10-30.md. Release preparing isolated /tmp/vspomin-family-release-20261030; private28fixture MUST NOT publish; rootdirty do not push wholesale. See SESSION_LOG.md.
 
 30.10 family release prepared: familyblocks/background/followups/defaultmother/fullscreen+mobilefallback/version3 migration;37front+build+treeLint passed, mobile17tests/typecheck/lintpassed. Private28snapshot excluded. Deploy/liveQA pending. SESSION_LOG.md.

@@ -36,6 +36,8 @@ async function waitForHeroFonts() {
 function Home() {
   const [memorials, setMemorials] = useState([])
   const [search,setSearch] = useState('')
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
   const [loading, setLoading] = useState(true)
   const [heroFontsReady, setHeroFontsReady] = useState(false)
   const [showTutorial, setShowTutorial] = useState(false)
@@ -53,19 +55,19 @@ function Home() {
   }, [])
 
   useEffect(() => {
+    let active = true
+    setLoadFailed(false)
     setLoading(true)
     memorialsAPI
       .list(lang)
-      .then((res) => setMemorials(Array.isArray(res.data) ? res.data : []))
-      .catch((err) => {
-        console.error('Error loading memorials:', err)
-        setMemorials([])
-      })
-      .finally(() => setLoading(false))
-  }, [lang])
+      .then((res) => active && setMemorials(Array.isArray(res.data) ? res.data : []))
+      .catch(() => { if (active) setLoadFailed(true) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [lang, retry])
 
   const nonDemoMemorials = memorials.filter((m) => !m.is_demo_seed)
-  const isFirstTimeUser = !loading && nonDemoMemorials.length === 0
+  const isFirstTimeUser = !loading && !loadFailed && nonDemoMemorials.length === 0
 
   const ru = lang !== 'en'
   const pricingCards = [
@@ -265,7 +267,7 @@ function Home() {
         <div ref={homeContentRef} id="home-memorials-panel" className="home-content">
           <div className="section-header">
             <h2 className="section-title">{t('home.section_title')}</h2>
-            {!loading && memorials.length > 0 && (
+            {!loading && !loadFailed && memorials.length > 0 && (
               <span className="section-count">
                 {t('home.count_label', { n: nonDemoMemorials.length })}
               </span>
@@ -273,8 +275,13 @@ function Home() {
           </div>
 
           <label style={{display:"block",marginBottom:20}}>{ru?'Поиск по имени или девичьей фамилии':'Search by name or birth surname'}<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder={ru?'Например, Светлана Бахар':'Name or birth surname'} /></label>
-          {!loading && search.trim() && !nonDemoMemorials.some(m=>matchesMemorial(m,search)) && <p role="status">{ru?'Ничего не найдено':'No results'}</p>}
-          {loading ? (
+          {!loading && !loadFailed && search.trim() && !nonDemoMemorials.some(m=>matchesMemorial(m,search)) && <p role="status">{ru?'Ничего не найдено':'No results'}</p>}
+          {loadFailed ? (
+            <div role="alert">
+              <p>{ru ? 'Не удалось загрузить семейные страницы. Попробуйте ещё раз.' : 'Family pages could not be loaded. Please try again.'}</p>
+              <button className="btn btn-primary" onClick={() => setRetry(n => n + 1)}>{ru ? 'Повторить' : 'Try again'}</button>
+            </div>
+          ) : loading ? (
             <div className="loading" />
           ) : (
             <>

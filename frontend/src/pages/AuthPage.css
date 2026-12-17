@@ -265,3 +265,10 @@
 }
 
 .auth-brand { width: min(100%, 220px); margin: 0 auto 24px; }
+
+.auth-card .auth-subtitle {
+  color: #eeeaf5;
+  margin-top: 1rem;
+  font-size: 1rem;
+  line-height: 1.55;
+}
