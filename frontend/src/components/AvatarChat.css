@@ -1517,3 +1517,6 @@
   .avatar-chat .chat-header--minimal .header-controls { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
   .avatar-chat .chat-header--minimal .chat-voice-toggle { margin-right: auto; }
 }
+.avatar-chat .welcome-message .first-question-hint { font: 500 1.04rem/1.45 var(--font-sans); text-transform:none; letter-spacing:normal; }
+.avatar-chat--fullscreen .first-more summary { color:#ffe4b9; }
+.avatar-chat .chat-input-form .send-btn { min-height:46px; font-size:1rem; }

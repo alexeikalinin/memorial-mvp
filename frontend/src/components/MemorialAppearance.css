@@ -76,3 +76,25 @@
 .appearance-edit-name,.appearance-edit-dates{box-sizing:content-box}
 
 .appearance-stage:not(.appearance-mobile) .appearance-item{left:var(--item-x);top:var(--item-y);transform:translate(-50%,-50%) scale(var(--item-scale))}
+
+.layout .memorial-detail .memorial-hero:has(.appearance-inline-editor) { margin-bottom: 12px; }
+.memorial-detail .appearance-inline-editor { touch-action:pan-y; }
+.decor-panel { padding:clamp(12px,2vw,24px); background:#f6eee2; border:1px solid #dac9b2; border-radius:16px; margin-bottom:20px; color:#513b29; }
+.decor-panel h3 { font: 500 1.65rem/1.25 var(--font-serif); }
+.decor-panel p { font-size:1.04rem; line-height:1.55; margin:8px 0 16px; }
+.decor-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; }
+.decor-grid button { display:grid; grid-template-rows:104px 1fr; align-items:center; gap:9px; padding:4px 4px 10px; cursor:pointer; font:500 1rem/1.3 var(--font-sans); color:#553622; background:#fffaf4; border:2px solid transparent; border-radius:13px; overflow-wrap:anywhere; }
+.decor-grid button[aria-pressed=true] { border-color:#834b27; background:#784625; color:white; }
+.decor-grid button:hover { border-color:#ad7951; }
+.decor-sample { display:flex; align-items:center; justify-content:center; width:100%; height:104px; background:radial-gradient(ellipse at 60% 70%,#634931,#2e231d 82%); border-radius:9px; overflow:hidden; }
+.decor-sample .appearance-flower-sprite { width:68%; max-width:110px; flex:none; }
+.decor-sample .appearance-candle-sprite { height:auto; width:50%; max-width:82px; margin-left:-21%; flex:none; }
+.decor-sample .appearance-candle-sprite:only-child { margin:0; width:80%; max-width:100px; }
+.decor-panel summary,.story-options summary,.first-more summary { padding:14px 0; font-size:1.06rem; color:#70421e; cursor:pointer; }
+.decor-panel .appearance-editor-bar { position:static; font-size:1rem; box-shadow:none; margin-bottom:14px; padding:8px; }
+.decor-panel .appearance-editor-bar :is(button,input,select) { min-height:44px; font-size:1rem; max-width:100%; }
+.decor-panel .appearance-selection-tabs,.decor-panel .appearance-color-control,.decor-actions,.story-buttons,.story-saved { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.decor-panel .appearance-color-control button { width:44px; }
+.decor-actions .btn { font-size:1.04rem; white-space:normal; min-height:48px; }
+@media(max-width:600px){.decor-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .decor-actions .btn { width:100%; }}
+@media(prefers-reduced-motion:reduce){.appearance-sprite-flame { animation:none; }}

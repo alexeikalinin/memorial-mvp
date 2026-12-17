@@ -17,7 +17,7 @@ function formatApiDetail(err) {
   return String(d)
 }
 
-function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canModerate = false, pendingMemories = [], pendingLoading = false, onApprove, onReject, tourActive, showForm, setShowForm }) {
+function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canModerate = false, pendingMemories = [], pendingLoading = false, onApprove, onReject, tourActive, showForm, setShowForm, active, onConversation }) {
   const { lang, t } = useLanguage()
   const locale = lang === 'en' ? 'en-US' : 'ru-RU'
   const [showPending, setShowPending] = useState(false)
@@ -42,7 +42,14 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
   const [textCopied, setTextCopied] = useState(false)
 
   // Аудио-транскрипция
-  const [showAudio, setShowAudio] = useState(false)
+  const en = lang === 'en'
+  const [voiceError, setVoiceError] = useState('')
+  const [seconds, setSeconds] = useState(0)
+  const [requesting, setRequesting] = useState(false)
+  const [review, setReview] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const requestId = useRef(0)
+  const story = useRef(null)
   const [isRecording, setIsRecording] = useState(false)
   const [audioBlob, setAudioBlob] = useState(null)
   const [audioUrl, setAudioUrl] = useState(null)
@@ -50,7 +57,28 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
   const mediaRecorderRef = useRef(null)
   const chunksRef = useRef([])
 
-  useEffect(() => () => releaseRecorder(mediaRecorderRef.current), [])
+  useEffect(() => () => {
+    requestId.current++
+    releaseRecorder(mediaRecorderRef.current)
+  }, [])
+  useEffect(() => {
+    if (active && showForm) return
+    requestId.current++
+    setRequesting(false)
+    if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop()
+  }, [active, showForm])
+  useEffect(() => {
+    if (!isRecording) return
+    const pauseCapture = () => {
+      if (document.hidden && mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop()
+    }
+    document.addEventListener('visibilitychange', pauseCapture)
+    const timer = setInterval(() => setSeconds(s => s + 1), 1000)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', pauseCapture)
+    }
+  }, [isRecording])
   useEffect(() => () => { if (audioUrl) URL.revokeObjectURL(audioUrl) }, [audioUrl])
 
   useEffect(() => {
@@ -80,67 +108,71 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
   }, [debouncedQuery, loadMemories])
 
   const startRecording = async () => {
+    const attempt = ++requestId.current
+    setRequesting(true)
+    setVoiceError('')
+    let stream
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (attempt !== requestId.current) {
+        stream.getTracks().forEach(track => track.stop())
+        return
+      }
       const recorder = createAudioRecorder(stream)
       chunksRef.current = []
-      recorder.ondataavailable = (e) => chunksRef.current.push(e.data)
+      recorder.ondataavailable = e => chunksRef.current.push(e.data)
       recorder.onstop = () => {
-        const blob = recordingBlob(chunksRef.current, recorder)
-        setAudioBlob(blob)
-        setAudioUrl(URL.createObjectURL(blob))
-        stream.getTracks().forEach((t) => t.stop())
+        stream.getTracks().forEach(track => track.stop())
+        setIsRecording(false)
+        mediaRecorderRef.current = null
+        acceptAudio(recordingBlob(chunksRef.current, recorder))
       }
       recorder.start()
       mediaRecorderRef.current = recorder
+      setSeconds(0)
       setIsRecording(true)
     } catch {
-      alert(t('memoryList.mic_denied'))
+      stream?.getTracks().forEach(track => track.stop())
+      if (attempt === requestId.current) setVoiceError(en ? 'Allow microphone access, choose a recording or type below.' : 'Разрешите доступ к микрофону, выберите готовую запись или напишите историю ниже.')
+    } finally {
+      if (attempt === requestId.current) setRequesting(false)
     }
   }
 
-  const stopRecording = () => {
-    if (mediaRecorderRef.current?.state === 'recording') mediaRecorderRef.current.stop()
-    setIsRecording(false)
-  }
-
-  const handleAudioFileSelect = (e) => {
-    const file = e.target.files[0]
+  const acceptAudio = file => {
     if (!file) return
+    if (!file.size || file.size > 25 * 1024 * 1024) {
+      setVoiceError(en ? 'Choose a non-empty recording up to 25 MB.' : 'Нужна непустая запись размером до 25 МБ.')
+      return
+    }
+    setVoiceError('')
     setAudioBlob(file)
     setAudioUrl(URL.createObjectURL(file))
-  }
-
-  const handleTranscribe = async () => {
-    if (!audioBlob) return
-    setTranscribing(true)
-    try {
-      const file = audioBlob instanceof File
-        ? audioBlob
-        : recordingFile(audioBlob)
-      const response = await aiAPI.transcribe(file, lang, { memorialId })
-      const text = response.data.text
-      setFormData((prev) => ({
-        ...prev,
-        content: prev.content ? prev.content + '\n\n' + text : text,
-      }))
-      setShowAudio(false)
-      setAudioBlob(null)
-      setAudioUrl(null)
-    } catch (err) {
-      alert(err.response?.data?.detail || t('memoryList.transcribe_error'))
-    } finally {
-      setTranscribing(false)
-    }
   }
 
   const resetAudio = () => {
     setAudioBlob(null)
     setAudioUrl(null)
-    if (isRecording) {
-      releaseRecorder(mediaRecorderRef.current)
-      mediaRecorderRef.current = null
-      setIsRecording(false)
+    setVoiceError('')
+  }
+
+  const handleTranscribe = async () => {
+    if (!audioBlob || transcribing) return
+    setTranscribing(true)
+    setVoiceError('')
+    try {
+      const file = audioBlob instanceof File ? audioBlob : recordingFile(audioBlob)
+      const response = await aiAPI.transcribe(file, lang, { memorialId })
+      const text = response.data.text?.trim()
+      if (!text) throw new Error('Empty transcript')
+      setFormData(prev => ({ ...prev, content: [prev.content, text].filter(Boolean).join('\n\n') }))
+      setReview(true)
+      resetAudio()
+      requestAnimationFrame(() => story.current?.scrollIntoView({ block: 'center' }))
+    } catch {
+      setVoiceError(en ? 'Could not recognize speech. Try again or choose another recording.' : 'Не удалось распознать речь. Повторите попытку или выберите другую запись.')
+    } finally {
+      setTranscribing(false)
     }
   }
 
@@ -197,6 +229,7 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (submitting || isRecording || requesting || transcribing || audioBlob || !formData.content.trim()) return
     setSubmitting(true)
     try {
       const submitData = {
@@ -205,7 +238,10 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
       }
       await memorialsAPI.createMemory(memorialId, submitData)
       setFormData({ title: '', content: '', event_date: '' })
+      setSearchQuery('')
       setShowForm(false)
+      setSaved(true)
+      setReview(false)
       await loadMemories(debouncedQuery)
       if (onReload) onReload()
     } catch (err) {
@@ -217,8 +253,56 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
 
   return (
     <div className="memory-list">
+      {saved && !showForm && <div className="story-saved" role="status">
+        <span>{en ? 'Memory saved' : 'Воспоминание сохранено'}</span>
+        <button type="button" className="btn btn-primary" onClick={onConversation}>{en ? 'Ask AI about the stories' : 'Спросить ИИ о воспоминаниях'}</button>
+      </div>}
       {showForm && (
         <form onSubmit={handleSubmit} className="memory-form">
+          <section className="story-recorder">
+            <h3>{en ? 'Tell a story or write it below' : 'Расскажите историю или напишите её ниже'}</h3>
+            {!audioBlob ? <>
+              <p>{en ? 'For example, what did you enjoy doing together?' : 'Например, что вы любили делать вместе?'}</p>
+              {isRecording ? <button className="btn recording-stop" type="button" onClick={() => mediaRecorderRef.current?.stop()}>
+                {en ? 'Stop recording' : 'Остановить запись'} · {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+              </button> : <div className="story-buttons">
+                <button type="button" className="btn btn-primary" disabled={requesting || submitting} onClick={startRecording}>
+                  {requesting ? (en ? 'Allow microphone access' : 'Разрешите доступ к микрофону') : (en ? 'Start recording' : 'Начать запись')}
+                </button>
+                <label className="story-upload">{en ? 'Choose audio' : 'Выбрать аудиофайл'}
+                  <input type="file" accept="audio/*,.m4a,.mp4,.webm" disabled={requesting || submitting}
+                    onChange={e => { acceptAudio(e.target.files[0]); e.target.value = '' }} />
+                </label>
+              </div>}
+            </> : <>
+              <audio controls src={audioUrl} />
+              <p>{en ? 'Speech recognition sends this audio for processing. Only the text will be saved as a memory.' : 'Для распознавания запись отправится на обработку. В воспоминаниях сохранится только текст.'}</p>
+              <div className="story-buttons">
+                <button type="button" className="btn btn-primary" onClick={handleTranscribe} disabled={transcribing}>
+                  {transcribing ? t('memoryList.transcribing') : (en ? 'Turn into text' : 'Перевести в текст')}
+                </button>
+                <button type="button" className="btn btn-secondary" disabled={transcribing} onClick={resetAudio}>{en ? 'Discard recording' : 'Убрать запись'}</button>
+              </div>
+            </>}
+            {voiceError && <p role="alert">{voiceError}</p>}
+            {review && <p role="status">{en ? 'Review the text below before saving.' : 'Проверьте текст ниже и нажмите «Сохранить».'}</p>}
+          </section>
+          <div className="form-group">
+            <label htmlFor="content">{t('memoryList.memory_text_label')}</label>
+            <textarea
+              id="content" ref={story}
+              value={formData.content}
+              onChange={(e) =>
+                setFormData({ ...formData, content: e.target.value })
+              }
+              rows="5"
+              required
+              placeholder={t('memoryList.memory_content_ph')}
+            />
+          </div>
+
+          <details className="story-options">
+            <summary>{en ? 'Add a title or date' : 'Добавить название или дату'}</summary>
           <div className="form-group">
             <label htmlFor="title">{t('memoryList.title_optional')}</label>
             <input
@@ -232,81 +316,6 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
             />
           </div>
           <div className="form-group">
-            <label htmlFor="content">{t('memoryList.memory_text_label')}</label>
-            <textarea
-              id="content"
-              value={formData.content}
-              onChange={(e) =>
-                setFormData({ ...formData, content: e.target.value })
-              }
-              rows="6"
-              required
-              placeholder={t('memoryList.memory_content_ph')}
-            />
-          </div>
-
-          {/* Аудио-транскрипция */}
-          <div className="audio-transcribe-section">
-            <button
-              type="button"
-              className="btn-audio-toggle"
-              onClick={() => { setShowAudio(!showAudio); resetAudio() }}
-            >
-              🎙️ {showAudio ? t('memoryList.voice_hide') : t('memoryList.voice_show')}
-            </button>
-
-            {showAudio && (
-              <div className="audio-controls">
-                <p className="audio-hint">
-                  {t('memoryList.audio_hint')}
-                </p>
-                <div className="audio-buttons">
-                  {!audioBlob && (
-                    <>
-                      {!isRecording ? (
-                        <button type="button" className="btn-record" onClick={startRecording}>
-                          🔴 {t('memoryList.record_start')}
-                        </button>
-                      ) : (
-                        <button type="button" className="btn-record recording" onClick={stopRecording}>
-                          ⏹️ {t('memoryList.record_stop')}
-                        </button>
-                      )}
-                      <label className="btn-upload-audio">
-                        📁 {t('memoryList.upload_audio')}
-                        <input
-                          type="file"
-                          accept="audio/*"
-                          onChange={handleAudioFileSelect}
-                          style={{ display: 'none' }}
-                        />
-                      </label>
-                    </>
-                  )}
-                  {audioBlob && (
-                    <div className="audio-preview">
-                      <audio controls src={audioUrl} className="audio-player-small" />
-                      <div className="audio-preview-actions">
-                        <button
-                          type="button"
-                          className="btn btn-primary"
-                          onClick={handleTranscribe}
-                          disabled={transcribing}
-                        >
-                          {transcribing ? `⏳ ${t('memoryList.transcribing')}` : `✍️ ${t('memoryList.transcribe_btn')}`}
-                        </button>
-                        <button type="button" className="btn btn-secondary" onClick={resetAudio}>
-                          {t('memoryList.delete')}
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="form-group">
             <label htmlFor="event_date">{t('memoryList.when_optional')}</label>
             <input
               type="date"
@@ -317,10 +326,11 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
               }
             />
           </div>
+          </details>
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={submitting}
+            disabled={submitting || requesting || isRecording || transcribing || !!audioBlob || !formData.content.trim()}
           >
             {submitting ? t('memoryList.saving') : t('memoryList.save')}
           </button>

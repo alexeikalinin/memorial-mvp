@@ -15,7 +15,7 @@ import AvatarChat from '../components/AvatarChat'
 import FamilyTree from '../components/FamilyTree'
 import OwnershipTransferPanel from '../components/OwnershipTransferPanel'
 import LifeTimeline from '../components/LifeTimeline'
-import OnboardingTour, { ONBOARDING_STORAGE_KEY } from '../components/OnboardingTour'
+import OnboardingTour from '../components/OnboardingTour'
 import { buildContributeInviteUrl } from '../utils/inviteUrl'
 import { formatDateWithDots, dateCursorPosition, parseDateFieldForSubmit } from '../utils/dateInput'
 import { MemorialComposition, MemorialAppearanceEditor } from '../components/MemorialAppearance'
@@ -40,6 +40,8 @@ function MemorialDetail() {
   const [showTour, setShowTour] = useState(false)
   const [portraitEditor, setPortraitEditor] = useState(null)
   const [editing, setEditing] = useState(false)
+  const [appearanceControls, setAppearanceControls] = useState(null)
+  const [previousLook, setPreviousLook] = useState()
   const [showAppearance, setShowAppearance] = useState(false)
   const [signs, setSigns] = useState(null)
   const [showSignsJournal, setShowSignsJournal] = useState(false)
@@ -99,6 +101,8 @@ function MemorialDetail() {
     setMountedTabs(new Set(['media']))
     setActiveTab('media')
     setComposing(false)
+    setPreviousLook(undefined)
+    setShowAppearance(false)
     setQrBlobUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev)
       return null
@@ -116,14 +120,8 @@ function MemorialDetail() {
     }
   }, [id, searchParams])
 
-  useEffect(() => {
-    if (!location.state?.justCreated) return
-    let alreadyDone = false
-    try { alreadyDone = localStorage.getItem(ONBOARDING_STORAGE_KEY) === '1' } catch { /* Storage unavailable. */ }
-    if (alreadyDone) return
-    const timer = setTimeout(() => setShowTour(true), 500)
-    return () => clearTimeout(timer)
-  }, [location.state])
+  const [showWelcome, setShowWelcome] = useState(!!location.state?.justCreated)
+  useEffect(() => { setShowWelcome(!!location.state?.justCreated) }, [id, location.state])
 
   const handleTabClick = (tab) => {
     setActiveTab(tab)
@@ -502,8 +500,15 @@ function MemorialDetail() {
           </div>
         </div>
         {!showAppearance && <MemorialComposition name={memorialName(memorial)} dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')} settings={memorial.appearance_settings} lang={lang} candleLit={!!signs?.candle_lit} contributors={signs?.items?.filter(e => e.kind === 'candle') || []} />}
-      {showAppearance && canEdit && <MemorialAppearanceEditor name={memorialName(memorial)} dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')} settings={memorial.appearance_settings} lang={lang} onClose={() => setShowAppearance(false)} onSave={async appearance_settings => { const response = await memorialsAPI.update(id, { appearance_settings }); setMemorial(previous => ({ ...previous, appearance_settings: response.data.appearance_settings })) }} />}</div>
+      {showAppearance && canEdit && <MemorialAppearanceEditor controls={appearanceControls} previous={previousLook} name={memorialName(memorial)} dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')} settings={memorial.appearance_settings} lang={lang} onClose={() => setShowAppearance(false)} onSave={async appearance_settings => { const response = await memorialsAPI.update(id, { appearance_settings }); setPreviousLook(memorial.appearance_settings ?? null); setMemorial(previous => ({ ...previous, appearance_settings: response.data.appearance_settings })) }} />}</div>
 
+      <div ref={setAppearanceControls} />
+      {showWelcome && <div className="story-saved">
+        <span>{location.state?.familyRequestPending ? (lang === 'en' ? 'Page created. Relationship awaiting approval.' : 'Страница создана. Родственная связь ждёт подтверждения.') :
+          (lang === 'en' ? 'Page created. Start with a photo or tell a story.' : 'Страница создана. Добавьте фото или расскажите первую историю.')}</span>
+        <button type="button" className="btn btn-secondary" onClick={() => { setShowWelcome(false); setShowTour(true) }}>{lang === 'en' ? 'Show me how' : 'Показать, как пользоваться'}</button>
+        <button type="button" className="btn" onClick={() => setShowWelcome(false)}>{lang === 'en' ? 'Close' : 'Закрыть'}</button>
+      </div>}
       <MemorialActions active={composing && activeTab === 'memories' ? 'add' : activeTab}
         onSelect={selectSection} canAdd={canEdit} pending={isActualOwner ? pendingMemories.length : 0}>
         <details className="memory-more">
@@ -689,7 +694,7 @@ function MemorialDetail() {
         )}
         {mountedTabs.has('memories') && (
           <div style={{ display: activeTab === 'memories' ? 'block' : 'none' }}>
-            <MemoryList memorialId={id} memorialName={memorialName(memorial)} onReload={loadMemorial} canEdit={canEdit} canModerate={isActualOwner} pendingMemories={pendingMemories} pendingLoading={pendingMemoriesLoading} onApprove={handleApproveMemory} onReject={handleRejectMemory} tourActive={showTour} showForm={composing && canEdit} setShowForm={setComposing} />
+            <MemoryList key={id} active={activeTab === 'memories'} onConversation={() => selectSection('chat')} memorialId={id} memorialName={memorialName(memorial)} onReload={loadMemorial} canEdit={canEdit} canModerate={isActualOwner} pendingMemories={pendingMemories} pendingLoading={pendingMemoriesLoading} onApprove={handleApproveMemory} onReject={handleRejectMemory} tourActive={showTour} showForm={composing && canEdit} setShowForm={setComposing} />
           </div>
         )}
         {mountedTabs.has('chat') && (

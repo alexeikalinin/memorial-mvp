@@ -76,6 +76,7 @@ function AvatarChat({ memorialId, coverPhotoId, memorialName, onMessageSent, por
   const [messages, setMessages] = useState([])
   const [speechStyle, setSpeechStyle] = useState('natural')
   const [revoiceBusy, setRevoiceBusy] = useState(false)
+  const questionField = useRef(null)
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [includeAudio, setIncludeAudio] = useState(false)
@@ -561,6 +562,8 @@ function AvatarChat({ memorialId, coverPhotoId, memorialName, onMessageSent, por
 
   const handleSuggestedQuestion = (question) => {
     setInput(question)
+    questionField.current?.focus()
+    questionField.current?.scrollIntoView({ block: 'nearest' })
   }
 
   const handleClearHistory = () => {
@@ -859,20 +862,20 @@ function AvatarChat({ memorialId, coverPhotoId, memorialName, onMessageSent, por
       <div className="chat-messages">
         {messages.length === 0 && (
           <div className="welcome-message">
-            <p>{t('chat.welcome_intro')}</p>
+            <p>{localText('ИИ отвечает по карточке и воспоминаниям. Он может ошибаться.', 'AI uses the profile and memories. It can make mistakes.')}</p>
             <div className="suggested-questions">
-              <p className="suggested-label">{t('chat.suggested_label')}</p>
+              <p className="first-question-hint">{localText('Выберите вопрос или напишите свой. Затем нажмите «Отправить».', 'Choose a question or write your own, then press Send.')}</p>
               <div className="suggested-list">
-                {t('chat.questions').map((q, i) => (
-                  <button
-                    key={i}
-                    className="suggested-btn"
-                    onClick={() => handleSuggestedQuestion(q)}
-                  >
-                    {q}
-                  </button>
-                ))}
+                {[localText('Как тебя зовут?', 'What is your name?'), localText('Расскажи о себе', 'Tell me about yourself')].map(q =>
+                  <button type="button" key={q} className="suggested-btn" disabled={loading || disabled || chatBlocked} onClick={() => handleSuggestedQuestion(q)}>{q}</button>
+                )}
               </div>
+              <details className="first-more">
+                <summary>{localText('Ещё вопросы', 'More questions')}</summary>
+                <div className="suggested-list">
+                  {t('chat.questions').map(q => <button key={q} type="button" className="suggested-btn" disabled={loading || disabled || chatBlocked} onClick={() => handleSuggestedQuestion(q)}>{q}</button>)}
+                </div>
+              </details>
             </div>
           </div>
         )}
@@ -992,7 +995,7 @@ function AvatarChat({ memorialId, coverPhotoId, memorialName, onMessageSent, por
           onChange={(e) => setInput(e.target.value)}
           placeholder={t('chat.placeholder')}
           disabled={loading || disabled || chatBlocked}
-          className="chat-input"
+          ref={questionField} aria-label={t('chat.placeholder')} className="chat-input"
         />
         <button
           type="submit"

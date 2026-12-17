@@ -229,3 +229,52 @@
     width: 100%;
   }
 }
+
+.layout .memorial-create { padding: clamp(16px,4vw,48px) 12px; }
+.memorial-create .memorial-create-header { margin-bottom: 20px; }
+.memorial-create .memorial-create-header p, .memorial-form .creation-privacy p {
+  color: #594638; font-size: 1.08rem; line-height: 1.5;
+}
+.memorial-create .memorial-form { padding: clamp(14px,4vw,30px); }
+.memorial-form fieldset { min-width: 0; }
+.memorial-form .gender-choice { border: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.gender-choice legend { font-weight: 600; margin-bottom: 10px; }
+.memorial-form .gender-choice label, .kin-shortcuts button {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  min-height:50px; border:1px solid #ba9c7d; border-radius:10px;
+  background:#fffcf8; color:#553722; font-size:1.05rem; cursor:pointer;
+}
+.memorial-form .gender-choice label:has(:checked), .kin-shortcuts button[aria-pressed=true] {
+  background:#754422; color:white;
+}
+.memorial-form :is(input[type=checkbox],input[type=radio]), .ft-link-form .ft-checkbox input { width:21px; height:21px; flex:none; accent-color:#714727; }
+.memorial-form .create-optional, .creation-privacy { margin: 18px 0; }
+.creation-privacy { padding:14px; background:#f6efe5; border-radius:12px; }
+.creation-privacy p { margin: 6px 0 0; }
+.create-optional summary,.kin-help summary { color:#70401d; cursor:pointer; padding:14px 0; font-size:1.05rem; line-height:1.45; }
+.layout :is(.ft-link-form,.memorial-form) :is(input:not([type=checkbox],[type=radio]),select,textarea,.btn,.checkbox-label,.ft-checkbox,.ft-flow-modes button) {
+  font-size:1.075rem; min-height:48px; white-space:normal; min-width:0; max-width:100%;
+}
+.layout .memorial-form .form-group label, .layout .ft-link-form label { font-size:1.05rem; color:#513b29; }
+.layout .memorial-form .checkbox-label { display:flex; align-items:center; gap:10px; }
+.kin-shortcuts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr)); gap:8px; margin:10px 0 16px; }
+.kin-shortcuts button { padding:8px; line-height:1.3; overflow-wrap:anywhere; }
+.layout .ft-link-form { scroll-margin-top:125px; overflow-wrap:anywhere; }
+.ft-link-form h4 { margin:20px 0 10px; font-size:1.15rem; }
+.layout .ft-link-form :is(.form-hint,.ft-link-sentence,.ft-search-result button) { font-size:1.04rem; line-height:1.45; color:#533723; }
+@media(max-width:540px){
+  .layout .ft-link-form .ft-flow-modes { display:grid; grid-template-columns:1fr; }
+  .layout .memorial-form .form-actions { display:grid; grid-template-columns:1fr; }
+  .layout .memorial-form .form-actions button { width:100%; }
+}
+.layout .memorial-form .checkbox-label, .layout .memorial-form .checkbox-label span,
+.layout .memory-form .form-group label, .layout .memory-form .story-upload,
+.layout .ft-link-form .form-group label {
+  text-transform:none; letter-spacing:normal; color:#523724; font-size:1.05rem;
+}
+.layout .ft-link-form .ft-flow-modes button[aria-pressed=true] { color:white; background:#754422; }
+.layout .ft-link-form h4 { font:600 1.1rem/1.45 var(--font-sans); }
+.layout .memorial-form .form-group { margin-bottom:16px; }
+.layout .memorial-form .checkbox-label input[type=checkbox] { width:21px; height:21px; }
+.layout .memorial-form .create-optional summary { padding:8px 0; }
+.layout .memorial-form .creation-privacy { padding:10px 14px; margin:10px 0; }

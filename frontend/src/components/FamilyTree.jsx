@@ -449,6 +449,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
   const canvasRef = useRef(null)
   const [layoutZoom] = useState(() => typeof CSS !== 'undefined' && CSS.supports('zoom', '1'))
 
+  const [memorialTitle, setMemorialTitle] = useState('')
   const [graphData,    setGraphData]    = useState(null)
   const [relationships, setRelationships] = useState([])
   const [loading,      setLoading]      = useState(true)
@@ -479,7 +480,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
   const [requestBusy, setRequestBusy] = useState(null)
   const selectedNode = getSelectedFamilyNode(graphData, selectedId, memorialId)
   const sourceId = selectedNode?.memorial_id ?? memorialId
-  const sourceName = selectedNode?.name || graphData?.nodes?.find(n => sid(n.memorial_id) === sid(memorialId))?.name || ''
+  const sourceName = selectedNode?.name || graphData?.nodes?.find(n => sid(n.memorial_id) === sid(memorialId))?.name || memorialTitle || ''
   const sourceCanEdit = sid(sourceId) === sid(memorialId) ? canEdit : selectedEditable.id === sid(sourceId) && selectedEditable.allowed
   const selectedRelations = useMemo(() => getSelectedFamilyRelations(graphData, sourceId), [graphData, sourceId])
   const relationName = (type, node) => type === 'custom' ? text('Другая связь', 'Other relationship') : kinshipName(type, node, lang)
@@ -513,7 +514,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
     return () => { active = false; clearTimeout(timer) }
   }, [searchQuery, showAddForm, flowMode, sourceId, lang])
   useEffect(() => {
-    if (showAddForm) linkFormRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    if (showAddForm) linkFormRef.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' })
   }, [showAddForm])
   useEffect(() => {
     let active = true
@@ -592,6 +593,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
         familyAPI.getRelationships(memorialId),
         memorialsAPI.get(memorialId).catch(() => null),
       ])
+      setMemorialTitle(memRes?.data?.name || '')
       const graph = fullRes.data
       setGraphData(graph)
       if (scopeInitializedForRef.current !== memorialId) {
@@ -1130,7 +1132,11 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
   // ── Form handlers ──────────────────────────────────────────────
   const handleAdd = async (e) => {
     e.preventDefault()
-    if (!sourceCanEdit || !formData.relationship_type) return
+    if (!sourceCanEdit || !formData.relationship_type || submitting) return
+    if (flowMode === 'new' && !createdPerson && newPerson.birth_date && !newPerson.living && newPerson.death_date && newPerson.death_date < newPerson.birth_date) {
+      setFlowError(text('Дата смерти раньше даты рождения. Проверьте даты.', 'Check the dates. Death cannot precede birth.'))
+      return
+    }
     if (flowMode === 'new' && newPerson.living && !livingConsent) { setFlowError(text('Подтвердите согласие живого человека на создание страницы.', 'Confirm the living person’s consent to creating this page.')); return }
     setSubmitting(true); setFlowError(''); setFlowNotice('')
     try {
@@ -1147,7 +1153,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
         }
         targetId = person.id
       }
-      if(flowMode==='existing')await prepareRelativeGender(memorialsAPI,targetId,relationGender,lang)
+      if(flowMode==='existing'||createdPerson)await prepareRelativeGender(memorialsAPI,targetId,relationGender,lang)
       const res = await familyAPI.createRelationship(sourceId, { ...formData, related_memorial_id: Number(targetId), is_public: relationPublic })
       setFlowNotice(res.data?.status === 'pending'
         ? text('Запрос отправлен владельцу второй страницы. Связь появится после подтверждения.', 'Request sent to the other page owner. The relationship will appear after approval.')
@@ -1175,7 +1181,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
 
   useEffect(() => {
     if (coParentSuggestion || sharedParentTarget || siblingParentSuggestions.length) {
-      familyTreeRootRef.current?.querySelector('.ft-request-inbox')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+      familyTreeRootRef.current?.querySelector('.ft-request-inbox')?.scrollIntoView({ block: 'start', behavior: 'auto' })
     }
   }, [coParentSuggestion, sharedParentTarget, siblingParentSuggestions])
 
@@ -1317,17 +1323,24 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
       {siblingParentSuggestions.length > 0 && <section className="ft-request-inbox" role="status"><h3>{text('Связать с теми же родителями?', 'Connect to the same parents?')}</h3>{siblingParentSuggestions.map(proposal => <div key={`${proposal.childId}:${proposal.parent.memorial_id}`}><p>{proposal.parent.name} — {text('также', 'also')} {kinshipName('parent', proposal.parent, lang).toLowerCase()} {proposal.childName}?</p><button type="button" className="btn btn-primary" disabled={submitting} onClick={() => connectSiblingParent(proposal)}>{text('Да, связать', 'Yes, connect')}</button></div>)}<button type="button" className="btn" disabled={submitting} onClick={() => setSiblingParentSuggestions([])}>{text('Пропустить', 'Skip')}</button></section>}
       {coParentSuggestion && !sharedParentTarget && !siblingParentSuggestions.length && <section className="ft-request-inbox"><h3>{text('Уточните связь между родителями','Confirm the parents’ relationship')}</h3><p>{text('Общие дети не означают, что родители состояли в браке. Подтвердите только известную вам связь или пропустите.','Shared children do not imply marriage. Confirm only what you know or skip.')}</p>{coParentSuggestion.candidates.map(node=><div key={node.memorial_id}><p>{coParentSuggestion.name} — {kinshipName('spouse',coParentSuggestion,lang).toLowerCase()} {memorialName(node)}?</p><button type="button" className="btn btn-primary" disabled={submitting} onClick={()=>connectCoParents(node.memorial_id)}>{text('Да, связать как супругов','Yes, connect as spouses')}</button></div>)}<button type="button" className="btn" disabled={submitting} onClick={skipCoParents}>{text('Пропустить','Skip')}</button></section>}
       {sharedParentTarget && <section className="ft-request-inbox"><h3>{sharedParentTarget.pending ? text('Запрос отправлен. Уточните связь с братьями и сёстрами.', 'Request sent. Confirm relationships with siblings.') : `${text('Связь сохранена:', 'Relationship saved:')} ${kinshipName('parent', sharedParentTarget, lang).toLowerCase()}. ${text('Уточните связь с братьями и сёстрами.', 'Confirm relationships with siblings.')}`}</h3><p className="form-hint">{text('Отметьте только известные вам связи. Выбор не означает, что у этих людей оба родителя общие.', 'Select only relationships you know. This does not imply both parents are shared.')}</p>{sharedParentTarget.siblings.map(({ node }) => <label className="ft-checkbox" key={node.memorial_id}><input type="checkbox" disabled={submitting} checked={sharedParentSiblingIds.includes(node.memorial_id)} onChange={e => setSharedParentSiblingIds(ids => e.target.checked ? [...ids, node.memorial_id] : ids.filter(id => id !== node.memorial_id))} />{sharedParentTarget.name} — {`${text('также', 'also a')} ${kinshipName('parent',sharedParentTarget,lang).toLowerCase()}`} {node.name}?</label>)}<div className="ft-flow-modes"><button type="button" disabled={submitting || !sharedParentSiblingIds.length} onClick={shareSavedParent}>{submitting ? t('common.saving') : text('Связать выбранных', 'Link selected people')}</button><button type="button" disabled={submitting} onClick={() => setSharedParentTarget(null)}>{text('Пропустить', 'Skip')}</button></div></section>}
+      {sourceCanEdit && !showAddForm && !editMode && !treeFullscreen && (
+        <div className="story-saved ft-start">
+          <span>{text('К кому добавляем родственника?', 'Who are you adding a relative to?')} <strong>{sourceName}</strong></span>
+          <button type="button" className="btn btn-primary" onClick={beginLink}>{text('Добавить родственника', 'Add a relative')}</button>
+        </div>
+      )}
       {sourceCanEdit && showAddForm && (
         <form ref={linkFormRef} onSubmit={handleAdd} className="relationship-form ft-link-form">
-          <h3>{text('Связать с', 'Link to')} {sourceName}</h3>
-          <div className="form-group"><label htmlFor="ft-relation">{text('Родственник приходится', 'The relative is related to')} {sourceName}</label><RelationshipTypeSelect id="ft-relation" disabled={submitting} type={formData.relationship_type} gender={relationGender} onChange={o=>{setFormData(f=>({...f,relationship_type:o.type}));setRelationGender(o.gender||'')}}/></div>
+          <h3>{text('Добавляем родственника', 'Add a relative')} · {sourceName}</h3>
+          <div className="form-group"><label htmlFor="ft-relation">{text('1. Кого добавляем?', '1. Who are you adding?')}</label><RelationshipTypeSelect id="ft-relation" disabled={submitting} type={formData.relationship_type} gender={relationGender} onChange={o=>{setFormData(f=>({...f,relationship_type:o.type}));setRelationGender(o.gender||'')}}/></div>
+          <h4>{text('2. У этого человека уже есть страница?', '2. Does this person have a page?')}</h4>
           <div className="ft-flow-modes">
-            <button type="button" disabled={submitting || !!createdPerson} aria-pressed={flowMode === 'existing'} onClick={() => { setFlowMode('existing'); setFlowError('') }}>{text('Найти существующий', 'Find an existing page')}</button>
-            <button type="button" disabled={submitting || !!createdPerson} aria-pressed={flowMode === 'new'} onClick={() => { setFlowMode('new'); setFlowError('') }}>{text('Создать мемориал родственника', 'Create a relative’s memorial')}</button>
+            <button type="button" disabled={submitting || !!createdPerson} aria-pressed={flowMode === 'existing'} onClick={() => { setFlowMode('existing'); setFlowError('') }}>{text('Найти страницу', 'Find a page')}</button>
+            <button type="button" disabled={submitting || !!createdPerson} aria-pressed={flowMode === 'new'} onClick={() => { setNewPerson(person => ({ ...person, name: person.name || searchQuery.trim() })); setFlowMode('new'); setFlowError('') }}>{text('Создать новую', 'Create a page')}</button>
           </div>
           {flowMode === 'existing' ? <div className="form-group">
             <label htmlFor="ft-memorial-search">{text('Имя или фамилия', 'Name or surname')}</label>
-            <input id="ft-memorial-search" value={searchQuery} onChange={e => { setSearchQuery(e.target.value); setAvailableMemorials([]); setSearchLoading(true); setFlowError(''); setFormData(f => ({ ...f, related_memorial_id: '' })) }} disabled={submitting} autoFocus />
+            <input id="ft-memorial-search" value={searchQuery} onChange={e => { setSearchQuery(e.target.value); setAvailableMemorials([]); setSearchLoading(true); setFlowError(''); setFormData(f => ({ ...f, related_memorial_id: '' })) }} disabled={submitting} />
             {searchLoading && <span role="status">{text('Поиск…', 'Searching…')}</span>}
             <div className="ft-search-results">{availableMemorials.map(m => <div key={m.id} className="ft-search-result"><button type="button" disabled={submitting} aria-pressed={sid(formData.related_memorial_id) === sid(m.id)} onClick={() => setFormData(f => ({ ...f, related_memorial_id: m.id }))}>{m.cover_photo_id ? <ApiMediaImage mediaId={m.cover_photo_id} alt="" thumbnail="small" className="ft-search-portrait" /> : <span className="ft-search-initials" aria-hidden="true">{getInitials(m.name)}</span>}<span className="ft-search-person"><strong>{m.name}</strong><small>{m.birth_date ? new Date(m.birth_date).getFullYear() : ''}{m.death_date ? ` — ${new Date(m.death_date).getFullYear()}` : ''}</small></span></button><a href={`${import.meta.env.BASE_URL}${m.is_public === false ? 'memorials' : 'm'}/${m.id}`} target="_blank" rel="noopener noreferrer">{text('Открыть страницу', 'Open page')} ↗</a></div>)}</div>
             {!searchLoading && searchQuery && !availableMemorials.length && <span>{text('Не найдено. Можно создать новую страницу родственника.', 'No results. You can create a new relative page.')}</span>}
@@ -1342,7 +1355,8 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
 
           {formData.relationship_type === 'custom' && <div className="form-group"><label htmlFor="ft-custom">{t('family.form_custom_label')}</label><input id="ft-custom" required maxLength={100} value={formData.custom_label} onChange={e => setFormData(f => ({ ...f, custom_label: e.target.value }))} /></div>}
           {['sibling', 'half_sibling'].includes(formData.relationship_type) && <p className="form-hint">{text('Эта связь не добавляет общих родителей. Свяжите каждого с известными родителями отдельно.', 'This relationship does not add shared parents. Link each person to their known parents separately.')}</p>}
-          <p className="ft-link-sentence">{flowMode === 'new' ? (createdPerson?.name || newPerson.name || text('Новый родственник', 'New relative')) : (availableMemorials.find(m => sid(m.id) === sid(formData.related_memorial_id))?.name || text('Выбранный человек', 'Selected person'))} — {formData.relationship_type === 'custom' ? formData.custom_label : choiceLabel(formData.relationship_type,relationGender,lang)} {text('для', 'of')} {sourceName}.</p>
+          <h4>{text('3. Проверьте связь', '3. Check the relationship')}</h4>
+          {formData.relationship_type && <p role="status" className="ft-link-sentence">{flowMode === 'new' ? (createdPerson?.name || newPerson.name || text('Новый родственник', 'New relative')) : (availableMemorials.find(m => sid(m.id) === sid(formData.related_memorial_id))?.name || text('Выбранный человек', 'Selected person'))} — {formData.relationship_type === 'custom' ? formData.custom_label : choiceLabel(formData.relationship_type,relationGender,lang)} {text('для', 'of')} {sourceName}.</p>}
           <label className="ft-checkbox"><input type="checkbox" checked={relationPublic} disabled={submitting} onChange={e => setRelationPublic(e.target.checked)} />{text('Показывать эту связь публично', 'Show this relationship publicly')}</label>
           <p className="form-hint">{text('Если второй мемориал принадлежит другому владельцу, он получит запрос подтверждения.', 'If the other memorial belongs to another owner, they will receive an approval request.')}</p>
           <div className="ft-flow-modes"><button type="submit" className="btn btn-primary" disabled={submitting || !formData.relationship_type || (flowMode === 'existing' ? !formData.related_memorial_id : !newPerson.name.trim() && !createdPerson)}>{submitting ? t('common.saving') : text('Подтвердить связь', 'Confirm relationship')}</button><button type="button" disabled={submitting} onClick={() => setShowAddForm(false)}>{t('common.cancel')}</button></div>

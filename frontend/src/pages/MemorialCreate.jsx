@@ -25,8 +25,12 @@ function MemorialCreate() {
     voice_gender: '',
     maiden_name: '',
   })
-  const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const en = lang === 'en'
+  useEffect(() => {
+    if (error) document.querySelector('.memorial-form [role="alert"]')?.focus()
+  }, [error])
+  const [loading, setLoading] = useState(false)
   const [savedPage, setSavedPage] = useState(null)
   const [linkEnabled, setLinkEnabled] = useState(false)
   const [relativeQuery, setRelativeQuery] = useState('')
@@ -83,6 +87,12 @@ function MemorialCreate() {
 
     const br = parseDateFieldForSubmit(formData.birth_date)
     const dr = parseDateFieldForSubmit(living ? '' : formData.death_date)
+    if (!formData.name.trim() || (br.iso && dr.iso && dr.iso < br.iso)) {
+      setError(!formData.name.trim() ? (en ? 'Enter a name.' : 'Укажите имя.') :
+        (en ? 'Check the dates. Death cannot precede birth.' : 'Проверьте даты. Дата смерти не может быть раньше даты рождения.'))
+      setLoading(false)
+      return
+    }
     if (!br.ok || !dr.ok) {
       setError(t('detail.date_invalid'))
       setLoading(false)
@@ -92,6 +102,7 @@ function MemorialCreate() {
     try {
       const submitData = {
         ...formData,
+        name: formData.name.trim(),
         language: lang,
         birth_date: br.iso ? `${br.iso}T00:00:00Z` : null,
         death_date: dr.iso ? `${dr.iso}T00:00:00Z` : null,
@@ -132,9 +143,9 @@ function MemorialCreate() {
     <div className="memorial-create">
       <div className="memorial-create-card">
         <div className="memorial-create-header">
-          <div className="create-icon">🕯</div>
+
           <h1>{t('memorialCreate.title')}</h1>
-          <p>{t('memorialCreate.subtitle')}</p>
+          <p>{en ? 'Start with a name and gender. You can add photos, dates and stories later.' : 'Для начала укажите имя и пол. Фото, даты и истории можно добавить позже.'}</p>
         </div>
         <form
           onSubmit={handleSubmit}
@@ -142,7 +153,7 @@ function MemorialCreate() {
           lang={lang === 'en' ? 'en' : 'ru'}
         >
           {error && (
-            <div className="error-message">
+            <div className="error-message" tabIndex={-1} role="alert">
               {typeof error === 'string' ? (
                 <pre style={{ whiteSpace: 'pre-wrap', margin: 0 }}>{error}</pre>
               ) : (
@@ -156,7 +167,7 @@ function MemorialCreate() {
             <label htmlFor="name">{t('detail.label_name')}</label>
             <input
               type="text"
-              id="name"
+              id="name" maxLength={255}
               name="name"
               value={formData.name}
               onChange={handleChange}
@@ -165,23 +176,17 @@ function MemorialCreate() {
             />
           </div>
 
+          <fieldset className="gender-choice">
+            <legend>{t('memorialCreate.gender_label')}</legend>
+            {['female', 'male'].map(value => <label key={value}>
+              <input type="radio" name="voice_gender" required value={value}
+                checked={formData.voice_gender === value} onChange={handleChange} />
+              {value === 'female' ? (en ? 'Female' : 'Женский') : (en ? 'Male' : 'Мужской')}
+            </label>)}
+          </fieldset>
+          <details className="create-optional">
+            <summary>{en ? 'Dates, biography and other names' : 'Даты, биография и фамилия при рождении'}</summary>
           {formData.voice_gender==='female' && <div className="form-group"><label htmlFor="maiden_name">{lang==='en'?'Birth surname (optional)':'Девичья / прежняя фамилия (необязательно)'}</label><input id="maiden_name" name="maiden_name" maxLength={255} value={formData.maiden_name} onChange={handleChange}/></div>}
-          <div className="form-group">
-            <label htmlFor="voice_gender">{t('memorialCreate.gender_label')}</label>
-            <select
-              id="voice_gender"
-              name="voice_gender"
-              value={formData.voice_gender}
-              onChange={handleChange}
-              required
-            >
-              <option value="" disabled>{t('memorialCreate.gender_placeholder')}</option>
-              <option value="male">{lang==='en'?'Male':'Мужской'}</option>
-              <option value="female">{lang==='en'?'Female':'Женский'}</option>
-            </select>
-            <span className="form-hint">{lang==='en'?'Used for family relationship labels and the default avatar voice.':'Нужен для подписей «мать», «отец», «тётя», «дядя» и голоса аватара по умолчанию.'}</span>
-          </div>
-
           <div className="form-group">
             <label htmlFor="description">{t('detail.label_description')}</label>
             <textarea
@@ -229,25 +234,15 @@ function MemorialCreate() {
             </div>
           </div>
 
-          <div className="form-group">
+          </details>
+          <div className="creation-privacy">
             <label className="checkbox-label">
-              <input
-                type="checkbox"
-                name="is_public"
-                checked={formData.is_public}
-                onChange={handleChange}
-              />
-              <span>{t('detail.public_memorial')}</span>
-              <span
-                className="info-trigger"
-                tabIndex={0}
-                title={t('memorialCreate.public_memorial_hint')}
-                onClick={(e) => e.preventDefault()}
-              >?</span>
-              <span className="info-tooltip">{t('memorialCreate.public_memorial_hint')}</span>
+              <input type="checkbox" name="is_public" checked={formData.is_public} onChange={handleChange} />
+              {en ? 'Make the page public' : 'Сделать страницу публичной'}
             </label>
+            <p>{formData.is_public ? (en ? 'Anyone with the link can see photos and ask AI about shared stories.' : 'Любой человек со ссылкой сможет увидеть фото и задать ИИ вопросы по воспоминаниям.') :
+              (en ? 'The page is private. You decide whom to invite.' : 'Страница закрыта. Вы сами решаете, кого пригласить.')}</p>
           </div>
-
           <label className="checkbox-label"><input type="checkbox" checked={living} onChange={e => setLiving(e.target.checked)} /><span>{lang === 'ru' ? 'Человек жив' : 'This person is living'}</span></label>
           {living && <label className="checkbox-label"><input type="checkbox" required checked={livingConsent} onChange={e => setLivingConsent(e.target.checked)} /><span>{lang === 'ru' ? 'У меня есть согласие этого человека на создание его страницы.' : 'I have this person’s consent to create their page.'}</span></label>}
           </fieldset>
@@ -268,7 +263,7 @@ function MemorialCreate() {
           </section>}
           <div className="form-actions">
             <button type="submit" className="btn btn-primary" disabled={loading || (linkEnabled && (!relative || !relationshipType || (relationshipType==='custom'&&!customLabel.trim())))}>
-              {loading ? t('memorialCreate.creating') : t('memorialCreate.submit')}
+              {loading ? t('memorialCreate.creating') : savedPage ? (en ? 'Continue' : 'Продолжить') : t('memorialCreate.submit')}
             </button>
             <button
               type="button"

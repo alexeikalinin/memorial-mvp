@@ -479,3 +479,19 @@
   animation: none;
   margin: 1rem 0;
 }
+
+.story-recorder, .story-saved {
+  padding:clamp(12px,2vw,20px); margin:0 0 18px; border-radius:14px;
+  color:#513824; background:#f6eee2; font-size:1.08rem; line-height:1.55; overflow-wrap:anywhere;
+}
+.story-saved span { flex:1 1 240px; }
+.story-recorder p { margin:8px 0 12px; }
+.story-recorder audio { width:100%; }
+.story-recorder [role=alert] { color:#962319; }
+.story-recorder .recording-stop { background:#912f26; color:white; }
+.memory-form .story-upload { display:flex; align-items:center; justify-content:center; cursor:pointer; min-height:48px; position:relative; border:1px solid #996948; border-radius:9px; padding:8px 15px; font-size:1.02rem; color:#5b371e; margin:0; }
+.story-upload input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+.story-upload:focus-within { outline:3px solid #235a77; }
+.story-saved button,.story-buttons .btn { min-height:48px; font-size:1rem; white-space:normal; }
+.layout .memory-form { padding:clamp(10px,2vw,24px); }
+@media(max-width:540px){.story-buttons > *, .story-saved button { width:100%; }}
