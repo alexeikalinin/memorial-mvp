@@ -138,7 +138,7 @@
 .nav-cta {
   padding: 0.5rem 1.25rem;
   background: var(--accent-dark);
-  color: #FAF8F5 !important;
+  color: #FAF8F5;
   border-radius: var(--radius-sm);
   font-weight: 500 !important;
   transition: background var(--t-fast) var(--ease),
@@ -146,9 +146,9 @@
 }
 
 .nav-cta:hover {
-  background: #7A5234 !important;
+  background: #7A5234;
   transform: translateY(-1px);
-  color: #FAF8F5 !important;
+  color: #FAF8F5;
 }
 
 .nav-cta::after { display: none !important; }
@@ -306,4 +306,40 @@
   .header .nav-auth { max-width: 100%; min-width: 0; margin-left: auto; }
   .header .nav-user { min-width: 0; max-width: 130px; }
   .header .lang-toggle { margin-left: auto; }
+}
+
+.header .nav { flex: 1 1 auto; gap: clamp(14px, 2vw, 32px); }
+.header .nav a { font-size: 1rem; min-height: 44px; display: inline-flex; align-items: center; color: #624630; }
+.header .nav .nav-cta { color: white; background: #804c2d; }
+.header .account-menu { position: relative; }
+.header .account-menu summary { padding-right: 4px; }
+.header .account-menu .nav-auth {
+  position: absolute; top: 100%; right: 0; width: min(320px, calc(100vw - 32px));
+  max-width: none; max-height: 65dvh; overflow-y: auto;
+  display: flex; flex-direction: column; flex-wrap: nowrap; gap: 8px; align-items: stretch;
+  justify-content: flex-start; background: #fffcf8; padding: 18px;
+  border: 1px solid #d5c6b3; box-shadow: 0 12px 36px #35241425; border-radius: 14px;
+}
+.account-menu .nav-auth > * { flex-shrink: 0; }
+.header .account-menu .nav-auth button { min-height: 46px; font-size: 1rem; white-space: normal; }
+.header .account-menu .nav-user { order: -1; max-width: none; white-space: normal; overflow-wrap: anywhere; color: #563d2a; font-size: 1rem; }
+@media (max-width: 760px) {
+  .header .container { padding: 8px 14px; gap: 4px; }
+  .header .nav { justify-content: space-between; gap: 4px; flex-basis: 100%; }
+  .header .nav a, .header .account-menu summary { font-size: 1rem; }
+  .header .nav .nav-cta { padding: 6px 10px; }
+  .header .account-menu { margin-left: auto; }
+  .header .nav:has(.account-menu) .nav-cta { margin-inline: auto; }
+}
+.header .create-short { display: none; }
+.layout:has(.memorial-detail,.memorial-public) .header .nav-cta {
+  color: #704324; background: transparent; border: 1px solid #c9ab8e;
+}
+@media (max-width: 440px) {
+  .header .nav:has(.account-menu) .create-full { display: none; }
+  .header .nav:has(.account-menu) .create-short { display: inline; }
+  .header .nav .nav-cta { padding-inline: 7px; }
+}
+.layout:has(.memorial-detail,.memorial-public) .header .nav-cta:hover {
+  background: #f3e8d9; color: #563317;
 }

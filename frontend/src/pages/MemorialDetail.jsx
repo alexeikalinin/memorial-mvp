@@ -1,3 +1,4 @@
+import MemorialActions from '../components/MemorialActions'
 import { fullMemorialDate } from '../utils/memorialDates'
 import {memorialName} from '../utils/memorialName'
 import PrivateMemorialAccess from '../components/PrivateMemorialAccess'
@@ -82,7 +83,12 @@ function MemorialDetail() {
   const [pendingRequests, setPendingRequests] = useState([])
   const [pendingRequestsLoading, setPendingRequestsLoading] = useState(false)
   const [pendingMemories, setPendingMemories] = useState([])
-  const [memoryComposeRequest, setMemoryComposeRequest] = useState(0)
+  const [composing, setComposing] = useState(false)
+  const selectSection = key => {
+    setComposing(key === 'add')
+    handleTabClick(key === 'add' ? 'memories' : key)
+    requestAnimationFrame(() => document.querySelector('.memory-content-start')?.scrollIntoView({ block: 'start' }))
+  }
   const [pendingMemoriesLoading, setPendingMemoriesLoading] = useState(false)
 
   useEffect(() => {
@@ -92,6 +98,7 @@ function MemorialDetail() {
   useEffect(() => {
     setMountedTabs(new Set(['media']))
     setActiveTab('media')
+    setComposing(false)
     setQrBlobUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev)
       return null
@@ -491,13 +498,27 @@ function MemorialDetail() {
               )}
             </div>
 
-            <details className="memorial-action-menu"><summary aria-label={lang === 'ru' ? 'Меню мемориала' : 'Memorial menu'}>⋯</summary><div className="memorial-hero-actions" onClick={e => { if (e.target.closest('button')) e.currentTarget.parentElement.open = false }}>
-            {canEdit && <button type="button" className="btn-icon" onClick={() => setShowAppearance(true)}>{lang === 'ru' ? 'Оформление' : 'Appearance'}</button>}
+
+          </div>
+        </div>
+        {!showAppearance && <MemorialComposition name={memorialName(memorial)} dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')} settings={memorial.appearance_settings} lang={lang} candleLit={!!signs?.candle_lit} contributors={signs?.items?.filter(e => e.kind === 'candle') || []} />}
+      {showAppearance && canEdit && <MemorialAppearanceEditor name={memorialName(memorial)} dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')} settings={memorial.appearance_settings} lang={lang} onClose={() => setShowAppearance(false)} onSave={async appearance_settings => { const response = await memorialsAPI.update(id, { appearance_settings }); setMemorial(previous => ({ ...previous, appearance_settings: response.data.appearance_settings })) }} />}</div>
+
+      <MemorialActions active={composing && activeTab === 'memories' ? 'add' : activeTab}
+        onSelect={selectSection} canAdd={canEdit} pending={isActualOwner ? pendingMemories.length : 0}>
+        <details className="memory-more">
+          <summary>{lang === 'en' ? 'More sections and settings' : 'Ещё разделы и настройки'}</summary>
+          <div className="memory-tools" onClick={e => { if (e.target.closest('button')) e.currentTarget.parentElement.open = false }}>
+            {['family', 'timeline'].map(key => (
+              <button type="button" key={key} aria-pressed={activeTab === key}
+                data-tour={`tab-${key}`} onClick={() => selectSection(key)}>{t(`tabs.${key}`)}</button>
+            ))}
+            {canEdit && <button type="button" className="btn-icon" onClick={() => { setShowAppearance(true); document.querySelector('.memorial-hero')?.scrollIntoView() }}>{lang === 'ru' ? 'Оформление' : 'Appearance'}</button>}
             {isActualOwner && <button type="button" className="btn-icon" onClick={() => setShowSignsJournal(true)}>{lang === 'ru' ? 'Знаки памяти' : 'Signs of remembrance'}</button>}
             {canEdit && (
               <button
                 className="btn-edit-header"
-                onClick={async () => { await loadMemorial(); setEditing(true) }}
+                onClick={async () => { await loadMemorial(); setEditing(true); requestAnimationFrame(() => document.querySelector('.memorial-edit-wrap')?.scrollIntoView()) }}
                 title={t('detail.btn_edit')}
               >
                 ✎ {t('detail.btn_edit')}
@@ -547,12 +568,9 @@ function MemorialDetail() {
             >
               ? {lang === 'ru' ? 'Как пользоваться' : 'How to use'}
             </button>
-            </div></details>
           </div>
-        </div>
-        {!showAppearance && <MemorialComposition name={memorialName(memorial)} dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')} settings={memorial.appearance_settings} lang={lang} candleLit={!!signs?.candle_lit} contributors={signs?.items?.filter(e => e.kind === 'candle') || []} />}
-      {showAppearance && canEdit && <MemorialAppearanceEditor name={memorialName(memorial)} dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')} settings={memorial.appearance_settings} lang={lang} onClose={() => setShowAppearance(false)} onSave={async appearance_settings => { const response = await memorialsAPI.update(id, { appearance_settings }); setMemorial(previous => ({ ...previous, appearance_settings: response.data.appearance_settings })) }} />}</div>
-
+        </details>
+      </MemorialActions>
       <MemorialSigns memorialId={id} lang={lang} onChange={setSigns} />
       {showSignsJournal && isActualOwner && <MemorialSignsJournal memorialId={id} lang={lang} onClose={() => setShowSignsJournal(false)} />}
       {/* ── Edit Form ── */}
@@ -656,28 +674,7 @@ function MemorialDetail() {
         </div>
       )}
 
-      <div className="tabs-wrap">
-      <div className="tabs">
-        {[
-          { key: 'media', label: t('tabs.media') },
-          { key: 'memories', label: `${t('tabs.memories')}${isActualOwner && pendingMemories.length ? ` · ${pendingMemories.length} ${t('memoryList.pending_short')}` : ''}` },
-          { key: 'chat', label: t('tabs.chat') },
-          { key: 'family', label: t('tabs.family') },
-          { key: 'timeline', label: t('tabs.timeline') },
-        ].map(({ key, label }) => (
-          <button
-            key={key}
-            className={activeTab === key ? 'active' : ''}
-            data-tour={`tab-${key}`}
-            onClick={() => handleTabClick(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      </div>
-
-      <div className="tab-content">
+      <div className="tab-content memory-content-start">
         {mountedTabs.has('media') && (
           <div style={{ display: activeTab === 'media' ? 'block' : 'none' }}>
             <MediaGallery
@@ -692,7 +689,7 @@ function MemorialDetail() {
         )}
         {mountedTabs.has('memories') && (
           <div style={{ display: activeTab === 'memories' ? 'block' : 'none' }}>
-            <MemoryList memorialId={id} memorialName={memorialName(memorial)} onReload={loadMemorial} canEdit={canEdit} canModerate={isActualOwner} pendingMemories={pendingMemories} pendingLoading={pendingMemoriesLoading} onApprove={handleApproveMemory} onReject={handleRejectMemory} composeRequest={memoryComposeRequest} />
+            <MemoryList memorialId={id} memorialName={memorialName(memorial)} onReload={loadMemorial} canEdit={canEdit} canModerate={isActualOwner} pendingMemories={pendingMemories} pendingLoading={pendingMemoriesLoading} onApprove={handleApproveMemory} onReject={handleRejectMemory} tourActive={showTour} showForm={composing && canEdit} setShowForm={setComposing} />
           </div>
         )}
         {mountedTabs.has('chat') && (
@@ -701,7 +698,7 @@ function MemorialDetail() {
               memorialId={id}
               coverPhotoId={memorial.cover_photo_id}
               memorialName={memorialName(memorial)}
-              onAddMemory={canEdit ? () => { handleTabClick('memories'); setMemoryComposeRequest(n => n + 1) } : undefined}
+              onAddMemory={canEdit ? () => selectSection('add') : undefined}
               canManageVoice={isActualOwner}
               textOnly={!isActualOwner}
               portraitSettings={memorial.portrait_settings}

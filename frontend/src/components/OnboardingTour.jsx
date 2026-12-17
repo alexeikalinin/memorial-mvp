@@ -12,7 +12,7 @@ export const ONBOARDING_STEPS = [
   { id: 'memories_add', tab: 'memories', selector: '[data-tour="memories-add"]' },
   { id: 'memories_invite', tab: 'memories', selector: '[data-tour="memories-invite"]' },
   { id: 'chat_tab', tab: 'memories', selector: '[data-tour="tab-chat"]', nextKey: 'open_chat' },
-  { id: 'chat_voice', tab: 'chat', selector: '[data-tour="chat-voice"] button' },
+  { id: 'chat_voice', tab: 'chat', selector: '[data-tour="chat-voice"]' },
   { id: 'chat_audio_toggle', tab: 'chat', selector: '[data-tour="chat-audio-toggle"]', pointerSelector: 'input' },
 ]
 const PAD = 8

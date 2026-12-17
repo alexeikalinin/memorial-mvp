@@ -628,7 +628,7 @@ function AvatarChat({ memorialId, coverPhotoId, memorialName, onMessageSent, por
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d={isFullscreen ? 'M9 3v6H3m12-6v6h6M3 15h6v6m12-6h-6v6' : 'M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6'} /></svg>
           </button>
           <button type="button" className="chat-tool-button chat-settings-toggle" onClick={() => setShowChatSettings(true)} title={localText('Настройки чата', 'Chat settings')} aria-label={localText('Настройки чата', 'Chat settings')} aria-haspopup="dialog" aria-expanded={showChatSettings} data-tour="chat-voice">
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+            {localText('Настройки', 'Settings')}
           </button>
         </div>
       </div>

@@ -2,7 +2,7 @@ import GoogleAuthButton from './GoogleAuthButton'
 import YandexAuthButton from './YandexAuthButton'
 import apiClient from '../api/client'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage, SHOW_EN_LANGUAGE_OPTION } from '../contexts/LanguageContext'
 import VerificationBanner from './VerificationBanner'
@@ -42,6 +42,28 @@ function Layout({ children }) {
     return () => window.removeEventListener('scroll', handler)
   }, [])
 
+  const account = useRef(null)
+  useEffect(() => {
+    const menu = account.current
+    if (!menu) return
+    menu.open = false
+    const dismiss = event => {
+      if (!menu.open) return
+      if (event.key === 'Escape') {
+        menu.open = false
+        menu.querySelector('summary').focus()
+      } else if (!event.key && !menu.contains(event.target)) menu.open = false
+    }
+    document.addEventListener('keydown', dismiss)
+    document.addEventListener('pointerdown', dismiss)
+    document.addEventListener('focusin', dismiss)
+    return () => {
+      document.removeEventListener('keydown', dismiss)
+      document.removeEventListener('pointerdown', dismiss)
+      document.removeEventListener('focusin', dismiss)
+    }
+  }, [location.pathname, user?.id])
+
   const handleLogout = () => {
     logout()
     navigate('/login')
@@ -55,12 +77,12 @@ function Layout({ children }) {
             <BrandVisual className="header-brand" tone="light" />
           </Link>
           <nav className="nav">
-            {/* AUTH_HIDDEN: блок входа/выхода скрыт до включения авторизации */}
             <Link to="/">{t('nav.home')}</Link>
-            <Link to="/memorials/new" className="nav-cta">{t('nav.create')}</Link>
-            <div className="lang-toggle">
-              {SHOW_EN_LANGUAGE_OPTION ? (
-                <>
+            <Link to="/memorials/new" className="nav-cta" aria-label={t('nav.create')}>
+              <span className="create-full">{t('nav.create')}</span>
+              <span className="create-short">{lang === 'en' ? '+ Create' : '+ Создать'}</span>
+            </Link>
+            {SHOW_EN_LANGUAGE_OPTION && <div className="lang-toggle">
                   <button
                     type="button"
                     className={`lang-btn${lang === 'ru' ? ' lang-btn--active' : ''}`}
@@ -72,13 +94,11 @@ function Layout({ children }) {
                     className={`lang-btn${lang === 'en' ? ' lang-btn--active' : ''}`}
                     onClick={() => setLang('en')}
                   >EN</button>
-                </>
-              ) : (
-                <span className="lang-btn lang-btn--active" aria-current="true">RU</span>
-              )}
-            </div>
+            </div>}
             {user ? (
-              <div className="nav-auth">
+              <details ref={account} className="account-menu">
+                <summary>{lang === 'en' ? 'Profile' : 'Профиль'}</summary>
+                <div className="nav-auth">
                 <GoogleAuthButton link from={location.pathname + location.search} />
                 <YandexAuthButton link from={location.pathname + location.search} />
                 <button type="button" className="nav-logout" disabled={exportBusy} onClick={downloadArchive}>{exportBusy ? (lang === 'en' ? 'Preparing archive…' : 'Подготовка архива…') : (lang === 'en' ? 'Download archive' : 'Скачать архив')}</button>
@@ -88,7 +108,8 @@ function Layout({ children }) {
                 <button type="button" className="nav-logout" data-testid="logout-btn" onClick={handleLogout}>
                   {t('nav.logout')}
                 </button>
-              </div>
+                </div>
+              </details>
             ) : null}
           </nav>
         </div>

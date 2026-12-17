@@ -1,3 +1,4 @@
+import MemorialActions from '../components/MemorialActions'
 import { fullMemorialDate } from '../utils/memorialDates'
 import {memorialName} from '../utils/memorialName'
 import PrivateMemorialAccess from '../components/PrivateMemorialAccess'
@@ -50,7 +51,6 @@ function MemorialPublic() {
   const [showAuthPrompt, setShowAuthPrompt] = useState(false)
 
   // Memory submission form
-  const [showMemoryForm, setShowMemoryForm] = useState(false)
   const [memForm, setMemForm] = useState({ contributor_name: '', title: '', content: '' })
   const [memSubmitting, setMemSubmitting] = useState(false)
   const [memSubmitted, setMemSubmitted] = useState(false)
@@ -121,8 +121,8 @@ function MemorialPublic() {
   }, [id, user?.id])
 
   useEffect(() => {
-    if (loading || error || hash !== '#chat') return
-    setActiveSection('chat')
+    if (loading || error || !['#chat', '#memories'].includes(hash)) return
+    setActiveSection(hash.slice(1))
     const frame = requestAnimationFrame(() => chatRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' }))
     return () => cancelAnimationFrame(frame)
   }, [loading, error, hash])
@@ -192,6 +192,13 @@ function MemorialPublic() {
     }
   }
 
+  const selectSection = key => {
+    setActiveSection(key === 'media' ? 'photos' : key)
+    if (key === 'add') setMemSubmitted(false)
+    if (tutorialStep === 3 && key === 'memories') advanceTutorial()
+    requestAnimationFrame(() => chatRef.current?.scrollIntoView({ block: 'start' }))
+  }
+
   if (loading) return <div className="loading">{t('public.loading')}</div>
   if (accessDenied) return <PrivateMemorialAccess key={id} memorialId={id}/>
   if (error || !memorial) return <div className="error-message">{error || t('public.not_found')}</div>
@@ -245,60 +252,28 @@ function MemorialPublic() {
         <MemorialComposition name={memorialName(memorial)} dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')} settings={memorial.appearance_settings} lang={lang} candleLit={!!signs?.candle_lit} contributors={signs?.items?.filter(e => e.kind === 'candle') || []} />
       </div>
 
+      <MemorialActions active={activeSection === 'photos' ? 'media' : activeSection}
+        canAdd={memorial.is_public} hasPhotos={photos.length > 0} onSelect={selectSection} />
       <MemorialSigns memorialId={id} lang={lang} onChange={setSigns} />
-      {/* ── Description ── */}
+
       {memorial.description && (
         <div className="public-description-wrap">
           <p className="public-description">{memorial.description}</p>
         </div>
       )}
 
-      {/* ── Nav ── */}
-      <div className="public-nav-wrap">
-        <nav className="public-nav">
-          <button
-            className={activeSection === 'chat' ? 'active' : ''}
-            onClick={() => setActiveSection('chat')}
-          >
-            {t('public.nav_chat')}
-          </button>
-          <button
-            className={activeSection === 'memories' ? 'active' : ''}
-            onClick={() => {
-              setActiveSection('memories')
-              if (tutorialStep === 3) advanceTutorial()
-            }}
-          >
-            {t('public.nav_memories')} {memories.length > 0 && `(${memories.length})`}
-          </button>
-          {photos.length > 0 && (
-            <button
-              className={activeSection === 'photos' ? 'active' : ''}
-              onClick={() => setActiveSection('photos')}
-            >
-              {t('public.nav_photos')} ({photos.length})
-            </button>
-          )}
-        </nav>
-      </div>
-
       {/* ── Content ── */}
       <div className="public-content" id="chat" ref={chatRef}>
         {activeSection === 'chat' && (
           <>
             {/* Anonymous chat counter hint — shown before limit is reached */}
-            {!user && !showAuthPrompt && (
+            {!user && !showAuthPrompt && !chatLimitReached && (
               <div className="anon-chat-hint">
-                <span className="anon-chat-hint-dots">
-                  {Array.from({ length: ANON_CHAT_LIMIT }, (_, i) => (
-                    <span key={i} className={`anon-dot${i < anonCount ? ' anon-dot--used' : ''}`} />
-                  ))}
-                </span>
                 <span className="anon-chat-hint-text">
                   {anonCount === 0
                     ? t('public.anon_hint_full', { limit: ANON_CHAT_LIMIT })
                     : t('public.anon_hint_left', { left: ANON_CHAT_LIMIT - anonCount, limit: ANON_CHAT_LIMIT })}
-                  <Link to={authUrl('/register')} state={authState} className="anon-hint-link">{t('public.anon_hint_link')}</Link>
+                  <Link to={authUrl('/register')} state={authState} className="anon-hint-link">{lang === 'en' ? 'Register' : 'Регистрация'}</Link>
                   <Link to={authUrl('/login')} state={authState} className="anon-hint-link">{t('public.signin')}</Link>
                 </span>
               </div>
@@ -321,7 +296,7 @@ function MemorialPublic() {
               <DemoTutorial step={3} type="hint" onNext={advanceTutorial} onSkip={skipTutorial} />
             )}
             <AvatarChat
-                onAddMemory={memorial.is_public ? () => { setActiveSection('memories'); setShowMemoryForm(true); setMemSubmitted(false) } : undefined}
+                onAddMemory={memorial.is_public ? () => selectSection('add') : undefined}
                 textOnly
                 disabled={chatLimitReached}
                 memorialId={id}
@@ -340,9 +315,8 @@ function MemorialPublic() {
             )}
             {!user ? (
               <div className="public-memory-invitation">
-                <h3>{t('public.share_memory')}</h3>
-                <p>{t('public.memory_invitation')}</p>
-                <p>{t('public.memory_review_hint')}</p>
+                <p>{lang === 'en' ? 'Sign in to read memories. You can share your own story without an account.' : 'Чтобы прочитать воспоминания, войдите в аккаунт. Свою историю можно добавить без регистрации.'}</p>
+                <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent('/m/' + id + '#memories')}`}>{t('public.signin')}</Link>
               </div>
             ) : memories.length === 0 ? (
               <div className="public-empty"><p>{t('public.no_memories')}</p></div>
@@ -367,7 +341,11 @@ function MemorialPublic() {
             )}
 
             {/* Share a memory section */}
-            {memorial.is_public && (
+            {memorial.is_public && <button className="btn-share-memory" onClick={() => selectSection('add')}>+ {t('public.share_memory')}</button>}
+          </div>
+        )}
+
+        {activeSection === 'add' && memorial.is_public && (
               <div className="public-submit-memory">
                 {memSubmitted ? (
                   <div className="mem-submitted-msg">
@@ -376,11 +354,12 @@ function MemorialPublic() {
                       {t('public.share_another')}
                     </button>
                   </div>
-                ) : showMemoryForm ? (
+                ) : (
                   <form className="mem-submit-form" onSubmit={handleMemSubmit}>
                     <h4 className="mem-form-title">{t('public.share_memory')}</h4>
                     <p className="mem-form-hint">{t('public.memory_review_hint')}</p>
-                    <input
+                    <label htmlFor="public-your_name">{t('public.your_name')}</label>
+                    <input id="public-your_name"
                       className="mem-input"
                       type="text"
                       placeholder={t('public.your_name')}
@@ -389,7 +368,8 @@ function MemorialPublic() {
                       required
                       maxLength={100}
                     />
-                    <input
+                    <label htmlFor="public-title_optional">{t('public.title_optional')}</label>
+                    <input id="public-title_optional"
                       className="mem-input"
                       type="text"
                       placeholder={t('public.title_optional')}
@@ -397,7 +377,8 @@ function MemorialPublic() {
                       onChange={(e) => setMemForm((f) => ({ ...f, title: e.target.value }))}
                       maxLength={255}
                     />
-                    <textarea
+                    <label htmlFor="public-your_memory">{t('public.your_memory')}</label>
+                    <textarea id="public-your_memory"
                       className="mem-textarea"
                       placeholder={t('public.your_memory')}
                       value={memForm.content}
@@ -412,19 +393,13 @@ function MemorialPublic() {
                       <button type="submit" className="btn-mem-submit" disabled={memSubmitting}>
                         {memSubmitting ? t('public.sending') : t('public.send_for_review')}
                       </button>
-                      <button type="button" className="btn-mem-cancel" onClick={() => setShowMemoryForm(false)}>
+                      <button type="button" className="btn-mem-cancel" onClick={() => selectSection('memories')}>
                         {t('public.cancel')}
                       </button>
                     </div>
                   </form>
-                ) : (
-                  <button className="btn-share-memory" onClick={() => setShowMemoryForm(true)}>
-                    + {t('public.share_memory')}
-                  </button>
                 )}
               </div>
-            )}
-          </div>
         )}
 
         {activeSection === 'photos' && (

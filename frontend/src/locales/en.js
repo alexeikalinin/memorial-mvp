@@ -895,11 +895,11 @@ export default {
     steps: {
       memories_tab: {
         title: 'Go to memories',
-        text: 'Photos are stored in Media. Life stories are added in the separate Memories tab. Let’s open it, then we’ll show you where to add text.',
+        text: 'Choose “Read memories” to open the family stories.',
       },
       chat_tab: {
         title: 'Now open the chat',
-        text: 'In Avatar chat you can ask questions based on memories and set up the voice. Let’s go there first, then explore voice setup.',
+        text: 'Choose “Start a chat” to ask a question. AI will answer using saved memories.',
       },
       media_upload: {
         title: 'Memory album',
@@ -907,15 +907,15 @@ export default {
       },
       memories_add: {
         title: 'Memories',
-        text: 'Add written memories. The more of them there are, the more "alive" the digital persona feels in chat.',
+        text: 'Choose “Add a memory”. Start with a short story you remember well.',
       },
       memories_invite: {
         title: 'Invite loved ones',
-        text: 'Share this link so family and friends can add their own memories too — no account needed.',
+        text: 'Open “Invitations and archive settings” to get a link. Family members can use it to share stories without an account.',
       },
       chat_voice: {
         title: "Avatar's voice",
-        text: "Open voice setup to add a recording, review it, create a clone and choose its sound. If the voice is already ready, you can adjust its settings here.",
+        text: 'Open “Settings”, then “Voice and portrait” to add a recording or adjust the voice.',
       },
       chat_audio_toggle: {
         title: 'Answer with voice',
