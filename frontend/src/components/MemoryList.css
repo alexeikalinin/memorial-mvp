@@ -495,3 +495,12 @@
 .story-saved button,.story-buttons .btn { min-height:48px; font-size:1rem; white-space:normal; }
 .layout .memory-form { padding:clamp(10px,2vw,24px); }
 @media(max-width:540px){.story-buttons > *, .story-saved button { width:100%; }}
+.memory-form .draft-fields { min-width:0; border:0; padding:0; margin:0; }
+.memory-form .draft-fields > button { margin:6px 8px 0 0; }
+.draft-info { padding:14px; margin-bottom:14px; background:#edf2eb; color:#304c37; font-size:1.04rem; line-height:1.55; border-radius:12px; }
+.draft-info button, .memory-form .discard-story { display:block; min-height:46px; background:transparent; color:#694323; border:0; cursor:pointer; text-decoration:underline; }
+.memory-form .discard-story { color:#8b302a; }
+.story-original { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:12px 0; }
+.story-original audio { width:min(100%,400px); }
+.story-original a,.draft-info a { color:#633919; text-decoration:underline; }
+.story-original .btn { font-size:1.05rem; min-height:46px; }

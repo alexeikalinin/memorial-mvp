@@ -17,6 +17,7 @@ for (const [engine, width] of [[chromium,1280],[chromium,360],[webkit,390]]) {
       if(url.origin!==new URL(base).origin) return r.abort()
       if(req.isNavigationRequest()) return r.fulfill({response:await r.fetch({url:base})})
       if(!path.startsWith('/api/')) return r.continue()
+      if(path.endsWith('/draft')) return r.fulfill({json:req.method()==='PUT'?{revision:'test-revision'}:null})
       if(path.endsWith('/transcribe')) {
         attempts++
         return attempts===1 ? r.fulfill({status:503,json:{detail:'Unavailable'}}) : r.fulfill({json:{text:'Мы вместе ходили за грибами.'}})

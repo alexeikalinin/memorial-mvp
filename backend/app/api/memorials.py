@@ -1,7 +1,7 @@
 """
 API endpoints для работы с мемориалами, медиа и воспоминаниями.
 """
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, status
+from fastapi import Form, APIRouter, Depends, HTTPException, Query, UploadFile, File, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import or_, func, select
 from sqlalchemy.orm import Session, joinedload
@@ -18,6 +18,8 @@ from app.auth import (
     require_memorial_access,
 )
 from app.db import get_db
+from app.api.stories import current_draft, read_audio, mark_recordings
+from app.models import StoryRecording, StoryDraft
 from app.i18n import get_lang, tr
 from app.models import Memorial, Media, Memory, MediaType, MemorialAccess, MemorialInvite, User, UserRole
 from app.schemas import (
@@ -320,6 +322,11 @@ async def delete_memorial(
             except Exception as e:
                 print(f"Warning: Error deleting embedding for memory {memory.id}: {e}")
 
+    # SQLite development databases may not enforce foreign-key cascades.
+    db.query(StoryDraft).filter_by(memorial_id=memorial_id).delete(synchronize_session=False)
+    db.query(StoryRecording).filter(StoryRecording.memory_id.in_(
+        db.query(Memory.id).filter_by(memorial_id=memorial_id)
+    )).delete(synchronize_session=False)
     db.delete(memorial)
     db.commit()
     return None
@@ -639,6 +646,22 @@ async def create_memory(
     Добавить текстовое воспоминание к мемориалу.
     Доступно авторизованным пользователям (EDITOR+) или держателям invite_token.
     """
+    return await _store_story(memorial_id, memory, db, current_user, invite_token, lang)
+
+
+@router.post("/{memorial_id}/invited-story", response_model=MemoryResponse, status_code=201)
+async def invited_story(memorial_id: int, invite_token: str = Form(..., min_length=1),
+                        content: str = Form(..., min_length=1, max_length=100000),
+                        contributor_name: str = Form(..., min_length=1, max_length=100),
+                        title: str = Form("", max_length=255), audio: UploadFile = File(...),
+                        db: Session = Depends(get_db), lang: str = Depends(get_lang)):
+    if not contributor_name.strip() or not content.strip():
+        raise HTTPException(422, "Name and text required")
+    memory = MemoryCreate(content=content, title=title or None, contributor_name=contributor_name)
+    return await _store_story(memorial_id, memory, db, None, invite_token, lang, audio)
+
+
+async def _store_story(memorial_id, memory, db, current_user, invite_token, lang, audio=None):
     if invite_token:
         invite = db.query(MemorialInvite).filter(MemorialInvite.token == invite_token).first()
         if not invite or invite.memorial_id != memorial_id:
@@ -658,18 +681,34 @@ async def create_memory(
     else:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=tr(lang, "authentication_required"))
 
+    draft = None
+    if memory.draft_revision:
+        if invite_token or not current_user:
+            raise HTTPException(403, "Private draft")
+        draft = current_draft(db, memorial_id, current_user, memory.draft_revision)
+        if not draft or draft.content != memory.content or (memory.title or "") != draft.title or (
+                memory.event_date.date().isoformat() if memory.event_date else "") != draft.event_date:
+            raise HTTPException(409, "Draft content changed")
     memory_source = "invite" if invite_token else "user"
     db_memory = Memory(
-        **memory.model_dump(exclude={"contributor_name"}),
+        **memory.model_dump(exclude={"contributor_name", "draft_revision"}),
         memorial_id=memorial_id,
         source=memory_source,
         status="pending" if invite_token else "approved",
         contributor_name=(memory.contributor_name or invite.label) if invite_token else (current_user.full_name or current_user.username),
     )
     db.add(db_memory)
+    attachment = read_audio(audio) if audio else ((draft.file_name, draft.recording) if draft and draft.file_name else None)
+    if attachment:
+        db.flush()
+        db.add(StoryRecording(memory_id=db_memory.id, user_id=current_user.id if current_user else None,
+                              file_name=attachment[0], recording=attachment[1]))
+    if draft:
+        db.delete(draft)
     db.commit()
     db.refresh(db_memory)
-    
+    db_memory.has_original = bool(attachment)
+
     if invite_token:
         return db_memory
 
@@ -837,6 +876,7 @@ async def delete_memory(
             print(f"Warning: Failed to delete embedding: {e}")
     
     # Удаляем воспоминание
+    db.query(StoryRecording).filter_by(memory_id=memory_id).delete(synchronize_session=False)
     db.delete(db_memory)
     db.commit()
     
@@ -881,11 +921,12 @@ async def get_pending_memories(
 ):
     """Return all pending (unmoderated) memories. Owner/editor only."""
     from app.auth import require_actual_memorial_owner
-    require_actual_memorial_owner(memorial_id, current_user, db)
-    return db.query(Memory).filter(
+    memorial = require_actual_memorial_owner(memorial_id, current_user, db)
+    rows = db.query(Memory).filter(
         Memory.memorial_id == memorial_id,
         Memory.status == "pending",
     ).order_by(Memory.created_at.asc()).all()
+    return mark_recordings(db, rows, current_user, memorial)
 
 
 @router.post("/{memorial_id}/memories/{memory_id}/approve", response_model=MemoryResponse)
@@ -936,6 +977,7 @@ async def reject_memory(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=tr(lang, "memory_not_found"))
     if mem.status != "pending":
         raise HTTPException(status_code=409, detail="Only pending submissions can be rejected")
+    db.query(StoryRecording).filter_by(memory_id=memory_id).delete(synchronize_session=False)
     db.delete(mem)
     db.commit()
     return None
@@ -953,7 +995,7 @@ async def get_memorial_memories(
     Получить воспоминания мемориала. Гость получает пустой список.
     Approved-only by default; owners/editors can pass include_pending=true.
     """
-    require_memorial_access(memorial_id, current_user, db, allow_public=True)
+    memorial = require_memorial_access(memorial_id, current_user, db, allow_public=True)
     if current_user is None:
         return []
 
@@ -974,7 +1016,7 @@ async def get_memorial_memories(
         query = query.filter(
             or_(Memory.title.ilike(pattern), Memory.content.ilike(pattern))
         )
-    return query.all()
+    return mark_recordings(db, query.all(), current_user, memorial)
 
 
 @router.patch("/{memorial_id}/cover", response_model=MemorialResponse)

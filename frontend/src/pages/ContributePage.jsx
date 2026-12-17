@@ -2,7 +2,7 @@ import { createAudioRecorder, recordingBlob, recordingFile, releaseRecorder } fr
 import { buildContributeInviteUrl } from '../utils/inviteUrl'
 import { useState, useEffect, useRef } from 'react'
 import { useParams } from 'react-router-dom'
-import { invitesAPI, memorialsAPI, aiAPI } from '../api/client'
+import apiClient, { invitesAPI, memorialsAPI, aiAPI } from '../api/client'
 import ApiMediaImage from '../components/ApiMediaImage'
 import AvatarChat from '../components/AvatarChat'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -18,6 +18,7 @@ function ContributePage() {
 
   // Recording state
   const [recording, setRecording] = useState(false)
+  const [shareOriginal, setShareOriginal] = useState(false)
   const [audioBlob, setAudioBlob] = useState(null)
   const [transcribing, setTranscribing] = useState(false)
   const [transcript, setTranscript] = useState('')
@@ -54,6 +55,7 @@ function ContributePage() {
       }
       recorder.start()
       mediaRecorderRef.current = recorder
+      setShareOriginal(false)
       setRecording(true)
       setAudioBlob(null)
       setTranscript('')
@@ -108,7 +110,15 @@ function ContributePage() {
     if (!transcript.trim() || !contributorName.trim()) return
     setSaving(true)
     try {
-      await memorialsAPI.createMemory(info.memorial_id, {
+      if (shareOriginal && audioBlob) {
+        const body = new FormData()
+        body.append('audio', recordingFile(audioBlob))
+        body.append('invite_token', token)
+        body.append('content', transcript)
+        body.append('title', memoryTitle)
+        body.append('contributor_name', contributorName.trim())
+        await apiClient.post('/memorials/' + info.memorial_id + '/invited-story', body, {headers: {'Content-Type':'multipart/form-data'}})
+      } else await memorialsAPI.createMemory(info.memorial_id, {
         title: memoryTitle || null,
         content: transcript,
         source: 'voice_invite',
@@ -248,6 +258,10 @@ function ContributePage() {
                       rows={6}
                       placeholder={t('contribute.placeholder_text')}
                     />
+                    {audioBlob && <label className="share-story-voice">
+                      <input type="checkbox" checked={shareOriginal} onChange={event => setShareOriginal(event.target.checked)} />
+                      {lang === 'en' ? 'Share my original voice recording with the page owner' : 'Передать владельцу страницы и запись моего голоса'}
+                    </label>}
                     <div className="transcript-actions">
                       <button
                         className="btn-save"

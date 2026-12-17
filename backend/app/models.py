@@ -474,3 +474,28 @@ class FeaturedAvatarAnswer(Base):
 event.listen(FeaturedAvatarAnswer.__table__, "after_create", DDL(
     "ALTER TABLE featured_avatar_answers ENABLE ROW LEVEL SECURITY"
 ).execute_if(dialect="postgresql"))
+
+
+class StoryDraft(Base):
+    """One private working copy per author and memorial."""
+    __tablename__ = "story_drafts"
+    __table_args__ = (UniqueConstraint("user_id", "memorial_id"),)
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    memorial_id = Column(Integer, ForeignKey("memorials.id", ondelete="CASCADE"), nullable=False)
+    revision = Column(String(36), nullable=False)
+    title = Column(String(255), nullable=False)
+    content = Column(Text, nullable=False)
+    event_date = Column(String(10), nullable=False)
+    file_name = Column(String(64))
+    recording = Column(LargeBinary)
+    transcribed = Column(Boolean, nullable=False, default=False)
+    updated_at = Column(DateTime(timezone=True), nullable=False)
+
+
+class StoryRecording(Base):
+    __tablename__ = "story_recordings"
+    memory_id = Column(Integer, ForeignKey("memories.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    file_name = Column(String(64), nullable=False)
+    recording = Column(LargeBinary, nullable=False)

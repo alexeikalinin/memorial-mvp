@@ -5,6 +5,7 @@ WORKDIR /app
 # Установка системных зависимостей
 RUN apt-get update && apt-get install -y \
     gcc \
+    age \
     postgresql-client \
     ffmpeg \
     && rm -rf /var/lib/apt/lists/*

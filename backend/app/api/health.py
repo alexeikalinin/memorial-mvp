@@ -30,3 +30,17 @@ def readiness():
     except Exception:
         return JSONResponse({"status": "unavailable"}, status_code=503, headers=headers)
     return JSONResponse({"status": "ok"}, headers=headers)
+
+
+@router.get('/backup-status/')
+def backup_status():
+    import time
+    from fastapi.responses import JSONResponse
+    from app.services.snapshot import snapshot_dir
+    directory = snapshot_dir()
+    latest = max(directory.glob('vspomin-*.zip.age'), default=None) if directory else None
+    status = 'disabled' if not directory else 'missing'
+    if latest and latest.with_suffix('.age.sha256').is_file():
+        status = 'ok' if time.time() - latest.stat().st_mtime < 36 * 3600 else 'stale'
+    return JSONResponse({'status': status}, headers={'Cache-Control': 'no-store'},
+                        status_code=200 if status == 'ok' else 503)

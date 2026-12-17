@@ -80,7 +80,9 @@ def build_archive(db, user, browser_chats=None):
         with ZipFile(output, 'w', ZIP_DEFLATED, allowZip64=True) as archive:
             for table in Base.metadata.tables.values():
                 cols = table.c
-                if table.name == 'users':
+                if table.name == 'story_drafts':
+                    condition = cols.user_id == user.id
+                elif table.name == 'users':
                     condition = cols.id == user.id
                 elif table.name == 'memorials':
                     condition = cols.id.in_(own_ids)

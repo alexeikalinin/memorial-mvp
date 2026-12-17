@@ -1,3 +1,5 @@
+import StoryAudio from './StoryAudio'
+import useStoryDraft from './useStoryDraft'
 import {GUEST_ANSWERS_ENABLED} from '../config/guestAnswers'
 import { createAudioRecorder, recordingBlob, recordingFile, releaseRecorder } from '../utils/audioRecording'
 import { useState, useEffect, useRef, useCallback } from 'react'
@@ -29,7 +31,6 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
   const [syncing, setSyncing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(null)
-  const [formData, setFormData] = useState({ title: '', content: '', event_date: '' })
   const [submitting, setSubmitting] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [editFormData, setEditFormData] = useState({ title: '', content: '', event_date: '' })
@@ -46,14 +47,18 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
   const [voiceError, setVoiceError] = useState('')
   const [seconds, setSeconds] = useState(0)
   const [requesting, setRequesting] = useState(false)
-  const [review, setReview] = useState(false)
   const [saved, setSaved] = useState(false)
   const requestId = useRef(0)
   const story = useRef(null)
   const [isRecording, setIsRecording] = useState(false)
-  const [audioBlob, setAudioBlob] = useState(null)
   const [audioUrl, setAudioUrl] = useState(null)
   const [transcribing, setTranscribing] = useState(false)
+  const draft = useStoryDraft(memorialId, showForm && active && canEdit, submitting || transcribing || requesting || isRecording)
+  const {formData, setFormData, audioBlob, setAudioBlob, review, setReview} = draft
+  const blocked = ['loading', 'loadError', 'conflict'].includes(draft.status)
+  useEffect(() => {
+    setAudioUrl(audioBlob ? URL.createObjectURL(audioBlob) : null)
+  }, [audioBlob])
   const mediaRecorderRef = useRef(null)
   const chunksRef = useRef([])
 
@@ -146,13 +151,13 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
       return
     }
     setVoiceError('')
+    setReview(false)
     setAudioBlob(file)
-    setAudioUrl(URL.createObjectURL(file))
   }
 
   const resetAudio = () => {
+    setReview(false)
     setAudioBlob(null)
-    setAudioUrl(null)
     setVoiceError('')
   }
 
@@ -167,7 +172,6 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
       if (!text) throw new Error('Empty transcript')
       setFormData(prev => ({ ...prev, content: [prev.content, text].filter(Boolean).join('\n\n') }))
       setReview(true)
-      resetAudio()
       requestAnimationFrame(() => story.current?.scrollIntoView({ block: 'center' }))
     } catch {
       setVoiceError(en ? 'Could not recognize speech. Try again or choose another recording.' : 'Не удалось распознать речь. Повторите попытку или выберите другую запись.')
@@ -229,15 +233,16 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (submitting || isRecording || requesting || transcribing || audioBlob || !formData.content.trim()) return
+    if (blocked || submitting || isRecording || requesting || transcribing || !formData.content.trim()) return
     setSubmitting(true)
     try {
+      const revision = await draft.save()
       const submitData = {
-        ...formData,
+        ...formData, draft_revision: revision,
         event_date: formData.event_date ? `${formData.event_date}T00:00:00Z` : null,
       }
       await memorialsAPI.createMemory(memorialId, submitData)
-      setFormData({ title: '', content: '', event_date: '' })
+      draft.reset()
       setSearchQuery('')
       setShowForm(false)
       setSaved(true)
@@ -245,7 +250,8 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
       await loadMemories(debouncedQuery)
       if (onReload) onReload()
     } catch (err) {
-      alert(err.response?.data?.detail || t('memoryList.submit_error_add'))
+      if (err.response?.status === 409) draft.markConflict()
+      else alert(t('memoryList.submit_error_add'))
     } finally {
       setSubmitting(false)
     }
@@ -259,6 +265,24 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
       </div>}
       {showForm && (
         <form onSubmit={handleSubmit} className="memory-form">
+          <div className="draft-info" role="status">
+            {draft.status === 'loading' ? (en ? 'Checking for a draft…' : 'Ищем ваш черновик…')
+              : draft.status === 'loadError' ? (en ? 'Cannot load your draft.' : 'Не удалось открыть ваш черновик.')
+              : draft.status === 'conflict' ? (en ? 'Another device changed this story. Copy your text before opening the other version.' : 'История изменена на другом устройстве. Скопируйте свой текст, прежде чем открыть другую версию.')
+              : draft.status === 'error' ? (en ? 'Draft not saved. Keep this page open.' : 'Черновик не сохранился. Не закрывайте страницу.')
+              : draft.status === 'format' ? (en ? 'Choose another audio file.' : 'Формат записи не поддерживается. Выберите другой файл.')
+              : draft.dirty || draft.status === 'saving' ? (en ? 'Saving draft…' : 'Сохраняем черновик…')
+              : draft.version ? (en ? 'Personal draft saved. Continue on another device with the same account.' : 'Черновик сохранён. Чтобы продолжить на другом устройстве, войдите в тот же аккаунт и нажмите «Добавить воспоминание».')
+              : (en ? 'Your private draft and recording will be saved automatically.' : 'Черновик и запись голоса сохраняются автоматически. Пока их видите только вы.')}
+            {draft.status === 'loadError' && <button type="button" onClick={draft.reload}>{en ? 'Retry' : 'Повторить'}</button>}
+            {draft.status === 'error' && <button type="button" onClick={draft.retry}>{en ? 'Retry' : 'Повторить'}</button>}
+            {draft.status === 'conflict' && <>
+              <textarea aria-label={en ? 'Your local text' : 'Ваш текст'} readOnly value={formData.content}/>
+              {audioUrl && <a href={audioUrl} download={recordingFile(audioBlob).name}>{en ? 'Download local audio' : 'Скачать свою запись'}</a>}
+              <button type="button" onClick={draft.reload}>{en ? 'Open saved version' : 'Открыть сохранённую версию'}</button>
+            </>}
+          </div>
+          <fieldset disabled={blocked || submitting} className="draft-fields">
           <section className="story-recorder">
             <h3>{en ? 'Tell a story or write it below' : 'Расскажите историю или напишите её ниже'}</h3>
             {!audioBlob ? <>
@@ -276,11 +300,11 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
               </div>}
             </> : <>
               <audio controls src={audioUrl} />
-              <p>{en ? 'Speech recognition sends this audio for processing. Only the text will be saved as a memory.' : 'Для распознавания запись отправится на обработку. В воспоминаниях сохранится только текст.'}</p>
+              <p>{en ? 'The original will be available to you and the page owner. Remove it to save only text.' : 'Оригинал сможете слушать вы и владелец страницы. Чтобы оставить только текст, уберите запись перед сохранением.'}</p>
               <div className="story-buttons">
-                <button type="button" className="btn btn-primary" onClick={handleTranscribe} disabled={transcribing}>
+                {!review && <button type="button" className="btn btn-primary" onClick={handleTranscribe} disabled={transcribing}>
                   {transcribing ? t('memoryList.transcribing') : (en ? 'Turn into text' : 'Перевести в текст')}
-                </button>
+                </button>}
                 <button type="button" className="btn btn-secondary" disabled={transcribing} onClick={resetAudio}>{en ? 'Discard recording' : 'Убрать запись'}</button>
               </div>
             </>}
@@ -330,11 +354,19 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
           <button
             type="submit"
             className="btn btn-primary"
-            disabled={submitting || requesting || isRecording || transcribing || !!audioBlob || !formData.content.trim()}
+            disabled={submitting || requesting || isRecording || transcribing || !formData.content.trim()}
           >
             {submitting ? t('memoryList.saving') : t('memoryList.save')}
           </button>
-          <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)}>{t('common.cancel')}</button>
+          <button type="button" className="btn btn-secondary" disabled={transcribing || isRecording || requesting}
+            onClick={async () => { try { await draft.save(); setShowForm(false) } catch { /* status above */ } }}>
+            {en ? 'Continue later' : 'Продолжить позже'}
+          </button>
+          {(draft.version || draft.dirty) && <button type="button" className="discard-story" disabled={transcribing || isRecording || requesting}
+            onClick={() => { if (confirm(en ? 'Delete this draft and recording on all devices?' : 'Удалить этот черновик и запись со всех устройств?')) draft.discard() }}>
+            {en ? 'Delete draft' : 'Удалить черновик'}
+          </button>}
+          </fieldset>
         </form>
       )}
 
@@ -394,6 +426,7 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
           <h3>{memory.title || t('memoryList.pending_short')}</h3>
           {memory.contributor_name && <p>{memory.contributor_name}</p>}
           <p style={{ whiteSpace: 'pre-wrap' }}>{memory.content}</p>
+          <StoryAudio memory={memory} en={en}/>
           <div className="memory-header-actions">
             <button className="btn btn-primary" disabled={moderating !== null} onClick={async () => {
               setModerating(memory.id)
@@ -573,6 +606,7 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
                   {GUEST_ANSWERS_ENABLED && canModerate && savedAnswers.some(row => !row.stale && row.audio_variants.length && row.source_memory_ids.includes(memory.id)) && <button type="button" className="btn btn-secondary" aria-expanded={audioMemoryId === memory.id} onClick={() => setAudioMemoryId(audioMemoryId === memory.id ? null : memory.id)}>{lang === 'en' ? 'Saved audio answers' : 'Есть озвученные ответы'} · {savedAnswers.filter(row => !row.stale && row.audio_variants.length && row.source_memory_ids.includes(memory.id)).length}</button>}
                   {canModerate && audioMemoryId === memory.id && <FeaturedAnswers memorialId={memorialId} owner memoryId={memory.id} />}
                   <p className="memory-content">{memory.content}</p>
+                  <StoryAudio memory={memory} en={en}/>
                   {canModerate && memory.contributor_name && (
                     <p className="memory-contributor">{t('memoryList.contributor', { name: memory.contributor_name })}</p>
                   )}

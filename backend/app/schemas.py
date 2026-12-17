@@ -209,6 +209,7 @@ class MemoryBase(BaseModel):
 
 
 class MemoryCreate(MemoryBase):
+    draft_revision: Optional[str] = Field(None, min_length=32, max_length=32)
     contributor_name: Optional[str] = Field(None, min_length=1, max_length=100)
 
     @field_validator("contributor_name")
@@ -226,6 +227,7 @@ class MemoryUpdate(BaseModel):
 
 
 class MemoryResponse(MemoryBase):
+    has_original: bool = False
     id: int
     memorial_id: int
     embedding_id: Optional[str] = None

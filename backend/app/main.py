@@ -15,10 +15,16 @@ from app.api import health, memorials, ai, media, s3, embeddings, family, invite
 from app.api import yandex_auth, google_web_auth
 from app.api import auth as auth_router
 from app.api import signs
-from app.api import mobile_auth, archive, featured_answers
+from app.api import mobile_auth, archive, featured_answers, stories
 
 # Создание таблиц в БД (для dev; в production используйте Alembic миграции)
-Base.metadata.create_all(bind=engine)
+with engine.begin() as connection:
+    Base.metadata.create_all(bind=connection)
+    if connection.dialect.name == "postgresql":
+        from sqlalchemy import text as ddl
+        for table in ("story_drafts", "story_recordings"):
+            connection.execute(ddl(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
+            connection.execute(ddl(f"REVOKE ALL ON TABLE {table} FROM PUBLIC"))
 from app.yandex_auth_models import protect_yandex_tables
 protect_yandex_tables(engine)
 
@@ -200,6 +206,13 @@ app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
 # Подключение роутеров
+@app.on_event('startup')
+def start_backups():
+    from app.services.snapshot import start_scheduler
+    start_scheduler()
+
+
+app.include_router(stories.router, prefix=settings.API_V1_PREFIX)
 app.include_router(archive.router, prefix=settings.API_V1_PREFIX)
 app.include_router(health.router, prefix=settings.API_V1_PREFIX)
 app.include_router(auth_router.router, prefix=settings.API_V1_PREFIX)
