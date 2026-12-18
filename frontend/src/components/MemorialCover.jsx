@@ -58,7 +58,9 @@ export default function MemorialCover({ memorial, name, dates, settings, editPho
       <div className="cover-photo">
         {memorial.cover_photo_id ? <ApiMediaImage key={memorial.cover_photo_id}
           mediaId={memorial.cover_photo_id} eager loading="eager" alt={name}
-          portrait={{ memorialId: memorial.id, kind: 'cover', version: JSON.stringify(memorial.portrait_settings) }}
+          portrait={memorial.portrait_settings?.cover?.crop
+            ? { memorialId: memorial.id, kind: 'cover', version: JSON.stringify(memorial.portrait_settings.cover.crop) }
+            : null}
           fallback={placeholder} /> : placeholder}
       </div>
       {editPhoto}

@@ -144,7 +144,7 @@ export function MemorialAppearanceEditor({memorial,settings,lang,onClose,onSave,
  function revealCover(showDecorations = false){
    const hero = memorial ? stage.current : stage.current?.closest('.memorial-hero')
    if (!hero) return
-   const top = hero.closest('.layout')?.querySelector('.header')?.getBoundingClientRect().height || 0
+   const top = Math.max(0, hero.closest('.layout')?.querySelector('.header')?.getBoundingClientRect().bottom || 0)
    const rect = hero.getBoundingClientRect()
    if (rect.top < top || rect.bottom > window.innerHeight) {
      const offset = showDecorations && rect.height > window.innerHeight - top
