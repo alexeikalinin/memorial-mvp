@@ -1,3 +1,4 @@
+import { chatAccess } from "../auth/chatAccess";
 import { useSession } from "../auth/session";
 import React, { useState } from "react";
 import { Switch, Text, View } from "react-native";
@@ -13,9 +14,9 @@ type Entry = {
   sources?: string[];
   audio?: string | null;
 };
-export function ChatPanel({ api, id, owner = false }: { api: MobileApi; id: number; owner?: boolean }) {
+export function ChatPanel({ api, id, ownerId }: { api: MobileApi; id: number; ownerId?: number }) {
   const {user} = useSession();
-  const familyAvailable = Boolean(user && (user.is_admin || user.is_demo || ["plus","pro","lifetime_pro"].includes(user.subscription_plan || "")));
+  const { owner, family: familyAvailable, audio: audioAvailable } = chatAccess(user,ownerId);
   const [familyChoice, setFamily] = useState<boolean|null>(null);
   const family = familyChoice ?? familyAvailable;
   const [question, setQuestion] = useState(""),
@@ -25,13 +26,13 @@ export function ChatPanel({ api, id, owner = false }: { api: MobileApi; id: numb
     [error, setError] = useState("");
   const ask = async () => {
     const text = question.trim();
-    if (!text) return;
+    if (!text || busy) return;
     setBusy(true);
     setError("");
     setEntries((old) => [...old, { role: "question", text }]);
     setQuestion("");
     try {
-      const result = await api.chat(id, text, audio, familyAvailable && family);
+      const result = await api.chat(id, text, audioAvailable && audio, familyAvailable && family);
       setEntries((old) => [
         ...old,
         {
@@ -40,7 +41,7 @@ export function ChatPanel({ api, id, owner = false }: { api: MobileApi; id: numb
           question: text,
           sources: result.sources,
           audio: result.audio_url
-            ? api.resolveMediaUrl(result.audio_url)
+            ? result.audio_url
             : null,
         },
       ]);
@@ -48,7 +49,8 @@ export function ChatPanel({ api, id, owner = false }: { api: MobileApi; id: numb
         setError("Ответ готов, но озвучивание сейчас недоступно.");
     } catch (e) {
       setError(message(e));
-      setQuestion(text);
+      setQuestion(current => current || text);
+      setEntries(old => old.slice(0,-1));
     } finally {
       setBusy(false);
     }
@@ -60,7 +62,7 @@ export function ChatPanel({ api, id, owner = false }: { api: MobileApi; id: numb
         Ответы создаёт ИИ по воспоминаниям. Сверяйте их с источниками.
       </Text>
       {!owner ? <FeaturedAnswers api={api} id={id} /> : null}
-      {owner ? <View style={[s.card, s.row]}>
+      {audioAvailable ? <View style={[s.card, s.row]}>
         <Text style={[s.text, s.grow]}>Озвучивать ответы</Text>
         <Switch
           value={audio}
@@ -87,7 +89,7 @@ export function ChatPanel({ api, id, owner = false }: { api: MobileApi; id: numb
           <Text selectable style={s.text}>
             {entry.text}
           </Text>
-          {entry.audio ? <AudioPlayer source={{ uri: entry.audio }} /> : null}
+          {entry.audio ? <AudioPlayer source={api.replySource(entry.audio)} /> : null}
           {!!entry.sources?.length && (
             <View style={{ gap: 8 }}>
               <Text style={[s.small, { fontWeight: "600" }]}>Источники</Text>

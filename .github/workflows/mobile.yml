@@ -54,3 +54,4 @@ jobs:
           curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8189/api/v1/ready/
           curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://localhost:8081/status
           node mobile/integration/story-sync.cjs
+          node mobile/integration/beta.cjs

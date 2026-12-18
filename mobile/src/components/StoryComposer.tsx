@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { File, Paths } from "expo-file-system";
-import { Platform, Text, View } from "react-native";
+import { AppState, Platform, Text, View } from "react-native";
 import {
   AudioModule,
   RecordingPresets,
@@ -78,6 +78,8 @@ export function StoryComposer({
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY),
     status = useAudioRecorderState(recorder);
+  const [capturing, setCapturing] = useState(false);
+  const running = useRef(false);
   const [reload, reopen] = useState(0);
   useEffect(() => {
     let active = true;
@@ -173,10 +175,12 @@ export function StoryComposer({
           "Черновик не сохранён. Проверьте соединение и нажмите «Продолжить позже».",
         ),
       );
-    }, 700);
+    }, story.audio !== saved.current.audio ? 0 : 700);
     return () => clearTimeout(timer.current);
   }, [story, phase, persist]);
   const run = async (action: () => Promise<void>) => {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setError("");
     try {
@@ -187,25 +191,52 @@ export function StoryComposer({
         setPhase("conflict");
       } else setError(message(e));
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
   const toggle = async () => {
-    if (status.isRecording) {
-      await recorder.stop();
-      if (!recorder.uri) throw Error("Запись не получена. Попробуйте ещё раз.");
-      setStory({ ...story, audio: recorder.uri, transcribed: false });
-      await setAudioModeAsync({ allowsRecording: false });
+    if (capturing) {
+      try {
+        await recorder.stop();
+        if (!recorder.uri) throw Error("Запись не получена. Попробуйте ещё раз.");
+        setStory({ ...latest.current, audio: recorder.uri, transcribed: false });
+      } finally {
+        setCapturing(false);
+        await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+      }
       return;
     }
     if (!(await AudioModule.requestRecordingPermissionsAsync()).granted)
-      throw Error(
-        "Разрешите доступ к микрофону в настройках или напишите историю.",
-      );
-    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-    await recorder.prepareToRecordAsync();
-    recorder.record();
+      throw Error("Разрешите доступ к микрофону в настройках или напишите историю.");
+    try {
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setCapturing(true);
+    } catch (e) {
+      await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
+      throw e;
+    }
   };
+  const interrupt = React.useRef(toggle);
+  useEffect(() => { interrupt.current = toggle; });
+  useEffect(() => {
+    if (phase !== "ready") return;
+    const subscription = AppState.addEventListener("change", state => {
+      if (running.current || conflict.current) return;
+      if (state === "background") {
+        if (capturing) void run(interrupt.current);
+        else if (latest.current !== saved.current &&
+            (!latest.current.event_date || validDate(latest.current.event_date)))
+          void run(() => persist(latest.current));
+      } else if (state === "active" && !capturing && latest.current === saved.current) {
+        setPhase("opening");
+        reopen(n => n + 1);
+      }
+    });
+    return () => subscription.remove();
+  }, [capturing, persist, phase]);
   const finish = async (publish: boolean) => {
     if (story.event_date && !validDate(story.event_date))
       throw Error("Проверьте дату события. Например, 1980-05-17.");
@@ -259,9 +290,10 @@ export function StoryComposer({
       if (temp.exists) temp.delete();
     }
   };
-  const locked = busy || status.isRecording;
+  const locked = busy || capturing;
   React.useImperativeHandle(leave, () => () => {
-    if (locked) {
+    if (phase === "conflict") return;
+    if (locked || running.current) {
       setError("Сначала остановите запись или дождитесь завершения операции.");
       return;
     }
@@ -320,7 +352,7 @@ export function StoryComposer({
       {!story.audio ? (
         <Button
           label={
-            status.isRecording
+            capturing
               ? `Остановить · ${Math.floor(status.durationMillis / 1000)} сек`
               : "Записать голосом"
           }

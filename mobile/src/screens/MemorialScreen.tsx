@@ -500,7 +500,7 @@ function MemorialContent({
               ))}
             </>
           )}
-          {section === "chat" && <ChatPanel api={api} id={id} owner={person.current_user_role === "owner"} />}
+          {section === "chat" && <ChatPanel api={api} id={id} ownerId={person.owner_id} />}
           {section === "relatives" && canRead && (
             <>
               <Text style={s.title}>Родные</Text>

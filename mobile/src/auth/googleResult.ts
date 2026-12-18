@@ -12,6 +12,10 @@ export function googleResult(url: string, attempt: string): string {
     parsed.pathname !== "/callback" ||
     parsed.username ||
     parsed.password ||
+    parsed.port ||
+    parsed.hash ||
+    parsed.searchParams.getAll("attempt").length !== 1 ||
+    parsed.searchParams.getAll("code").length > 1 ||
     parsed.searchParams.get("attempt") !== attempt
   )
     throw new Error("Ответ Google не относится к этой попытке входа.");

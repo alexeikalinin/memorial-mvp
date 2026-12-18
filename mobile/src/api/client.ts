@@ -1,3 +1,4 @@
+import { appendUpload } from "./upload";
 /** Mobile transport only. The existing FastAPI service remains the source of truth. */
 export type Role = "owner" | "editor" | "viewer";
 export interface User {
@@ -8,6 +9,7 @@ export interface User {
   email_verified?: boolean;
   subscription_plan?: string;
   is_admin?: boolean;
+  is_service_owner?: boolean;
   is_demo?: boolean;
 }
 export interface StoryText { title: string; content: string; event_date: string }
@@ -15,10 +17,6 @@ export interface StoryDraft extends StoryText {
   revision: string;
   file_name: string | null;
   transcribed: boolean;
-}
-function attachAudio(body: FormData, key: string, file: UploadFile) {
-  if (file.file) body.append(key, file.file, file.name);
-  else body.append(key, {uri:file.uri, name:file.name, type:file.type || "audio/mp4"} as unknown as Blob);
 }
 export interface Memory {
   has_original?: boolean;
@@ -147,7 +145,9 @@ export class MobileApi {
     this.baseUrl = normalizeBaseUrl(baseUrl);
   }
   async hydrate() {
-    this.token = await this.store.get();
+    const revision = this.revision;
+    const token = await this.store.get();
+    if (revision === this.revision) this.token = token;
   }
   getBaseUrl() {
     return this.baseUrl;
@@ -237,14 +237,25 @@ export class MobileApi {
     if (response.status === 204) return undefined as T;
     return response.json() as Promise<T>;
   }
+  private async acceptSession(token: string, revision: number) {
+    if (!token || revision !== this.revision)
+      throw new ApiError("Сессия изменилась. Войдите заново.", 401);
+    await this.store.set(token);
+    if (revision !== this.revision) {
+      if (!this.token) await this.store.clear();
+      throw new ApiError("Сессия изменилась. Войдите заново.", 401);
+    }
+    this.revision++;
+    this.token = token;
+  }
   async login(email: string, password: string) {
+    const revision = this.revision;
     const result = await this.request<{ access_token: string; user: User }>(
       "/auth/login",
       { method: "POST", body: JSON.stringify({ email, password }) },
       false,
     );
-    await this.store.set(result.access_token);
-    this.token = result.access_token;
+    await this.acceptSession(result.access_token, revision);
     return result.user;
   }
   startGoogle(challenge: string) {
@@ -259,13 +270,13 @@ export class MobileApi {
     );
   }
   async completeGoogle(attempt_id: string, verifier: string, code: string) {
+    const revision = this.revision;
     const result = await this.request<{ access_token: string; user: User }>(
       "/auth/mobile/google/exchange",
       { method: "POST", body: JSON.stringify({ attempt_id, verifier, code }) },
       false,
     );
-    await this.store.set(result.access_token);
-    this.token = result.access_token;
+    await this.acceptSession(result.access_token, revision);
     return result.user;
   }
   register(
@@ -361,13 +372,13 @@ export class MobileApi {
     for (const [k,v] of Object.entries(text)) body.append(k,v);
     body.append("revision",revision);
     body.append("transcribed",String(transcribed));
-    if(audio) attachAudio(body,"audio",audio);
+    if(audio) appendUpload(body,"audio",audio);
     if(audio===null) body.append("remove_audio","true");
     return this.request<StoryDraft>(`/memorials/${id}/draft`,{method:"PUT",body});
   }
   transcribe(id:number, file:UploadFile) {
     const body = new FormData();
-    attachAudio(body,"audio_file",file);
+    appendUpload(body,"audio_file",file);
     body.append("language","ru");
     body.append("memorial_id",String(id));
     return this.request<{text:string}>("/ai/transcribe",{method:"POST",body});
@@ -405,13 +416,7 @@ export class MobileApi {
   }
   async uploadMedia(id: number, file: UploadFile) {
     const form = new FormData();
-    if (file.file) form.append("file", file.file, file.name);
-    else
-      form.append("file", {
-        uri: file.uri,
-        name: file.name,
-        type: file.mimeType || file.type || "application/octet-stream",
-      } as unknown as Blob);
+    appendUpload(form, "file", file);
     return this.request<Media>(`/memorials/${id}/media/upload`, {
       method: "POST",
       body: form,
@@ -497,6 +502,13 @@ export class MobileApi {
     let base = (process.env.EXPO_PUBLIC_WEB_URL || "https://vspomin.ai/app").replace(/\/$/, "");
     if (base === "https://vspomin.ai" || base === "https://www.vspomin.ai") base += "/app";
     return `${base}${path}`;
+  }
+  replySource(url: string) {
+    const uri = this.resolveMediaUrl(url);
+    const match = /\/media\/(\d+)$/.exec(uri);
+    if (match && uri === this.mediaUrl(Number(match[1])))
+      return this.mediaSource(Number(match[1]));
+    return { uri };
   }
   resolveMediaUrl(url: string) {
     return new URL(url, this.baseUrl + "/").toString();

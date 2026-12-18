@@ -146,6 +146,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
           props.multiline && { minHeight: 130, textAlignVertical: "top" },
         ]}
         {...props}
+        testID={props.testID ?? `field:${label}`}
       />
     </View>
   );

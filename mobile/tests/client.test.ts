@@ -238,3 +238,17 @@ test("stale draft is not silently retried", async()=>{
     e=>e instanceof ApiError&&e.status===409);
   assert.equal(count,1);
 });
+
+test("late secure storage read cannot restore a signed-out account", async () => {
+  const api = new MobileApi("https://api.example/api/v1", {
+    get:async()=>"old", set:async()=>{}, clear:async()=>{},
+  });
+  await Promise.all([api.hydrate(),api.logout()]);
+  assert.equal(api.hasSession(),false);
+});
+test("private audio sends authorization only for this API's own media", async () => {
+  const {api}=harness(()=>json({access_token:"test",user:{id:1}}));
+  await api.login("qa@example.com","test");
+  assert.deepEqual(api.replySource("/api/v1/media/2"),api.mediaSource(2));
+  assert.deepEqual(api.replySource("https://cdn.example/api/v1/media/2"),{uri:"https://cdn.example/api/v1/media/2"});
+});
