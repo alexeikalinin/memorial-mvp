@@ -9,12 +9,15 @@ export default function OAuthProviderButton({ provider, from = '/', link = false
   const name = provider === 'google' ? 'Google' : (en ? 'Yandex' : 'Яндекс')
   const { user } = useAuth()
   const autoStarted = useRef(false)
+  // Interactive sign-in goes straight to /start, which checks provider availability.
+  const needsStatus = link || autoStart
   const [enabled, setEnabled] = useState(false)
   const [connected, setConnected] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
+    if (!needsStatus) return
     let active = true
     setEnabled(false)
     setConnected(false)
@@ -25,7 +28,7 @@ export default function OAuthProviderButton({ provider, from = '/', link = false
       if (active) setConnected(data.connected)
     }).catch(() => {})
     return () => { active = false }
-  }, [link, provider, user?.id])
+  }, [needsStatus, link, provider, user?.id])
 
   const start = useCallback(async () => {
     setBusy(true)
@@ -54,7 +57,7 @@ export default function OAuthProviderButton({ provider, from = '/', link = false
     }
   }, [enabled, autoStart, start])
 
-  if (!enabled) return null
+  if (needsStatus && !enabled) return null
   if (connected) return <span className="nav-user">{en ? `${name} connected` : `${name} подключён`}</span>
   return (
     <>
