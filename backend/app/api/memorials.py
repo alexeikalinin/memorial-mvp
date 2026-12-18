@@ -387,6 +387,19 @@ async def update_memorial(
     memorial = require_memorial_access(memorial_id, current_user, db, min_role=UserRole.EDITOR)
     
     update_data = memorial_update.dict(exclude_unset=True)
+    appearance = update_data.get("appearance_settings")
+    if appearance is not None:
+        # Older clients replace the decoration object without sending theme fields.
+        previous = memorial.appearance_settings or {}
+        for key in ("theme", "family_photo_id"):
+            if key not in appearance and key in previous:
+                appearance[key] = previous[key]
+        photo_id = appearance.get("family_photo_id")
+        if photo_id is not None and not db.query(Media.id).filter(
+            Media.id == photo_id, Media.memorial_id == memorial_id,
+            Media.media_type == MediaType.PHOTO,
+        ).first():
+            raise HTTPException(status_code=422, detail="Invalid family photo")
     if {"voice_gender", "voice_id", "voice_provider"} & update_data.keys():
         from app.auth import require_actual_memorial_owner
         require_actual_memorial_owner(memorial_id, current_user, db)
@@ -616,6 +629,8 @@ async def delete_media(
         print(f"⚠️  Warning: Error deleting files: {file_error}")
         # Продолжаем удаление записи из БД даже если файлы не удалились
     
+    if (memorial.appearance_settings or {}).get("family_photo_id") == media.id:
+        memorial.appearance_settings = {**memorial.appearance_settings, "family_photo_id": None}
     # Clear both uses of a removed source before deleting its record.
     portrait_options = dict(memorial.portrait_settings or {})
     if memorial.cover_photo_id == media.id:

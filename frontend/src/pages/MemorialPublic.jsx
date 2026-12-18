@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import AvatarChat from '../components/AvatarChat'
 import DemoTutorial from '../components/DemoTutorial'
-import { MemorialComposition } from '../components/MemorialAppearance'
+import { ThemedMemorial } from '../components/MemorialAppearance'
 import { MemorialSigns } from '../components/MemorialSigns'
 import './MemorialPublic.css'
 
@@ -225,32 +225,9 @@ function MemorialPublic() {
       )}
 
       {/* ── Hero ── */}
-      <div className="public-hero public-hero--appearance"><div className="public-portrait-wrap">
-        {memorial.cover_photo_id ? (
-          <ApiMediaImage
-            mediaId={memorial.cover_photo_id}
-            portrait={{ memorialId: memorial.id, kind: 'cover', version: JSON.stringify(memorial.portrait_settings) }}
-            thumbnail={null}
-            alt={memorial.name}
-            className="public-hero-img"
-            fallback={<div className="public-hero-empty">🕯</div>}
-          />
-        ) : (
-          <div className="public-hero-empty">🕯</div>
-        )}
-        </div>
-        <div className="public-hero-info">
-          <h1 className="public-name">{memorialName(memorial)}</h1>
-          {(birthDateLabel || deathDateLabel) && (
-            <p className="public-years">
-              {birthDateLabel && <span>{birthDateLabel}</span>}
-              {birthDateLabel && deathDateLabel && <span className="years-dash"> — </span>}
-              {deathDateLabel && <span>{deathDateLabel}</span>}
-            </p>
-          )}
-        </div>
-        <MemorialComposition name={memorialName(memorial)} dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')} settings={memorial.appearance_settings} lang={lang} candleLit={!!signs?.candle_lit} contributors={signs?.items?.filter(e => e.kind === 'candle') || []} />
-      </div>
+      <ThemedMemorial memorial={memorial} name={memorialName(memorial)}
+          dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')}
+          settings={memorial.appearance_settings} lang={lang} signs={signs} />
 
       <MemorialActions active={activeSection === 'photos' ? 'media' : activeSection}
         canAdd={memorial.is_public} hasPhotos={photos.length > 0} onSelect={selectSection} />

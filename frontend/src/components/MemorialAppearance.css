@@ -98,3 +98,75 @@
 .decor-actions .btn { font-size:1.04rem; white-space:normal; min-height:48px; }
 @media(max-width:600px){.decor-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .decor-actions .btn { width:100%; }}
 @media(prefers-reduced-motion:reduce){.appearance-sprite-flame { animation:none; }}
+
+/* A single swipeable row leaves room for the cover while comparing presets. */
+@media (max-width: 768px) {
+  .decor-panel { background: transparent; padding: 0; border: 0; }
+  .decor-panel h3 { font: 600 1rem/1.4 var(--font-sans); margin: 0 0 8px; }
+  .decor-panel > p:not([role]) { display: none; }
+  .decor-grid {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 3px;
+    gap: 8px;
+  }
+  .decor-grid button {
+    flex: 0 0 30%;
+    min-width: 92px;
+    grid-template-rows: 60px 1fr;
+    font-size: .875rem;
+    gap: 4px;
+    padding: 3px 3px 6px;
+    scroll-snap-align: start;
+    background: transparent;
+  }
+  .decor-grid button[aria-pressed=true] { color: #543c2c; background: #f3eade; }
+  .decor-sample { height: 60px; background: #302b27; }
+  .decor-sample .appearance-flower-sprite { max-width: 64px; }
+  .decor-sample .appearance-candle-sprite:only-child { max-width: 60px; }
+}
+
+.appearance-flower-sprite.fresh-flowers {
+  background-image:url('/memorial-appearance/atlases/fresh.webp');
+  background-size:300% 100%;
+  transform:scale(.88);
+  filter:drop-shadow(0 2px 2px #30220f22);
+}
+.cover-tributes .fresh-flowers { transform:scale(.96) }
+.cover-tributes .appearance-art-button:has(.fresh-flowers) + button {margin-left:-7px}
+.appearance-candle-sprite .appearance-sprite-flame {
+  width:14%; height:24%; pointer-events:none; animation:none;
+  transform:translate(-50%,-96%); filter:none;
+}
+.appearance-sprite-flame:before {
+  content:'';position:absolute;inset:-72% -210% -80%;border-radius:50%;
+  background:radial-gradient(ellipse,#ffe5a7a6, #ffa43e4d 33%,transparent 69%);
+  animation:candleLight 3.9s ease-in-out infinite;
+}
+.wick-light {
+  position:absolute; inset:0; transform-origin:50% 100%;
+  background:radial-gradient(ellipse at 50% 98%,#6086bc 0%,#ffe8a6 18%,#fffde4 43%,#ffd268 62%,#ee811c 84%);
+  border-radius:74% 26% 52% 48% / 80% 75% 25% 20%;
+  box-shadow:0 0 3px #ffae38, 0 0 9px #ffbd5377;
+  animation:wickSway 2.85s ease-in-out infinite;
+}
+.appearance-candle-lantern .appearance-sprite-flame,
+.appearance-candle-lampada .appearance-sprite-flame {height:16%;width:10%}
+@keyframes wickSway {
+  0%,100% {transform:rotate(-4deg) scale(1,1)}
+  17% {transform:rotate(3deg) scale(.93,1.08)}
+  33% {transform:rotate(-2deg) scale(1.02,.96)}
+  40% {transform:rotate(-7deg) scale(.93,1.02)}
+  63% {transform:rotate(5deg) scale(1.06,.9)}
+  80% {transform:rotate(1deg) scale(.92,1.07)}
+}
+@keyframes candleLight {
+  0%,100% {opacity:.85}
+  29% {opacity:1}
+  43% {opacity:.68}
+  74% {opacity:.96}
+}
+@media (prefers-reduced-motion: reduce) {
+  .wick-light,.appearance-sprite-flame:before {animation:none}
+}

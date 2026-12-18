@@ -28,7 +28,17 @@ export interface Media {
   mime_type?: string | null;
   created_at: string;
 }
+export interface MemorialAppearance {
+  theme?: "album" | "portrait" | "family";
+  family_photo_id?: number | null;
+  quote?: string;
+  flowers?: string;
+  flower_type?: string | null;
+  flower_color?: string | null;
+  candle?: string;
+}
 export interface Memorial {
+  appearance_settings?: MemorialAppearance | null;
   id: number;
   name: string;
   description?: string | null;

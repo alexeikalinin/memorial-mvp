@@ -48,3 +48,36 @@ def test_name_date_style_is_not_content_edit(auth_client, memorial):
     for bad in [{'name':'Changed'}, {'font_name':'unknown'}, {'font_size_name':73},
                 {'font_size_dates':9}, {'flower_type':'unknown'}, {'flower_color':'neon'}]:
         assert auth_client.patch(path, json={'appearance_settings':bad}).status_code == 422
+
+
+def test_theme_and_family_photo(auth_client, client, db_session):
+    from app.models import Media, MediaType
+
+    def create():
+        return auth_client.post('/api/v1/memorials/', json={
+            'name': 'Theme demo', 'is_public': True,
+        }).json()['id']
+
+    owner, other = create(), create()
+    path = f'/api/v1/memorials/{owner}'
+
+    def save(**fields):
+        return auth_client.patch(path, json={'appearance_settings': fields})
+
+    def media(mid, kind):
+        row = Media(memorial_id=mid, media_type=kind, file_name='demo', file_path='synthetic-demo')
+        db_session.add(row)
+        db_session.commit()
+        return row.id
+
+    assert save(quote='Hello').json()['appearance_settings']['theme'] == 'album'
+    assert save(theme='portrait').json()['appearance_settings']['theme'] == 'portrait'
+    assert save(theme='unknown').status_code == 422
+    for invalid in [media(other, MediaType.PHOTO), media(owner, MediaType.VIDEO), 0]:
+        assert save(theme='family', family_photo_id=invalid).status_code == 422
+    photo = media(owner, MediaType.PHOTO)
+    assert save(theme='family', family_photo_id=photo).status_code == 200
+    assert save(quote='Legacy client').status_code == 200
+    result = client.get(path).json()['appearance_settings']
+    assert (result['theme'], result['family_photo_id']) == ('family', photo)
+    assert save(family_photo_id=None).json()['appearance_settings']['family_photo_id'] is None

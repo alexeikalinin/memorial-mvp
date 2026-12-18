@@ -29,3 +29,14 @@ export function appearancePayload(draft) {
   }
   return result
 }
+
+// Keep custom typography when moving between covers.
+export function applyTheme(draft, theme) {
+  const nameFont = style => style === 'album' ? 'serif' : 'sans'
+  const quoteFont = style => style === 'portrait' ? 'sans' : 'serif'
+  return {
+    ...draft, theme,
+    font_name: draft.font_name === nameFont(draft.theme) ? nameFont(theme) : draft.font_name,
+    font: draft.font === quoteFont(draft.theme) ? quoteFont(theme) : draft.font,
+  }
+}

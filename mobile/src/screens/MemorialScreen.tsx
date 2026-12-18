@@ -1,9 +1,8 @@
-import { personDates, fullLifeDates } from "../utils/personDates";
+import { personDates } from "../utils/personDates";
 import { GenderSelect } from "../components/GenderSelect";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
-  Image,
   Linking,
   Share,
   Text,
@@ -35,6 +34,7 @@ import {
 } from "../components/UI";
 import { MemoryComposer } from "../components/MemoryComposer";
 import { PublicMemoryComposer } from "../components/PublicMemoryComposer";
+import { MemorialCover } from "../components/MemorialCover";
 import { MediaItem } from "../components/MediaPlayers";
 import { FeaturedAnswers } from "../components/FeaturedAnswers";
 import { ChatPanel } from "../components/ChatPanel";
@@ -287,35 +287,12 @@ function MemorialContent({
         <>
           {section === "overview" && (
             <>
-              <View style={s.hero}>
-                {person.cover_photo_id ? (
-                  <Image
-                    accessibilityLabel={person.name}
-                    source={api.mediaSource(person.cover_photo_id)}
-                    style={s.portrait}
-                  />
-                ) : (
-                  <View
-                    style={[
-                      s.portrait,
-                      { alignItems: "center", justifyContent: "center" },
-                    ]}
-                  >
-                    <Text style={[s.title, { color: colors.primary }]}>
-                      {person.name.slice(0, 1)}
-                    </Text>
-                  </View>
-                )}
-                <Text style={[s.title, { textAlign: "center" }]}>
-                  {person.name}{person.maiden_name ? ` (${person.maiden_name})` : ""}
-                </Text>
-                <Text style={s.subtitle}>{fullLifeDates(person)}</Text>
-                <Text style={s.small}>
-                  {person.is_public
-                    ? "Публичная страница"
-                    : "Семейная страница · доступ ограничен"}
-                </Text>
-              </View>
+              <MemorialCover person={person} api={api} />
+              <Text style={s.small}>
+                {person.is_public
+                  ? "Публичная страница"
+                  : "Семейная страница · доступ ограничен"}
+              </Text>
               {Boolean(person.description) && (
                 <Text selectable style={s.text}>
                   {person.description}

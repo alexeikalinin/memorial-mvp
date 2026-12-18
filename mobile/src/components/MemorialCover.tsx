@@ -1,0 +1,96 @@
+import React from "react";
+import { Image, StyleSheet, Text, View } from "react-native";
+import type { Memorial, MobileApi } from "../api/client";
+import { serif, styles as s } from "../theme";
+import { memorialCover } from "../utils/memorialCover";
+import { fullLifeDates } from "../utils/personDates";
+
+function Ornament({ cell, flowers = false }: { cell: number; flowers?: boolean }) {
+  const size = flowers ? 86 : 68;
+  // White lilies, pink roses and purple asters share the new three-cell strip.
+  const freshIndex = flowers ? [19, 9, 28].indexOf(cell) : -1;
+  const fresh = freshIndex >= 0;
+  const index = fresh ? freshIndex : cell;
+  const cols = fresh ? 3 : flowers ? 6 : 5;
+  return (
+    <View style={{ width: size, height: size, overflow: "hidden" }}>
+      <Image
+        accessible={false}
+        source={fresh ? require("../../assets/fresh.webp") : flowers ? require("../../assets/flowers-6x6-v2.png") : require("../../assets/candles-5x2-v1.png")}
+        resizeMode="stretch"
+        style={{
+          width: cols * size,
+          height: (fresh ? 1 : flowers ? 6 : 2) * size,
+          left: -(index % cols) * size,
+          top: -Math.floor(index / cols) * size,
+          position: "absolute",
+        }}
+      />
+    </View>
+  );
+}
+
+export function MemorialCover({ person, api }: { person: Memorial; api: MobileApi }) {
+  const { theme, familyPhoto, quote, flowers, candle } = memorialCover(person);
+  const [unavailable, setUnavailable] = React.useState<number | null>(null);
+  const initials = person.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("");
+  const portrait = theme === "portrait";
+  const album = theme === "album";
+  const dates = fullLifeDates(person);
+  const text = { color: portrait ? "#FFFDF8" : album ? "#383F36" : "#213E40" };
+  return (
+    <View style={[styles.cover, styles[theme]]}>
+      {person.cover_photo_id && unavailable !== person.cover_photo_id ? (
+        <Image
+          accessibilityLabel={person.name}
+          onError={() => setUnavailable(person.cover_photo_id ?? null)}
+          source={api.mediaSource(person.cover_photo_id)}
+          style={portrait ? styles.full : album ? styles.arch : styles.round}
+        />
+      ) : (
+        <View style={[styles.round, styles.initial]}>
+          <Text style={s.title}>{initials}</Text>
+        </View>
+      )}
+      <View style={[styles.caption, portrait && styles.darkCaption]}>
+        <Text style={[styles.name, text, album && { fontFamily: serif }, portrait && styles.left]}>
+          {person.name}{person.maiden_name ? ` (${person.maiden_name})` : ""}
+        </Text>
+        {!!dates && <Text style={[styles.dates, text, portrait && styles.left]}>{dates}</Text>}
+        {!!quote && <Text style={[styles.quote, text, portrait && styles.left]}>{quote}</Text>}
+        {(flowers !== null || candle !== null) && (
+          <View style={styles.ornaments}>
+            {flowers !== null && <Ornament flowers cell={flowers} />}
+            {candle !== null && <Ornament cell={candle} />}
+          </View>
+        )}
+      </View>
+      {!!familyPhoto && (
+        <Image
+          accessibilityLabel="Семейный кадр"
+          source={api.mediaSource(familyPhoto)}
+          style={styles.familyPhoto}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  cover: { alignItems: "center", borderRadius: 20, overflow: "hidden" },
+  album: { backgroundColor: "#FFFCF5", paddingTop: 24 },
+  portrait: { backgroundColor: "#111A1A" },
+  family: { backgroundColor: "#E8EFEB", paddingTop: 24 },
+  full: { width: "100%", aspectRatio: 1.05, maxHeight: 420 },
+  arch: { width: "62%", aspectRatio: 0.85, maxHeight: 350, borderTopLeftRadius: 300, borderTopRightRadius: 300 },
+  round: { width: 108, height: 108, borderRadius: 54 },
+  initial: { backgroundColor: "#EEE9DE", justifyContent: "center", alignItems: "center", marginTop: 16 },
+  caption: { alignSelf: "stretch", padding: 20, gap: 10 },
+  darkCaption: { backgroundColor: "#111A1A" },
+  name: { fontSize: 32, textAlign: "center" },
+  dates: { fontSize: 16, letterSpacing: 0.8, textAlign: "center" },
+  quote: { fontFamily: serif, fontStyle: "italic", fontSize: 20, textAlign: "center" },
+  left: { textAlign: "left" },
+  ornaments: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
+  familyPhoto: { width: "100%", aspectRatio: 1.6 },
+});

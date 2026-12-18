@@ -5,7 +5,6 @@ import PrivateMemorialAccess from '../components/PrivateMemorialAccess'
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { memorialsAPI, invitesAPI, accessAPI } from '../api/client'
-import ApiMediaImage from '../components/ApiMediaImage'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import PhotoPortraitEditor from '../components/PhotoPortraitEditor'
@@ -18,7 +17,7 @@ import LifeTimeline from '../components/LifeTimeline'
 import OnboardingTour from '../components/OnboardingTour'
 import { buildContributeInviteUrl } from '../utils/inviteUrl'
 import { formatDateWithDots, dateCursorPosition, parseDateFieldForSubmit } from '../utils/dateInput'
-import { MemorialComposition, MemorialAppearanceEditor } from '../components/MemorialAppearance'
+import { ThemedMemorial, MemorialAppearanceEditor } from '../components/MemorialAppearance'
 import { MemorialSigns, MemorialSignsJournal } from '../components/MemorialSigns'
 import './MemorialDetail.css'
 
@@ -40,7 +39,6 @@ function MemorialDetail() {
   const [showTour, setShowTour] = useState(false)
   const [portraitEditor, setPortraitEditor] = useState(null)
   const [editing, setEditing] = useState(false)
-  const [appearanceControls, setAppearanceControls] = useState(null)
   const [previousLook, setPreviousLook] = useState()
   const [showAppearance, setShowAppearance] = useState(false)
   const [signs, setSigns] = useState(null)
@@ -465,44 +463,25 @@ function MemorialDetail() {
     <div className="memorial-detail">
 
       {/* ── Hero Header (portrait left, name + actions right) ── */}
-      <div className="memorial-hero">
-        <div className="memorial-hero-media">
-          {canEdit && <button type="button" className={`memorial-photo-edit${memorial.cover_photo_id ? ' memorial-photo-edit--has-photo' : ''}`} onClick={() => setPortraitEditor({ kind: 'cover' })}>{t(memorial.cover_photo_id ? 'portraits.change_cover' : 'portraits.add_cover')}</button>}
-          {memorial.cover_photo_id ? (
-            <ApiMediaImage
-              mediaId={memorial.cover_photo_id}
-              portrait={{ memorialId: id, kind: 'cover', version: JSON.stringify(memorial.portrait_settings) }}
-              thumbnail={null}
-              alt={memorial.name}
-              className="memorial-hero-img"
-              eager
-              fallback={<div className="memorial-hero-empty">🕯</div>}
-            />
-          ) : (
-            <div className="memorial-hero-empty">🕯</div>
-          )}
-
-        </div>
-        <div className="memorial-hero-main">
-          <div className="memorial-hero-info">
-            <div className="memorial-hero-text">
-              <h1 className="memorial-hero-name">{memorialName(memorial)}</h1>
-              {(birthDateLabel || deathDateLabel) && (
-                <p className="memorial-hero-dates">
-                  {birthDateLabel && birthDateLabel}
-                  {birthDateLabel && deathDateLabel && ' — '}
-                  {deathDateLabel && deathDateLabel}
-                </p>
-              )}
-            </div>
-
-
-          </div>
-        </div>
-        {!showAppearance && <MemorialComposition name={memorialName(memorial)} dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')} settings={memorial.appearance_settings} lang={lang} candleLit={!!signs?.candle_lit} contributors={signs?.items?.filter(e => e.kind === 'candle') || []} />}
-      {showAppearance && canEdit && <MemorialAppearanceEditor controls={appearanceControls} previous={previousLook} name={memorialName(memorial)} dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')} settings={memorial.appearance_settings} lang={lang} onClose={() => setShowAppearance(false)} onSave={async appearance_settings => { const response = await memorialsAPI.update(id, { appearance_settings }); setPreviousLook(memorial.appearance_settings ?? null); setMemorial(previous => ({ ...previous, appearance_settings: response.data.appearance_settings })) }} />}</div>
-
-      <div ref={setAppearanceControls} />
+      {showAppearance && canEdit ? (
+        <MemorialAppearanceEditor memorial={memorial} name={memorialName(memorial)}
+          dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')}
+          settings={memorial.appearance_settings} lang={lang}
+          previous={previousLook} onClose={() => setShowAppearance(false)}
+          onSave={async appearance_settings => {
+            const response = await memorialsAPI.update(id, { appearance_settings })
+            setPreviousLook(memorial.appearance_settings ?? null)
+            setMemorial(previous => ({ ...previous, appearance_settings: response.data.appearance_settings }))
+          }} />
+      ) : (
+        <ThemedMemorial memorial={memorial} name={memorialName(memorial)}
+          dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')}
+          settings={memorial.appearance_settings} lang={lang} signs={signs}
+          editPhoto={canEdit && <button type="button" className="cover-edit"
+            onClick={() => setPortraitEditor({ kind: 'cover' })}>
+            {t(memorial.cover_photo_id ? 'portraits.change_cover' : 'portraits.add_cover')}
+          </button>} />
+      )}
       {showWelcome && <div className="story-saved">
         <span>{location.state?.familyRequestPending ? (lang === 'en' ? 'Page created. Relationship awaiting approval.' : 'Страница создана. Родственная связь ждёт подтверждения.') :
           (lang === 'en' ? 'Page created. Start with a photo or tell a story.' : 'Страница создана. Добавьте фото или расскажите первую историю.')}</span>
@@ -518,7 +497,7 @@ function MemorialDetail() {
               <button type="button" key={key} aria-pressed={activeTab === key}
                 data-tour={`tab-${key}`} onClick={() => selectSection(key)}>{t(`tabs.${key}`)}</button>
             ))}
-            {canEdit && <button type="button" className="btn-icon" onClick={() => { setShowAppearance(true); document.querySelector('.memorial-hero')?.scrollIntoView() }}>{lang === 'ru' ? 'Оформление' : 'Appearance'}</button>}
+            {canEdit && <button type="button" className="btn-icon" onClick={() => setShowAppearance(true)}>{lang === 'ru' ? 'Оформление' : 'Appearance'}</button>}
             {isActualOwner && <button type="button" className="btn-icon" onClick={() => setShowSignsJournal(true)}>{lang === 'ru' ? 'Знаки памяти' : 'Signs of remembrance'}</button>}
             {canEdit && (
               <button

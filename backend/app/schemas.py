@@ -123,6 +123,8 @@ class AppearanceLayout(BaseModel):
 
 
 class MemorialAppearance(BaseModel):
+    theme: Literal['album', 'portrait', 'family'] = 'album'
+    family_photo_id: Optional[int] = Field(None, gt=0)
     quote: str = Field('', max_length=160)
     font: FontChoice = 'serif'
     font_name: FontChoice = 'serif'
