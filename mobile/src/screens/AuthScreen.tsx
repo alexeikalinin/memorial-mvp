@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Text, View, Linking } from "react-native";
+import { Text, View, Linking, type TextInput } from "react-native";
 import type { MobileApi } from "../api/client";
 import {
   Screen,
@@ -27,6 +27,7 @@ export function AuthScreen({
     [busy, setBusy] = useState(false),
     [server, setServer] = useState(api.getBaseUrl()),
     [config, setConfig] = useState(false);
+  const passwordInput = React.useRef<React.ComponentRef<typeof TextInput>>(null);
   const submit = async () => {
     if (busy || !email.trim() || !password || (register && !username.trim())) return;
     setError("");
@@ -101,9 +102,13 @@ export function AuthScreen({
         autoCorrect={false}
         keyboardType="email-address"
         autoComplete="email"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordInput.current?.focus()}
       />
       <Field
         label="Пароль"
+        inputRef={passwordInput}
         value={password}
         onChangeText={setPassword}
         returnKeyType="done"
