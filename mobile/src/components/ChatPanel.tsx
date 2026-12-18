@@ -57,8 +57,7 @@ export function ChatPanel({ api, id, owner = false }: { api: MobileApi; id: numb
     <>
       <Text style={s.title}>Разговор</Text>
       <Text style={s.subtitle}>
-        AI отвечает по сохранённым воспоминаниям. Это не сам человек; ответы
-        можно сверять с источниками.
+        Ответы создаёт ИИ по воспоминаниям. Сверяйте их с источниками.
       </Text>
       {!owner ? <FeaturedAnswers api={api} id={id} /> : null}
       {owner ? <View style={[s.card, s.row]}>
@@ -101,6 +100,11 @@ export function ChatPanel({ api, id, owner = false }: { api: MobileApi; id: numb
           )}
         </View>
       ))}
+      {!entries.length && !question && <>
+        <Text style={s.small}>Выберите вопрос или напишите свой. Перед отправкой его можно изменить.</Text>
+        {["Как тебя зовут?", "Что ты любишь вспоминать о семье?"].map(q =>
+          <Button key={q} secondary label={q} onPress={()=>setQuestion(q)} />)}
+      </>}
       <Field
         label="Ваш вопрос"
         multiline

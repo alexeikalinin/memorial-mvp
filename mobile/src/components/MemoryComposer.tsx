@@ -12,7 +12,11 @@ import { Button, ErrorText, Field, message } from "./UI";
 import { AudioPlayer } from "./MediaPlayers";
 import { recordingToWav } from "../media/recording";
 import { styles as s } from "../theme";
-export function MemoryComposer({
+import { StoryComposer } from "./StoryComposer";
+export function MemoryComposer(props: React.ComponentProps<typeof EditMemory> & {leave?: React.Ref<() => void>}) {
+  return props.initialMemory ? <EditMemory {...props}/> : <StoryComposer {...props}/>;
+}
+function EditMemory({
   api,
   id,
   onSaved,

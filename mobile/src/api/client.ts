@@ -10,7 +10,18 @@ export interface User {
   is_admin?: boolean;
   is_demo?: boolean;
 }
+export interface StoryText { title: string; content: string; event_date: string }
+export interface StoryDraft extends StoryText {
+  revision: string;
+  file_name: string | null;
+  transcribed: boolean;
+}
+function attachAudio(body: FormData, key: string, file: UploadFile) {
+  if (file.file) body.append(key, file.file, file.name);
+  else body.append(key, {uri:file.uri, name:file.name, type:file.type || "audio/mp4"} as unknown as Blob);
+}
 export interface Memory {
+  has_original?: boolean;
   id: number;
   title?: string | null;
   content: string;
@@ -179,7 +190,7 @@ export class MobileApi {
       () => controller.abort(),
       path.includes("/avatar/chat")
         ? 120000
-        : path.includes("/upload")
+        : path.includes("/upload") || init.body instanceof FormData
           ? 120000
           : 30000,
     );
@@ -342,9 +353,32 @@ export class MobileApi {
   listMemories(id: number) {
     return this.request<Memory[]>(`/memorials/${id}/memories`);
   }
+  getDraft(id:number) {
+    return this.request<StoryDraft|null>(`/memorials/${id}/draft`);
+  }
+  saveDraft(id:number, text:StoryText, revision:string, transcribed:boolean, audio?:UploadFile|null) {
+    const body = new FormData();
+    for (const [k,v] of Object.entries(text)) body.append(k,v);
+    body.append("revision",revision);
+    body.append("transcribed",String(transcribed));
+    if(audio) attachAudio(body,"audio",audio);
+    if(audio===null) body.append("remove_audio","true");
+    return this.request<StoryDraft>(`/memorials/${id}/draft`,{method:"PUT",body});
+  }
+  transcribe(id:number, file:UploadFile) {
+    const body = new FormData();
+    attachAudio(body,"audio_file",file);
+    body.append("language","ru");
+    body.append("memorial_id",String(id));
+    return this.request<{text:string}>("/ai/transcribe",{method:"POST",body});
+  }
+  storySource(id:number, key:number|string) {
+    const path = typeof key==="number" ? `memories/${key}/original` : `draft/audio?revision=${encodeURIComponent(key)}`;
+    return {uri:`${this.baseUrl}/memorials/${id}/${path}`,headers:this.token ? {Authorization:`Bearer ${this.token}`} : undefined};
+  }
   createMemory(
     id: number,
-    data: { title?: string; content: string; event_date?: string },
+    data: { title?: string; content: string; event_date?: string; draft_revision?: string },
   ) {
     return this.request<Memory>(`/memorials/${id}/memories`, {
       method: "POST",

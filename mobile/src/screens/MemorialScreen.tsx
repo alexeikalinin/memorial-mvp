@@ -3,7 +3,6 @@ import { GenderSelect } from "../components/GenderSelect";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
-  Image,
   Linking,
   Share,
   Text,
@@ -35,7 +34,7 @@ import {
 } from "../components/UI";
 import { MemoryComposer } from "../components/MemoryComposer";
 import { PublicMemoryComposer } from "../components/PublicMemoryComposer";
-import { MediaItem } from "../components/MediaPlayers";
+import { PrivateImage, AudioPlayer, MediaItem } from "../components/MediaPlayers";
 import { FeaturedAnswers } from "../components/FeaturedAnswers";
 import { ChatPanel } from "../components/ChatPanel";
 import { styles as s, colors } from "../theme";
@@ -117,6 +116,12 @@ function MemorialContent({
       const result = await api.getMemorial(id);
       if (request !== generation.current) return;
       setPerson(result);
+      if (result.current_user_role === "owner" || result.current_user_role === "editor") {
+        // The list endpoint includes private recording permissions, unlike the overview.
+        void api.listMemories(id).then(memories => {
+          if (request === generation.current) setPerson({...result, memories});
+        }).catch(() => { if (request === generation.current) setError("Не удалось обновить записи. Потяните страницу вниз, чтобы повторить."); });
+      }
       if (!editDirty.current) {
         setEditName(result.name);
         setEditDescription(result.description || "");
@@ -144,7 +149,9 @@ function MemorialContent({
       };
     }, [load]),
   );
+  const leaveStory=useRef<(() => void) | null>(null);
   const back = useCallback(() => {
+    if(compose && leaveStory.current){leaveStory.current();return}
     if (compose) setCompose(false);
     else if (section !== "overview") setSection("overview");
     else onBack();
@@ -289,7 +296,7 @@ function MemorialContent({
             <>
               <View style={s.hero}>
                 {person.cover_photo_id ? (
-                  <Image
+                  <PrivateImage
                     accessibilityLabel={person.name}
                     source={api.mediaSource(person.cover_photo_id)}
                     style={s.portrait}
@@ -385,7 +392,7 @@ function MemorialContent({
           )}
           {section === "memories" && (
             <>
-              {person.current_user_role === "owner" ? <>
+              {!compose && person.current_user_role === "owner" ? <>
                 <View style={[s.card, s.row]}><Text style={[s.text, s.grow]}>Пригласить также в чат · 5 вопросов</Text><Switch value={inviteChat} onValueChange={setInviteChat} accessibilityLabel="Чат по приглашению" /></View>
                 <Button secondary label="Пригласить поделиться воспоминаниями" busy={saving} onPress={() => void invite()} />
                 <Text style={s.small}>По ссылке можно добавлять истории без регистрации. Новые воспоминания требуют одобрения.</Text>
@@ -399,7 +406,8 @@ function MemorialContent({
               {compose ? (
                 canEdit ? (
                   <MemoryComposer
-                    key={editingMemory?.id || "new"}
+                    leave={leaveStory}
+                    key={`${id}-${editingMemory?.id || "new"}`}
                     api={api}
                     id={id}
                     initialMemory={editingMemory || undefined}
@@ -441,6 +449,7 @@ function MemorialContent({
               {canRead &&
                 person.memories?.map((memory) => (
                   <View key={memory.id} style={s.card}>
+                      {memory.has_original && <><Text style={s.small}>Исходная запись голоса</Text><AudioPlayer source={api.storySource(id,memory.id)} /></>}
                     {Boolean(memory.title) && <Text style={s.h2}>{memory.title}</Text>}
                     {person.current_user_role === "owner" && savedAnswers.some(row => !row.stale && row.audio_variants.length > 0 && row.source_memory_ids.includes(memory.id)) ? <Button secondary label={`Есть озвученные ответы · ${savedAnswers.filter(row => !row.stale && row.audio_variants.length > 0 && row.source_memory_ids.includes(memory.id)).length}`} onPress={() => setAudioMemoryId(audioMemoryId === memory.id ? null : memory.id)} /> : null}
                     {person.current_user_role === "owner" && audioMemoryId === memory.id ? <FeaturedAnswers api={api} id={id} owner memoryId={memory.id} /> : null}
@@ -611,6 +620,7 @@ function MemorialContent({
                   <Text style={s.h2}>На рассмотрении · {pending.length}</Text>
                   {pending.map((memory) => (
                     <View key={memory.id} style={s.card}>
+                      {memory.has_original && <><Text style={s.small}>Исходная запись голоса</Text><AudioPlayer source={api.storySource(id,memory.id)} /></>}
                       <Text style={s.small}>{memory.contributor_name}</Text>
                       <Text style={s.text}>{memory.content}</Text>
                       <Button

@@ -1,0 +1,56 @@
+name: Mobile compatibility
+on:
+  pull_request:
+  push:
+    branches: [main, develop, 'codex/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run export:native
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r ../backend/requirements.txt pytest pytest-asyncio
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python -m pytest integration -q
+        env:
+          SECRET_KEY: testing-only-mobile-compatibility-ci-32-characters
+      - name: Install Chromium
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Check shared drafts and recordings against an isolated API
+        working-directory: .
+        env:
+          SECRET_KEY: testing-only-mobile-compatibility-ci-32-characters
+          EXPO_PUBLIC_API_URL: http://127.0.0.1:8189/api/v1
+          EXPO_OFFLINE: '1'
+        run: |
+          set -euo pipefail
+          python -m uvicorn mobile.integration.readiness_server:baseline.app --host 127.0.0.1 --port 8189 >/tmp/mobile-api.log 2>&1 &
+          api_pid=$!
+          (cd mobile && exec node_modules/.bin/expo start --localhost --port 8081 --max-workers 2) >/tmp/mobile-metro.log 2>&1 &
+          metro_pid=$!
+          trap 'kill "$api_pid" "$metro_pid" 2>/dev/null || true' EXIT
+          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:8189/api/v1/ready/
+          curl --retry 30 --retry-connrefused --retry-delay 2 -fsS http://localhost:8081/status
+          node mobile/integration/story-sync.cjs

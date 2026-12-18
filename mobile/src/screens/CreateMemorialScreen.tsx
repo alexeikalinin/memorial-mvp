@@ -20,6 +20,7 @@ export function CreateMemorialScreen({
     [maiden, setMaiden] = useState(""),
     [birth, setBirth] = useState(""),
     [death, setDeath] = useState(""),
+    [more,setMore] = useState(false),
     [isPublic, setPublic] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -49,6 +50,8 @@ export function CreateMemorialScreen({
         Достаточно имени. Фотографии и воспоминания можно добавить позже.
       </Text>
       <Field label="Имя и фамилия" value={name} onChangeText={setName} />
+      <Button secondary label={more ? "Скрыть подробности" : "Добавить даты и подробности"} onPress={()=>setMore(!more)} />
+      {more && <>
       <GenderSelect value={gender} onChange={setGender} />
       {gender === "female" ? <Field label="Девичья фамилия · необязательно" value={maiden} onChangeText={setMaiden} /> : null}
       <Field
@@ -70,6 +73,7 @@ export function CreateMemorialScreen({
         onChangeText={setDeath}
       />
       <Text style={s.small}>Для живого человека оставьте дату ухода пустой.</Text>
+      </>}
       <View style={[s.card, s.row]}>
         <View style={s.grow}>
           <Text style={s.text}>Публичная страница</Text>

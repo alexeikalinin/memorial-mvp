@@ -167,3 +167,8 @@ DB tables are auto-created on startup via `Base.metadata.create_all()` — no mi
 - **Invite tokens:** `POST /api/v1/invites/` creates time-limited tokens. Family members access `/contribute/:token` to add memories without an account (uses `MemorialInvite` model, token stored in DB with expiry + use count).
 - **Avatar chat — family RAG:** Pass `include_family_memories: true` in chat requests to search across related memorials via `FamilyRelationship` edges.
 - **AI Agents** (in `ai_tasks.py` / `ai.py`): `POST /api/v1/ai/biography` (Biography Synthesis), `POST /api/v1/ai/memory/quality` (Memory Quality), avatar persona mode via `use_persona: true` in chat request.
+
+## Web, iOS and Android compatibility
+
+For every product change, review frontend/src, backend/app and mobile/src together. Use the vspomin-mobile agent for mobile work when available. Implement corresponding Expo Router changes in the same task for shared user journeys. Preserve previous clients' API and permissions. If a change is web-only, explain why and track any gap in docs/ROADMAP.md. Cloudflare R2 and Bitwarden remain deferred until requested.
+Run the mobile typecheck, lint, npm test and shared backend integration tests on synthetic data. Export both JS bundles and check the affected native flows in iPhone Simulator and Android Emulator when available. Report exactly which builds, devices and external services were exercised. Follow mobile/AGENTS.md. Never use private records in fixtures or release a store build without authorization.

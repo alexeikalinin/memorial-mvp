@@ -194,3 +194,47 @@ test('memory edits/deletion and family chat use existing server contracts',async
  const body=JSON.parse(calls[2].init.body as string);
  assert.equal(body.include_family_memories,true);assert.equal(body.include_audio,true);
 });
+
+test("private draft preserves the original and uses a revision on publish", async () => {
+  const calls: {url:string;init:RequestInit}[]=[];
+  const {api}=harness((url,init)=>{
+    calls.push({url,init});
+    if(url.endsWith("/auth/login"))return json({access_token:"test-only",user:{id:1}});
+    return json({revision:"v1",file_name:"voice.wav"});
+  });
+  await api.login("qa@example.com","qa");
+  const text={title:"",content:"Семья",event_date:""};
+  const file={uri:"blob:test",file:new Blob(["voice"]),name:"voice.wav"};
+  await api.getDraft(7);
+  const draft=await api.saveDraft(7,text,"",false,file);
+  await api.saveDraft(7,text,draft.revision,true);
+  await api.saveDraft(7,text,draft.revision,false,null);
+  await api.transcribe(7,file);
+  await api.createMemory(7,{content:text.content,draft_revision:draft.revision});
+  assert.ok(calls[1].url.endsWith("/memorials/7/draft"));
+  assert.equal(calls[2].init.method,"PUT");
+  assert.equal(new Headers(calls[2].init.headers).get("Content-Type"),null);
+  const body=(i:number)=>calls[i].init.body as FormData;
+  assert.equal(await (body(2).get("audio") as Blob).text(),"voice");
+  assert.equal(body(3).get("revision"),"v1");
+  assert.equal(body(3).has("audio"),false);
+  assert.equal(body(3).has("remove_audio"),false);
+  assert.equal(body(4).get("remove_audio"),"true");
+  assert.equal(body(5).get("memorial_id"),"7");
+  assert.ok(body(5).has("audio_file"));
+  assert.equal(JSON.parse(String(calls[6].init.body)).draft_revision,"v1");
+  const src=api.storySource(7,22);
+  assert.equal(src.uri,"https://api.example/api/v1/memorials/7/memories/22/original");
+  assert.equal(src.headers?.Authorization,"Bearer test-only");
+  assert.equal(api.storySource(7,"a&b").uri.endsWith("draft/audio?revision=a%26b"),true);
+  await api.logout();
+  assert.equal(api.storySource(7,22).headers,undefined);
+});
+
+test("stale draft is not silently retried", async()=>{
+  let count=0;
+  const {api}=harness(()=>{count++;return json({detail:"conflict"},409)});
+  await assert.rejects(api.saveDraft(1,{content:"one",title:"",event_date:""},"old",false),
+    e=>e instanceof ApiError&&e.status===409);
+  assert.equal(count,1);
+});

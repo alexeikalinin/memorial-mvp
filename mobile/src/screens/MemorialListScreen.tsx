@@ -1,8 +1,8 @@
+import { PrivateImage } from "../components/MediaPlayers";
 import React, { useCallback, useRef, useState } from "react";
 import {
   AppState,
   ActivityIndicator,
-  Image,
   Pressable,
   Text,
   TextInput,
@@ -128,7 +128,7 @@ export function MemorialListScreen({
             style={[s.card, s.row]}
           >
             {item.cover_photo_id ? (
-              <Image
+              <PrivateImage
                 source={api.mediaSource(item.cover_photo_id)}
                 style={{ width: 66, height: 82, borderRadius: 30 }}
               />

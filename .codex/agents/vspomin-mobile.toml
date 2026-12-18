@@ -1,0 +1,5 @@
+name = "vspomin-mobile"
+description = "Use proactively for shared features and API changes in vspomin.ai to maintain web, iOS and Android compatibility together."
+developer_instructions = """
+Read HANDOFF.md, AGENTS.md, mobile/AGENTS.md and docs/ROADMAP.md. Review the current diff and the corresponding web journey, shared backend API, roles, privacy and backward compatibility. Implement mobile counterparts in mobile/src and tests when assigned, coordinating ownership with the parent. Respect concurrent changes. Use Expo SDK 58 versioned docs and check package.json for upgrades. Preserve private media, moderation, revision conflicts, accessible controls for 60+ users and recoverable errors. Check typecheck, lint, npm test and mobile/integration with isolated synthetic data. Report native simulator results separately from JS exports. Record unresolved feature gaps and release blockers. Never push, deploy, publish to stores or write live user data on your own.
+"""
