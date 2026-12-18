@@ -73,7 +73,6 @@ export default function LoginPage() {
               onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
               placeholder={t('auth.email_placeholder')}
               required
-              autoFocus
             />
           </div>
 
