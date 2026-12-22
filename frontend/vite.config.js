@@ -90,7 +90,7 @@ const landingToDist = () => ({
       const destVid = resolve(destDir, 'video')
       if (existsSync(destVid)) rmSync(destVid, { recursive: true })
       mkdirSync(destVid, { recursive: true })
-      for (const name of ['demo.mp4', 'demo.vtt', 'summer-2026.mp4', 'summer-2026.vtt']) {
+      for (const name of ['demo.mp4', 'demo.vtt', 'vspomin-dec22.mp4', 'vspomin-dec22.vtt']) {
         const vf = resolve(vid, name)
         if (existsSync(vf)) copyFileSync(vf, resolve(destVid, name))
       }

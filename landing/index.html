@@ -282,7 +282,11 @@
     .step-desc { font-size: 15px; color: var(--text2); line-height: 1.7; }
 
     /* ─── VIDEO DEMO ─── */
-    #demo { background: var(--bg2); }
+    #film { background: var(--bg2); padding-block: 48px; scroll-margin-top: 70px; }
+    #film .section-inner { max-width: min(1040px, 119vh); }
+    #film .demo-container { margin-top: 0; background: #100e0b; }
+    .hero-cta .film-link { padding: 16px 22px; gap: 10px; }
+    .film-link svg { color: var(--accent); }
     .demo-container {
       margin-top: 56px; position: relative; border-radius: 24px; overflow: hidden;
       border: 1px solid var(--border);
@@ -935,6 +939,10 @@
       <p class="hero-sub" data-i18n="hero.sub">Соберите фотографии, истории и записи голоса в одном месте. Общайтесь с AI на основе воспоминаний и связывайте мемориалы в семейное древо.</p>
       <div class="hero-cta">
         <a href="/app/register" class="btn btn-primary btn-xl" data-i18n="hero.cta_primary">Создать мемориал — бесплатно</a>
+        <a href="#film" class="btn btn-outline film-link">
+          <svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1.5 14 8 3 14.5Z"/></svg>
+          <span data-i18n="film.play">Смотреть фильм</span> · 1:05
+        </a>
         
       </div>
       <div class="hero-note">
@@ -981,6 +989,24 @@
 </div>
 
 <!-- ═══ PROBLEM ═══ -->
+<section id="film" aria-label="vspomin.ai">
+  <div class="section-inner">
+    <div class="demo-container">
+      <video class="demo-video" controls playsinline preload="none" poster="/images/summer-2026.jpg"
+             src="/video/vspomin-dec22.mp4" aria-label="vspomin.ai">
+        <track kind="subtitles" srclang="ru" label="Русский" src="/video/vspomin-dec22.vtt">
+      </video>
+    </div>
+  </div>
+</section>
+<script>
+  document.querySelector('.film-link').addEventListener('click', function () {
+    const film = document.querySelector('#film video');
+    film.focus({preventScroll: true});
+    film.play().catch(() => { /* Native controls remain available if playback is blocked. */ });
+  });
+</script>
+
 <section id="problem">
   <div class="section-inner">
     <div class="section-label reveal" data-i18n="problem.label">Сохранить близкое</div>
@@ -1033,7 +1059,7 @@
   </div>
 </section>
 
-<!-- ═══ VIDEO DEMO ═══ -->
+
 
 
 <!-- ═══ FEATURES ═══ -->
@@ -1351,6 +1377,7 @@ var LANDING_I18N = {
     "hero.eyebrow": "Семейная память в одном месте",
     "hero.headline": "Сохранить близкое.<br><em>Передать дальше.</em>",
     "hero.sub": "Соберите фотографии, истории и записи голоса в одном месте. Общайтесь с AI на основе воспоминаний и связывайте мемориалы в семейное древо.",
+    "film.play": "Смотреть фильм",
     "hero.cta_primary": "Создать мемориал — бесплатно",
     "hero.cta_secondary": "Посмотреть демо-семьи →",
     "hero.note1": "Простые и понятные тарифы",
@@ -1545,6 +1572,7 @@ var LANDING_I18N = {
     "hero.eyebrow": "Family memories in one place",
     "hero.headline": "Keep what matters.<br><em>Pass it on.</em>",
     "hero.sub": "Keep photos, stories and voice recordings together. Chat with AI using your memories and connect memorials in a family tree.",
+    "film.play": "Watch the film",
     "hero.cta_primary": "Create a memorial — it's free",
     "hero.cta_secondary": "Explore demo families →",
     "hero.note1": "Simple, transparent pricing",
