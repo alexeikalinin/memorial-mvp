@@ -345,7 +345,7 @@ export default {
     approve_memory_error: 'Failed to approve memory',
     reject_memory_confirm: 'Delete this memory permanently?',
     reject_memory_error: 'Failed to reject memory',
-    qr_error: 'Error generating QR code',
+    qr_error: 'Could not load the QR code. Please try again.',
     cover_error: 'Failed to set cover photo',
     update_error: 'Failed to update memorial',
     invite_create_error: 'Failed to create invite link',

@@ -29,6 +29,7 @@ def test_rejected_overview_is_regenerated_and_independently_checked(monkeypatch,
     answer, sources = asyncio.run(generate_rag_response('что ты помнишь о себе?',
         [{'memory_id': 7, 'text': 'Анна родилась в Минске.'}], memorial_name='Анна'))
     assert create.await_count == 4
+    assert "preserve the plural" in create.call_args_list[2].kwargs["messages"][-1]["content"]
     assert 'работала врачом' not in answer
     if second_supported:
         assert answer == repaired['answer'] and sources == ['memory_7']

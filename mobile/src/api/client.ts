@@ -6,6 +6,12 @@ export const relationLabels = {
   granddaughter: "Внучка", grandson: "Внук",
 } as const;
 export type ChatRelation = keyof typeof relationLabels | null;
+export interface ChatPreferences {
+  eligible: boolean;
+  mode: "neutral" | "informal" | "formal";
+  nickname: string | null;
+  relation: string | null;
+}
 export interface ChatMember {
   user_id: number;
   user_email: string;
@@ -41,6 +47,7 @@ export interface Media {
   created_at: string;
 }
 export interface MemorialAppearance {
+  scene?: string | null;
   theme?: "album" | "portrait" | "family";
   family_photo_id?: number | null;
   quote?: string;
@@ -74,6 +81,16 @@ export interface Relationship {
   related_memorial_name?: string | null;
   relationship_type: string;
   custom_label?: string | null;
+}
+export interface RelativeProfile {
+  has_more?: boolean;
+  portrait_settings?: { avatar?: { media_id?: number | null } | null } | null;
+  memorial_id: number;
+  birth_year?: number | null;
+  death_year?: number | null;
+  gender?: "male" | "female" | null;
+  avatar_photo_id?: number | null;
+  cover_photo_id?: number | null;
 }
 export interface TimelineItem {
   id: number;
@@ -347,6 +364,12 @@ export class MobileApi {
       body: JSON.stringify({ ...data, language: "ru" }),
     });
   }
+  setScene(id: number, scene: string | null) {
+    return this.request<Memorial>(`/memorials/${id}/scene`, {
+      method: "PATCH",
+      body: JSON.stringify({ scene }),
+    });
+  }
   updateMemorial(
     id: number,
     data: Partial<
@@ -410,8 +433,29 @@ export class MobileApi {
       `/family/memorials/${id}/relationships`,
     );
   }
+  getRelativeProfiles(id: number) {
+    return this.request<{ nodes: RelativeProfile[] }>(
+      `/family/memorials/${id}/full-tree?max_depth=1&branch=true`,
+    );
+  }
+  relativePortraitSource(id: number, automaticPhoto?: number) {
+    return {
+      uri: automaticPhoto ? `${this.baseUrl}/media/avatar/${automaticPhoto}.jpg`
+        : `${this.baseUrl}/media/portrait/${id}/avatar.jpg`,
+      headers: this.token ? { Authorization: `Bearer ${this.token}` } : undefined,
+    };
+  }
   getTimeline(id: number) {
     return this.request<TimelineItem[]>(`/memorials/${id}/timeline`);
+  }
+  chatPreferences(id: number) {
+    return this.request<ChatPreferences>(`/memorials/${id}/chat-preferences`);
+  }
+  setChatPreferences(id: number, mode: ChatPreferences["mode"], nickname = "") {
+    return this.request<ChatPreferences>(`/memorials/${id}/chat-preferences`, {
+      method: "PUT",
+      body: JSON.stringify({ mode, nickname: mode === "neutral" ? null : nickname.trim() || null }),
+    });
   }
   chatMembers(id: number) {
     return this.request<ChatMember[]>(`/memorials/${id}/access`);

@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { Switch, Text, View } from "react-native";
 import type { MobileApi } from "../api/client";
 import { Button, ErrorText, Field, message } from "./UI";
+import { ChatAddress } from "./ChatAddress";
 import { FeaturedAnswers } from "./FeaturedAnswers";
 import { AudioPlayer } from "./MediaPlayers";
 import { styles as s, colors } from "../theme";
@@ -60,6 +61,7 @@ export function ChatPanel({ api, id, owner = false }: { api: MobileApi; id: numb
         AI отвечает по сохранённым воспоминаниям. Это не сам человек; ответы
         можно сверять с источниками.
       </Text>
+      {user && <ChatAddress key={`${id}:${user.id}`} api={api} id={id} />}
       {!owner ? <FeaturedAnswers api={api} id={id} /> : null}
       {owner ? <View style={[s.card, s.row]}>
         <Text style={[s.text, s.grow]}>Озвучивать ответы</Text>

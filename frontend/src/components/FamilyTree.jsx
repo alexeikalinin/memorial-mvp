@@ -22,6 +22,8 @@ import { filterGraphToScope, getFamilyOfNode, FAMILY_CONFIG } from '../utils/fam
 import { getSelectedFamilyNode, getSelectedFamilyRelations } from '../utils/familyTreeSelection.js'
 import { resolveTreePositions } from '../utils/familyTreePositions.js'
 import './FamilyTree.css'
+import { mergeBranch } from '../utils/familyOak'
+import FamilyOak from './FamilyOak'
 
 // ── Grid constants ─────────────────────────────────────────────────
 // CELL_W / CELL_H are passed to calcTree as the grid unit size.
@@ -446,6 +448,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
   const navigate  = useNavigate()
   const { t, lang } = useLanguage()
   const text = (ru, en) => lang === 'en' ? en : ru
+  const [classic, setClassic] = useState(false)
   const canvasRef = useRef(null)
   const [layoutZoom] = useState(() => typeof CSS !== 'undefined' && CSS.supports('zoom', '1'))
 
@@ -585,14 +588,23 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
   const [pendingEdgeForm, setPendingEdgeForm] = useState({ relationship_type: '', custom_label: '', notes: '', nickname_for_visitor: '' })
 
   // ── Data loading ───────────────────────────────────────────────
+  const revision = useRef(0)
+  async function expandBranch(id) {
+    const version = revision.current
+    const { data } = await familyAPI.getFullTree(id, 1, true)
+    if (version === revision.current) setGraphData(current =>
+      current && String(current.root_id) === String(memorialId) ? mergeBranch(current, data) : current)
+  }
   const loadData = useCallback(async (options = {}) => {
+    const version = ++revision.current
     try {
       if (!options.background) setLoading(true)
       const [fullRes, relsRes, memRes] = await Promise.all([
-        familyAPI.getFullTree(memorialId, 6),
+        classic ? familyAPI.getFullTree(memorialId, 6) : familyAPI.getFullTree(memorialId, 2, true),
         familyAPI.getRelationships(memorialId),
         memorialsAPI.get(memorialId).catch(() => null),
       ])
+      if (version !== revision.current) return
       setMemorialTitle(memRes?.data?.name || '')
       const graph = fullRes.data
       setGraphData(graph)
@@ -611,21 +623,22 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
         setNodeOverrides({})
       }
     } catch (err) {
+      if (version !== revision.current) return
       console.error('Error loading family tree:', err)
       if (!options.background) { setGraphData(null); setRelationships([]) }
       setFlowError(lang === 'en' ? 'Could not load the family tree. Reload the page to try again.' : 'Не удалось загрузить семейное дерево. Обновите страницу, чтобы повторить.')
     } finally {
-      if (!options.background) setLoading(false)
+      if (version === revision.current) setLoading(false)
     }
-  }, [memorialId, setNodeOverrides, lang])
+  }, [memorialId, setNodeOverrides, lang, classic])
 
   useEffect(() => { loadData({ background: scopeInitializedForRef.current === memorialId }) }, [loadData, refreshKey, memorialId])
 
   /** Граф, отфильтрованный по visibleFamilies. Чужие узлы на границе — stubs. */
   const displayGraph = useMemo(() => {
-    if (!graphData?.nodes?.length) return null
+    if (!classic || !graphData?.nodes?.length) return null
     return filterGraphToScope(graphData, visibleFamilies)
-  }, [graphData, visibleFamilies])
+  }, [classic, graphData, visibleFamilies])
 
   // ── Derived data ───────────────────────────────────────────────
   // Map id → memorial object for fast lookup
@@ -856,32 +869,23 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
 
   // ── Edit mode: layout save + drag + draw ───────────────────────
   const saveLayout = useCallback((overrides) => {
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-    saveTimerRef.current = setTimeout(async () => {
-      try {
-        await memorialsAPI.update(memorialId, {
-          tree_layout_json: { nodePositions: overrides, version: 3, algorithm: 'family-blocks-v1' }
-        })
-      } catch (err) {
-        console.error('Failed to save tree layout:', err)
-      }
-    }, 400)
+    // Capture the page and the exact snapshot, including an intentional reset to {}.
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current.timer)
+    const flush = () => {
+      saveTimerRef.current = null
+      memorialsAPI.update(memorialId, {
+        tree_layout_json: { nodePositions: overrides, version: 3, algorithm: 'family-blocks-v1' }
+      }).catch(err => console.error('Failed to save tree layout:', err))
+    }
+    saveTimerRef.current = { timer: setTimeout(flush, 400), flush }
   }, [memorialId])
 
-  // Flush pending save on unmount (prevents losing positions when navigating away quickly)
-  useEffect(() => {
-    return () => {
-      if (saveTimerRef.current) {
-        clearTimeout(saveTimerRef.current)
-        const overrides = nodeOverridesRef.current
-        if (Object.keys(overrides).length > 0) {
-          memorialsAPI.update(memorialId, {
-            tree_layout_json: { nodePositions: overrides, version: 3, algorithm: 'family-blocks-v1' }
-          }).catch(() => {})
-        }
-      }
+  useEffect(() => () => {
+    const pending = saveTimerRef.current
+    if (pending) {
+      clearTimeout(pending.timer)
+      pending.flush()
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memorialId])
 
   const handleNodeDragStart = useCallback((memId, e) => {
@@ -984,7 +988,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [loading])
+  }, [loading, classic])
 
   const onMouseDown = useCallback((e) => {
     if (e.target.closest('.ft-node')) return
@@ -1243,6 +1247,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
   const showGenerations = !!genLayout
 
   const hasTree = !!displayGraph?.nodes?.length && showGenerations
+  const oak = !classic && !!graphData?.nodes?.length
 
   return (
     <div
@@ -1253,7 +1258,8 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
       <div className="tree-header">
         <h2>{t('family.title')}</h2>
         <div className="tree-header-actions">
-          {graphData?.nodes?.length > 0 && (
+          {classic && <button type="button" className="btn" onClick={() => { setEditMode(false); setClassic(false) }}>{text('К дереву', 'Back to tree')}</button>}
+          {classic && graphData?.nodes?.length > 0 && (
             <span className="tree-layout-label">{displayGraph?._branchScope?text('По поколениям','By generation'):t('family.layout_generations')}</span>
           )}
           {hasTree && (
@@ -1323,7 +1329,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
       {siblingParentSuggestions.length > 0 && <section className="ft-request-inbox" role="status"><h3>{text('Связать с теми же родителями?', 'Connect to the same parents?')}</h3>{siblingParentSuggestions.map(proposal => <div key={`${proposal.childId}:${proposal.parent.memorial_id}`}><p>{proposal.parent.name} — {text('также', 'also')} {kinshipName('parent', proposal.parent, lang).toLowerCase()} {proposal.childName}?</p><button type="button" className="btn btn-primary" disabled={submitting} onClick={() => connectSiblingParent(proposal)}>{text('Да, связать', 'Yes, connect')}</button></div>)}<button type="button" className="btn" disabled={submitting} onClick={() => setSiblingParentSuggestions([])}>{text('Пропустить', 'Skip')}</button></section>}
       {coParentSuggestion && !sharedParentTarget && !siblingParentSuggestions.length && <section className="ft-request-inbox"><h3>{text('Уточните связь между родителями','Confirm the parents’ relationship')}</h3><p>{text('Общие дети не означают, что родители состояли в браке. Подтвердите только известную вам связь или пропустите.','Shared children do not imply marriage. Confirm only what you know or skip.')}</p>{coParentSuggestion.candidates.map(node=><div key={node.memorial_id}><p>{coParentSuggestion.name} — {kinshipName('spouse',coParentSuggestion,lang).toLowerCase()} {memorialName(node)}?</p><button type="button" className="btn btn-primary" disabled={submitting} onClick={()=>connectCoParents(node.memorial_id)}>{text('Да, связать как супругов','Yes, connect as spouses')}</button></div>)}<button type="button" className="btn" disabled={submitting} onClick={skipCoParents}>{text('Пропустить','Skip')}</button></section>}
       {sharedParentTarget && <section className="ft-request-inbox"><h3>{sharedParentTarget.pending ? text('Запрос отправлен. Уточните связь с братьями и сёстрами.', 'Request sent. Confirm relationships with siblings.') : `${text('Связь сохранена:', 'Relationship saved:')} ${kinshipName('parent', sharedParentTarget, lang).toLowerCase()}. ${text('Уточните связь с братьями и сёстрами.', 'Confirm relationships with siblings.')}`}</h3><p className="form-hint">{text('Отметьте только известные вам связи. Выбор не означает, что у этих людей оба родителя общие.', 'Select only relationships you know. This does not imply both parents are shared.')}</p>{sharedParentTarget.siblings.map(({ node }) => <label className="ft-checkbox" key={node.memorial_id}><input type="checkbox" disabled={submitting} checked={sharedParentSiblingIds.includes(node.memorial_id)} onChange={e => setSharedParentSiblingIds(ids => e.target.checked ? [...ids, node.memorial_id] : ids.filter(id => id !== node.memorial_id))} />{sharedParentTarget.name} — {`${text('также', 'also a')} ${kinshipName('parent',sharedParentTarget,lang).toLowerCase()}`} {node.name}?</label>)}<div className="ft-flow-modes"><button type="button" disabled={submitting || !sharedParentSiblingIds.length} onClick={shareSavedParent}>{submitting ? t('common.saving') : text('Связать выбранных', 'Link selected people')}</button><button type="button" disabled={submitting} onClick={() => setSharedParentTarget(null)}>{text('Пропустить', 'Skip')}</button></div></section>}
-      {sourceCanEdit && !showAddForm && !editMode && !treeFullscreen && (
+      {!oak && sourceCanEdit && !showAddForm && !editMode && !treeFullscreen && (
         <div className="story-saved ft-start">
           <span>{text('К кому добавляем родственника?', 'Who are you adding a relative to?')} <strong>{sourceName}</strong></span>
           <button type="button" className="btn btn-primary" onClick={beginLink}>{text('Добавить родственника', 'Add a relative')}</button>
@@ -1415,12 +1421,18 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
       )}
 
       {/* Empty state */}
-      {!hasTree && (
+      {!hasTree && !oak && !flowError && (
         <div className="ft-empty">
           <div className="ft-empty-title">{t('family.empty_title')}</div>
           <div className="ft-empty-hint">{t('family.empty_hint')}</div>
         </div>
       )}
+
+      {oak && <FamilyOak onExpand={expandBranch} key={memorialId} graph={graphData} selected={sourceId} labels={relLabels}
+        onSelect={selectPerson} onOpen={() => navigate(`/memorials/${sourceId}?tab=media`)}
+        onAdd={sourceCanEdit && !showAddForm ? beginLink : null}
+        fullscreen={treeFullscreen} onFullscreen={toggleTreeFullscreen}
+        onClassic={() => setClassic(true)} />}
 
       {/* Tree canvas */}
       {hasTree && (
@@ -1787,7 +1799,6 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
         </div>
         </div>
         <aside className="ft-person-panel" aria-label={text('Выбранный человек', 'Selected person')}>
-          <span className="form-hint">{text('Выбранный человек', 'Selected person')}</span>
           {(selectedNode?.avatar_photo_id || selectedNode?.cover_photo_id) ? <ApiMediaImage mediaId={selectedNode.avatar_photo_id || selectedNode.cover_photo_id} alt={sourceName} thumbnail={null} portrait={{ memorialId: sourceId, kind: 'avatar', version: JSON.stringify(selectedNode.portrait_settings || {}) }} className="ft-person-portrait" /> : <span className="ft-person-initials" aria-hidden="true">{getInitials(sourceName)}</span>}
           <h3>{memorialName(selectedNode) || sourceName}</h3><p className="form-hint">{selectedNode?.birth_year || ''}{selectedNode?.death_year ? ` — ${selectedNode.death_year}` : ''}</p>
           <button type="button" className="btn" onClick={focusSelectedPerson}>{text('Показать в дереве', 'Focus in tree')}</button>

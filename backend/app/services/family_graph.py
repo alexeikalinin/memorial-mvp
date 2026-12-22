@@ -29,20 +29,33 @@ def accessible_memorials(db, user):
     return q.filter(or_(Memorial.is_public.is_(True), Memorial.id.in_(allowed))) if user else q.filter(Memorial.is_public.is_(True))
 
 
-def visible_relationships(db, user, root_id=None):
+def visible_relationships(db, user, root_id=None, *, origins=None):
     """Filter BEFORE traversal. Never bridge through an inaccessible page or edge."""
-    pages = {m.id: m for m in accessible_memorials(db, user).all()}
+    edges = db.query(FamilyRelationship)
+    pages_query = accessible_memorials(db, user)
+    privacy = db.query(FamilyLinkPrivacy)
+    if origins is not None:
+        edges = edges.filter(or_(FamilyRelationship.memorial_id.in_(origins),
+                                 FamilyRelationship.related_memorial_id.in_(origins)))
+        privacy = privacy.filter(or_(FamilyLinkPrivacy.memorial_low.in_(origins),
+                                     FamilyLinkPrivacy.memorial_high.in_(origins)))
+    candidates = edges.all()
+    if origins is not None:
+        ids = {i for r in candidates for i in (r.memorial_id, r.related_memorial_id)}
+        pages_query = pages_query.filter(Memorial.id.in_(ids))
+    pages = {m.id: m for m in pages_query.with_entities(
+        Memorial.id, Memorial.owner_id, Memorial.name, Memorial.language).all()}
     acl_ids = set()
     if user:
         acl_ids = {r[0] for r in db.query(MemorialAccess.memorial_id).filter(MemorialAccess.user_id == user.id).all()}
         acl_ids.update(mid for mid, m in pages.items() if m.owner_id == user.id)
     elevated = bool(user and has_site_wide_memorial_owner(user))
-    policies = {(p.memorial_low, p.memorial_high): p.is_public for p in db.query(FamilyLinkPrivacy).all()}
+    policies = {(p.memorial_low, p.memorial_high): p.is_public for p in privacy.all()}
     # Historical relations have no explicit consent: only the fictional demo
     # genealogy is publicly grandfathered. Other legacy relations stay visible to ACL holders.
     from en_memorials_manifest import EXPECTED_EN_NAMES
     rels = []
-    for rel in db.query(FamilyRelationship).all():
+    for rel in candidates:
         a, b = rel.memorial_id, rel.related_memorial_id
         if a not in pages or b not in pages:
             continue

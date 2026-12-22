@@ -181,6 +181,7 @@ def _isolate_memory_queue_and_uploads(monkeypatch, tmp_path_factory):
     from app.workers.worker import create_memory_embedding_task
 
     monkeypatch.setattr(create_memory_embedding_task, "delay", Mock())
+    monkeypatch.setattr(create_memory_embedding_task, "apply_async", Mock())
     uploads = tmp_path_factory.mktemp("api-media") / "uploads"
     thumbnails = uploads / "thumbnails"
     thumbnails.mkdir(parents=True)

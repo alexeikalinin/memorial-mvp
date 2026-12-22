@@ -1,0 +1,94 @@
+.oak { min-width:0; color:var(--text); }
+.oak button,.oak input { font:inherit; color:inherit; background:var(--surface,#fffdf9); border:1px solid var(--border,#ded6c9); border-radius:12px; min-height:42px; padding:8px 13px; cursor:pointer; }
+.oak button:hover { border-color:#bc9059; }
+.oak button:disabled { opacity:.5; cursor:default; }
+.oak button:focus-visible { outline:3px solid #d99b42; outline-offset:2px; }
+.oak-bar,.oak-footer,.oak-actions,.oak-modes,.oak-heading,.oak-unit,.oak-zoom { display:flex; align-items:center; gap:10px; }
+.oak-bar,.oak-footer,.oak-actions { flex-wrap:wrap; margin:12px 0; }
+.oak-footer,.oak-actions { justify-content:space-between; }
+.oak .oak-primary { background:#795634; color:white; border-color:transparent; }
+.oak-modes { gap:2px; padding:3px; border-radius:14px; background:var(--surface-warm,#e8e3d8); }
+.oak-modes button { border:0; background:none; min-height:36px; }
+.oak-modes button[aria-pressed=true] { background:var(--surface,#fff); box-shadow:0 1px 5px #341a1120; }
+.oak-search { position:relative; flex:1; min-width:min(200px,100%); }
+.oak-search input { box-sizing:border-box; width:100%; cursor:text; }
+.oak-results,.oak-profile { background:var(--bg,#fffdf8); padding:16px; }
+.oak-results { position:absolute; top:48px; left:0; width:min(390px,100%); z-index:12; border-radius:15px; max-height:50vh; overflow:auto; box-shadow:0 14px 40px #27190844; }
+.oak-stage { contain:inline-size; position:relative; border-radius:21px; overflow:hidden; background:linear-gradient(#14201255,#18180f1c 62%,#21160860),#272c1d url('../assets/family-oak.webp') center 61%/cover; }
+.oak-view { height:clamp(810px,86dvh,980px); overflow:auto; cursor:grab; scrollbar-width:thin; scrollbar-color:#c9af7a88 transparent; }
+.oak-view:active { cursor:grabbing; }
+.oak-paper { position:relative; margin:auto; overflow:hidden; }
+.oak-scene { position:absolute; transform-origin:0 0; }
+.oak-scene > svg { position:absolute; inset:0; pointer-events:none; max-width:none; }
+.oak-unit { position:absolute; transform:translate(-50%,-50%); border:1px solid #e8c990b0; border-radius:20px; gap:0; background:linear-gradient(140deg,#29261df5,#211f18fa); box-shadow:0 4px 16px #0e100e66,inset 0 0 0 3px #ffffff08; color:#fff4dc; }
+.oak .oak-person { display:flex; align-items:center; gap:12px; border:none; background:none; padding:10px 0; text-align:left; width:100%; }
+.oak-unit .oak-person { box-sizing:border-box; width:144px; flex:none; align-self:stretch; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:56px minmax(51px,auto) 16px 31px; justify-items:center; gap:2px; padding:6px 4px; border-radius:18px; text-align:center; }
+.oak-unit .oak-person:hover,.oak-unit .oak-person[aria-pressed=true] { background:#efc58628; box-shadow:inset 0 0 0 2px #e4bb77; }
+.oak-unit .oak-person+.oak-person:before { content:''; position:absolute; top:20px; bottom:20px; left:50%; width:1px; background:#d6be9044; }
+.oak-person b { overflow-wrap:anywhere; }
+.oak-unit b { font:600 16px Georgia,serif; max-width:100%; line-height:17px; text-wrap:balance; }
+.oak-unit small { font:14px system-ui; color:#e3cca4; }
+.oak-photo { position:relative; overflow:hidden; display:block; flex:none; width:62px; height:62px; border-radius:50%; box-shadow:0 0 0 2px #e6cc98; background:#dbc9a6; margin:2px; }
+.oak-photo img,.oak-photo span { display:block; height:100%; width:100%; object-fit:cover; }
+.oak-silhouette { background:radial-gradient(circle at 50% 36%,#826d50 21%,transparent 22%),radial-gradient(ellipse 44% 42% at 50% 103%,#826d50 98%,transparent 100%); }
+.oak .oak-fold { position:absolute; top:-17px; left:50%; transform:translateX(-50%); min-height:33px; min-width:35px; background:#fde4b2; color:#372713; border:1px solid #bb9457; font:600 15px system-ui; padding:3px 9px; border-radius:25px; white-space:nowrap; box-shadow:0 2px 6px #0004; }
+.oak .oak-fold:hover { background:white; }
+.oak-zoom,.oak-count { position:absolute; bottom:12px; padding:4px; border-radius:15px; background:#1f201bf2; border:1px solid #fff3; color:#f8eaca; gap:2px; font-size:14px; }
+.oak-zoom { right:12px; }
+.oak-count { left:12px; padding:12px 14px; pointer-events:none; }
+.oak-zoom button { background:none; border-color:transparent; padding:6px 12px; }
+.oak-zoom button:hover { background:#fff2; }
+.oak dialog { margin:auto; padding:0; width:min(440px,94vw); max-height:88dvh; border:0; border-radius:22px; color:inherit; }
+.oak dialog::backdrop { background:#13170fc2; }
+.oak-profile { max-width:680px; margin:auto; border:1px solid var(--border,#ded6c9); border-radius:20px; }
+.oak-profile h3 { font:24px Georgia,serif; margin:0 0 6px; overflow-wrap:anywhere; }
+.oak-profile h4 { margin:18px 0 4px; color:var(--text-muted); }
+.oak-heading { gap:18px; }
+.oak-profile .oak-person,.oak-results .oak-person { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; border-bottom:1px solid var(--border,#eae3d8); border-radius:0; }
+.oak-profile .oak-person:hover,.oak-results .oak-person:hover { background:var(--surface-warm); }
+.oak-person .oak-photo { grid-row:1 / 3; }
+.oak-unit .oak-photo { grid-row:auto; width:50px; height:50px; }
+.oak-reference { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; margin:0 0 10px; font-size:14px; }
+.oak-reference span { color:var(--text-muted); }
+.oak-kinship { font:500 13px/15px system-ui; color:#ffe2a7; text-wrap:balance; overflow-wrap:anywhere; max-width:135px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.oak-unit .oak-person[aria-pressed=true] { background:#644d2e; box-shadow:inset 0 0 0 2px #ffd78e; }
+.oak-reference strong,.oak-footer button,.oak-heading > div { min-width:0; overflow-wrap:anywhere; }
+.oak-profile .oak-person .oak-photo,.oak-results .oak-photo { width:46px; height:46px; }
+.oak-actions .oak-primary { width:100%; }
+.family-tree--fullscreen .oak { overflow:auto; flex:1; display:flex; flex-direction:column; }
+.family-tree--fullscreen .oak-stage { flex:1; min-height:300px; }
+.family-tree--fullscreen .oak-view { height:100%; }
+.family-tree--fullscreen .oak-profile { width:100%; }
+@media(max-width:760px) {
+  .oak-bar,.oak-footer { gap:6px; font-size:14px; }
+  .oak-search { flex-basis:100%; }
+  .oak-bar button { padding:8px 10px; }
+  .oak-stage { border-radius:16px; }
+  .oak-view { height:66dvh; }
+  .oak-zoom { right:6px; bottom:6px; }
+  .oak-count { left:6px; top:6px; bottom:auto; padding:6px 10px; font-size:12px; }
+  .oak-profile { padding:12px; }
+  .oak-heading h3 { font-size:21px; }
+  .oak .oak-fold { min-width:44px; min-height:44px; top:-23px; }
+}
+
+.oak-heart { --heart-bg:#342b20; background:var(--heart-bg); color:#f0bc72; width:27px; height:27px; display:inline-grid; place-items:center; border-radius:50%; box-shadow:0 0 0 1px #cfab70; flex:none; }
+.oak-heart svg { width:73%; height:73%; }
+.oak-heart.former { color:#e4b7a3; }
+.oak-scene .oak-heart { position:absolute; z-index:2; transform:translate(-50%,-50%); }
+.oak-unit .oak-heart { left:50%; top:36px; }
+.oak-key,.oak-key>span { display:flex; align-items:center; flex-wrap:wrap; gap:7px; }
+.oak-key { gap:10px 20px; font-size:13px; margin:0 0 12px; }
+.oak-key .oak-heart,.oak-key i { width:21px; height:21px; }
+.oak-key i { border-radius:50%; background:#aaa79f; border:2px solid #e1dfd7; box-shadow:0 0 0 1px #a29c90; }
+.oak-person[data-deceased] .oak-photo { filter:grayscale(.95); opacity:.67; box-shadow:0 0 0 2px #c7c6bf; }
+.oak-unit .oak-person[data-deceased] { color:#d5d1c9; }
+.oak-unit .oak-person[data-deceased] :is(small,.oak-kinship) { color:#ccc6bb; }
+.oak-unit .oak-person[data-deceased][aria-pressed=true] { background:#49453d; color:#f0ede7; }
+.oak .oak-more { top:auto; bottom:-21px; min-width:44px; min-height:44px; z-index:2; font-size:21px; }
+.oak-hint { font-size:14px; margin-block:8px; }
+/* Reserve a separate row so the controls cannot intercept taps on relatives. */
+.oak-stage { display:grid; grid-template-rows:minmax(0,1fr) auto; }
+.oak .oak-zoom { position:static; justify-content:center; flex-wrap:wrap; border-radius:0; }
+.oak .oak-count { top:6px; bottom:auto; left:6px; padding:6px 10px; }
+.oak-view { min-height:0; }

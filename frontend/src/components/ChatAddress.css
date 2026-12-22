@@ -1,0 +1,10 @@
+.chat-settings-body .chat-address h4 {font:500 1.24rem/1.3 var(--font-serif)}
+.address-options {display:flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--surface-warm);border:1px solid var(--border);border-radius:14px}
+.address-options button {flex:1 0 auto;min-height:42px;padding:7px 9px;border:none;border-radius:10px;font:500 .88rem var(--font-sans);cursor:pointer;color:var(--text);background:transparent}
+.address-options button[aria-pressed=true] {background:#62442c;color:#fff4df}
+.chat-settings-body .chat-address label {display:block;margin-top:16px;font-size:.92rem}
+.chat-address input {display:block;box-sizing:border-box;width:100%;margin-top:7px;border-radius:10px;padding:11px 12px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:16px}
+.address-example {border-left:2px solid #b88d55;margin:18px 0 12px;padding:2px 0 2px 14px;overflow-wrap:anywhere;font:1.2rem/1.35 var(--font-serif)}
+.address-example small {display:block;margin-bottom:5px;color:var(--text-muted);font:500 .78rem/1.4 var(--font-sans)}
+.chat-address [role=status] {font-size:.875rem;line-height:1.5;color:var(--accent-dark)}
+.chat-address .btn {min-height:44px}

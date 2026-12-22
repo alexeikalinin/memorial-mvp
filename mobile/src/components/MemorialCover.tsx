@@ -4,6 +4,8 @@ import type { Memorial, MobileApi } from "../api/client";
 import { serif, styles as s } from "../theme";
 import { memorialCover } from "../utils/memorialCover";
 import { fullLifeDates } from "../utils/personDates";
+import { sceneImages } from "./sceneImages";
+import { PrivateImage } from "./MediaPlayers";
 
 function Ornament({ cell, flowers = false }: { cell: number; flowers?: boolean }) {
   const size = flowers ? 86 : 68;
@@ -31,27 +33,33 @@ function Ornament({ cell, flowers = false }: { cell: number; flowers?: boolean }
 }
 
 export function MemorialCover({ person, api }: { person: Memorial; api: MobileApi }) {
-  const { theme, familyPhoto, quote, flowers, candle } = memorialCover(person);
+  const { scene, theme, familyPhoto, quote, flowers, candle } = memorialCover(person);
   const [unavailable, setUnavailable] = React.useState<number | null>(null);
   const initials = person.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("");
-  const portrait = theme === "portrait";
-  const album = theme === "album";
+  const portrait = !scene && theme === "portrait";
+  const album = !!scene || theme === "album";
   const dates = fullLifeDates(person);
-  const text = { color: portrait ? "#FFFDF8" : album ? "#383F36" : "#213E40" };
-  return (
-    <View style={[styles.cover, styles[theme]]}>
-      {person.cover_photo_id && unavailable !== person.cover_photo_id ? (
-        <Image
+  const text = { color: scene ? scene.ink : portrait ? "#FFFDF8" : album ? "#383F36" : "#213E40" };
+  const photo = person.cover_photo_id && unavailable !== person.cover_photo_id ? (
+        <PrivateImage
           accessibilityLabel={person.name}
           onError={() => setUnavailable(person.cover_photo_id ?? null)}
           source={api.mediaSource(person.cover_photo_id)}
-          style={portrait ? styles.full : album ? styles.arch : styles.round}
+          style={scene ? styles.scenePortrait : portrait ? styles.full : album ? styles.arch : styles.round}
         />
       ) : (
-        <View style={[styles.round, styles.initial]}>
+        <View style={[styles.initial, scene ? styles.scenePortrait : styles.round]}>
           <Text style={s.title}>{initials}</Text>
         </View>
-      )}
+      );
+  return (
+    <View style={[styles.cover, scene ? { backgroundColor: scene.bg } : styles[theme]]}>
+      {scene ? (
+        <View style={styles.art}>
+          <Image accessible={false} source={sceneImages[scene.id]} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+          <View style={styles.frame}>{photo}</View>
+        </View>
+      ) : photo}
       <View style={[styles.caption, portrait && styles.darkCaption]}>
         <Text style={[styles.name, text, album && { fontFamily: serif }, portrait && styles.left]}>
           {person.name}{person.maiden_name ? ` (${person.maiden_name})` : ""}
@@ -66,7 +74,7 @@ export function MemorialCover({ person, api }: { person: Memorial; api: MobileAp
         )}
       </View>
       {!!familyPhoto && (
-        <Image
+        <PrivateImage
           accessibilityLabel="Семейный кадр"
           source={api.mediaSource(familyPhoto)}
           style={styles.familyPhoto}
@@ -77,6 +85,10 @@ export function MemorialCover({ person, api }: { person: Memorial; api: MobileAp
 }
 
 const styles = StyleSheet.create({
+  art: { width: "100%", aspectRatio: 1, alignItems: "center" },
+  frame: { position: "absolute", top: "4%", width: "36%", aspectRatio: 1, borderRadius: 500,
+    borderColor: "#E6CB9B", borderWidth: 3, backgroundColor: "#EEE9DE", overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  scenePortrait: { width: "100%", height: "100%", marginTop: 0 },
   cover: { alignItems: "center", borderRadius: 20, overflow: "hidden" },
   album: { backgroundColor: "#FFFCF5", paddingTop: 24 },
   portrait: { backgroundColor: "#111A1A" },

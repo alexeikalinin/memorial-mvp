@@ -9,6 +9,20 @@ from app.models import MediaType, RelationshipType
 
 
 # Access Management Schemas
+class ChatPreferencesUpdate(BaseModel):
+    mode: Literal["neutral", "informal", "formal"]
+    nickname: Optional[str] = Field(None, max_length=48)
+
+    @field_validator("nickname")
+    @classmethod
+    def validate_address(cls, value):
+        if not value:
+            return None
+        if not all(c.isalpha() or c in " -’'." for c in value) or not any(c.isalpha() for c in value):
+            raise ValueError("Use a name or term of endearment")
+        return " ".join(value.split())
+
+
 class ChatRelationUpdate(BaseModel):
     relation: Optional[Literal["daughter", "son", "wife", "husband", "mother", "father",
                                "sister", "brother", "granddaughter", "grandson"]]
@@ -128,7 +142,16 @@ class AppearanceLayout(BaseModel):
         extra = 'forbid'
 
 
+SceneId = Literal['light', 'eternal', 'garden', 'heritage', 'cornflowers', 'velvet',
+                  'sun', 'porcelain', 'lavender', 'autumn', 'winter', 'dawn']
+
+
+class SceneUpdate(BaseModel):
+    scene: Optional[SceneId] = Field(...)
+
+
 class MemorialAppearance(BaseModel):
+    scene: Optional[SceneId] = None
     theme: Literal['album', 'portrait', 'family'] = 'album'
     family_photo_id: Optional[int] = Field(None, gt=0)
     quote: str = Field('', max_length=160)
@@ -352,6 +375,7 @@ class AvatarChatRequest(BaseModel):
     memorial_id: int
     question: str = Field(..., min_length=1)
     speech_style: Literal["natural", "calm", "warm", "happy", "sad", "nostalgic"] = "natural"
+    neutral_address: bool = False
     regenerate_audio: bool = False
     speech_speed: float = Field(1.0, ge=0.75, le=1.25)
     pronunciations: Dict[str, str] = Field(default_factory=dict)
@@ -479,6 +503,8 @@ class HiddenConnectionsResponse(BaseModel):
 
 # Full bidirectional graph (ancestors + descendants + cross-family connections)
 class FullTreeNode(BaseModel):
+    has_more: bool = False
+    neighbor_count: int = 0
     memorial_id: int
     name: str
     birth_year: Optional[int] = None

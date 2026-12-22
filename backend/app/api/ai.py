@@ -296,8 +296,9 @@ async def _avatar_chat_response(
             pass
     # Owning a relative's page, a display name, an invitation or a question
     # never establishes who is speaking. Only use the current account's grant.
-    from app.services.answer_cache import viewer_relation
-    relation = None if invite_token else viewer_relation(db, memorial, current_user)
+    from app.services.answer_cache import viewer_address
+    address = None if invite_token or request.neutral_address else viewer_address(db, memorial, current_user)
+    relation, mode, nickname = address or (None, "neutral", None)
     if not relation and not owner and not request.include_family_memories and not request.regenerate_audio:
         from app.api.featured_answers import repeated_guest_answer
         saved_example = repeated_guest_answer(db, memorial, request.question, invite_token)
@@ -368,7 +369,7 @@ async def _avatar_chat_response(
     cache_key = None
     if owner and saved_speech is None and not request.include_family_memories:
         from app.models import AvatarAnswerCache
-        cache_key = key_for(request, memorial, all_memories, current_user, relation)
+        cache_key = key_for(request, memorial, all_memories, current_user, address)
         cached = db.query(AvatarAnswerCache).filter_by(cache_key=cache_key).first()
         if cached is not None:
             return await cached_response(cached, request, memorial, db)
@@ -619,10 +620,19 @@ async def _avatar_chat_response(
                 memorial_name=memorial.name,
                 system_prompt=persona_prompt,
                 listener_relation=relation,
+                listener_mode=mode,
                 death_date=memorial.death_date,
                 language=request.language,
             )
         
+        # The private salutation never enters the model prompt or the archived evidence.
+        if nickname and source_ids and saved_speech is None:
+            import re
+            if not re.match(re.escape(nickname) + r"(?=[,!: ])", answer, re.I):
+                answer = re.sub(r"^(Я|Мне|Мы|Мой|Моя|Это|Когда|Помню|Помнишь|Помните|Ты|Тебе|Тебя|Да|Нет|Как|Однажды|На|В|День|My|The|It|We|Do|Remember)\b",
+                                lambda match: match.group().lower(), answer)
+                answer = f"{nickname}, {answer}"
+
         # Формируем читаемые источники (язык подписи = язык запроса)
         mem_label = "Memory" if request.language == "en" else "Воспоминание"
         sources = [("Memorial profile" if request.language == "en" else "Карточка мемориала")] if fact else []

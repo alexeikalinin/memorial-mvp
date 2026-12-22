@@ -1,0 +1,86 @@
+[
+  {
+    "id": "light",
+    "title": "Светлая память",
+    "bg": "#ddc9ae",
+    "ink": "#38291c",
+    "premium": false
+  },
+  {
+    "id": "eternal",
+    "title": "Вечный свет",
+    "bg": "#302820",
+    "ink": "#fff2d6",
+    "premium": false
+  },
+  {
+    "id": "garden",
+    "title": "Сад воспоминаний",
+    "bg": "#777254",
+    "ink": "#fffae7",
+    "premium": true
+  },
+  {
+    "id": "heritage",
+    "title": "Семейная реликвия",
+    "bg": "#40291e",
+    "ink": "#fff0d6",
+    "premium": true
+  },
+  {
+    "id": "cornflowers",
+    "title": "Васильки",
+    "bg": "#afc6dc",
+    "ink": "#1c3246",
+    "premium": false
+  },
+  {
+    "id": "velvet",
+    "title": "Бархатные розы",
+    "bg": "#481719",
+    "ink": "#fff2dd",
+    "premium": true
+  },
+  {
+    "id": "sun",
+    "title": "Солнце в доме",
+    "bg": "#dcbb8e",
+    "ink": "#3f2a13",
+    "premium": false
+  },
+  {
+    "id": "porcelain",
+    "title": "Синий фарфор",
+    "bg": "#0d1b32",
+    "ink": "#fff4dc",
+    "premium": true
+  },
+  {
+    "id": "lavender",
+    "title": "Лаванда",
+    "bg": "#bba1b0",
+    "ink": "#322032",
+    "premium": false
+  },
+  {
+    "id": "autumn",
+    "title": "Янтарная осень",
+    "bg": "#4d301f",
+    "ink": "#fff2d6",
+    "premium": true
+  },
+  {
+    "id": "winter",
+    "title": "Зимняя тишина",
+    "bg": "#242c21",
+    "ink": "#fffae7",
+    "premium": true
+  },
+  {
+    "id": "dawn",
+    "title": "На рассвете",
+    "bg": "#edc1af",
+    "ink": "#472a21",
+    "premium": false
+  }
+]

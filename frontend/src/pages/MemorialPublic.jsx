@@ -18,7 +18,13 @@ const TUTORIAL_KEY = 'demo_tutorial_v1'
 
 const ANON_CHAT_LIMIT = 5
 
+// A different memorial needs fresh QR, conversation and visitor state.
 function MemorialPublic() {
+  const { id } = useParams()
+  return <PublicPage key={id} />
+}
+
+function PublicPage() {
   const { id } = useParams()
   const { hash } = useLocation()
   const returnUrl = `/m/${id}#chat`
@@ -37,6 +43,9 @@ function MemorialPublic() {
   const [showQR, setShowQR] = useState(false)
   const [qrBlobUrl, setQrBlobUrl] = useState(null)
   const [qrLoading, setQrLoading] = useState(false)
+  useEffect(() => () => {
+    if (qrBlobUrl) URL.revokeObjectURL(qrBlobUrl)
+  }, [qrBlobUrl])
   const [requestSent, setRequestSent] = useState(false)
   const [requestRole, setRequestRole] = useState('editor')
   const [requestMessage, setRequestMessage] = useState('')

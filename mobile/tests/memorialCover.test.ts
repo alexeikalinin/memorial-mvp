@@ -28,3 +28,21 @@ test("only shows a specifically selected family photo from the visible memorial"
   assert.equal(memorialCover({ ...family, media: [photo], cover_photo_id: 12 }).familyPhoto, 12);
   assert.equal(memorialCover({ ...person, media: [photo], appearance_settings: { theme: "family" } }).familyPhoto, undefined);
 });
+
+test("every supported scene replaces ornaments without changing saved decorations", () => {
+  const ids = ["light","eternal","garden","heritage","cornflowers","velvet","sun","porcelain","lavender","autumn","winter","dawn"];
+  const settings = { candle: "lantern", flower_type: "roses", flower_color: "pink", quote: "С теплом" };
+  for (const scene of ids) {
+    const cover = memorialCover({ ...person, appearance_settings: { ...settings, scene } });
+    assert.equal(cover.scene?.id, scene);
+    assert.equal(cover.flowers, null);
+    assert.equal(cover.candle, null);
+    assert.equal(cover.quote, settings.quote);
+  }
+  for (const scene of [null, "unknown"]) {
+    const cover = memorialCover({ ...person, appearance_settings: { ...settings, scene } });
+    assert.equal(cover.scene, undefined);
+    assert.equal(cover.flowers, 9);
+    assert.equal(cover.candle, 3);
+  }
+});

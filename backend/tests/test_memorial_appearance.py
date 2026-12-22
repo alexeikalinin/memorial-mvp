@@ -81,3 +81,17 @@ def test_theme_and_family_photo(auth_client, client, db_session):
     result = client.get(path).json()['appearance_settings']
     assert (result['theme'], result['family_photo_id']) == ('family', photo)
     assert save(family_photo_id=None).json()['appearance_settings']['family_photo_id'] is None
+
+
+def test_scene_roundtrip(auth_client, memorial, second_user_headers):
+    path = f"/api/v1/memorials/{memorial['id']}"
+    url = path + '/scene'
+    assert auth_client.patch(url, headers=second_user_headers, json={'scene':'garden'}).status_code in (403,404)
+    assert auth_client.patch(url, json={'scene':'unknown'}).status_code == 422
+    assert auth_client.patch(url, json={}).status_code == 422
+    assert auth_client.patch(url, json={'scene':'winter'}).json()['appearance_settings']['scene'] == 'winter'
+    assert auth_client.get(path).json()['appearance_settings']['quote'].startswith('Тепло')
+    result = auth_client.patch(path,json={'appearance_settings':{'quote':'Тепло'}}).json()
+    assert result['appearance_settings']['scene'] == 'winter'
+    result = auth_client.patch(url,json={'scene':None}).json()['appearance_settings']
+    assert result['quote'] == 'Тепло' and result['scene'] is None

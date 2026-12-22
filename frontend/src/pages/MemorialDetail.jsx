@@ -86,7 +86,11 @@ function MemorialDetail() {
   const [composing, setComposing] = useState(false)
   const selectSection = key => {
     setComposing(key === 'add')
-    handleTabClick(key === 'add' ? 'memories' : key)
+    const tab = key === 'add' ? 'memories' : key
+    handleTabClick(tab)
+    const params = new URLSearchParams(searchParams)
+    params.set('tab', tab)
+    navigate({ search: params.toString(), hash: location.hash }, { replace: true, state: location.state })
     requestAnimationFrame(() => document.querySelector('.memory-content-start')?.scrollIntoView({ block: 'start' }))
   }
   const [pendingMemoriesLoading, setPendingMemoriesLoading] = useState(false)
@@ -501,14 +505,12 @@ function MemorialDetail() {
         <button type="button" className="btn" onClick={() => setShowWelcome(false)}>{lang === 'en' ? 'Close' : 'Закрыть'}</button>
       </div>}
       <MemorialActions active={composing && activeTab === 'memories' ? 'add' : activeTab}
-        onSelect={selectSection} canAdd={canEdit} pending={isActualOwner ? pendingMemories.length : 0}>
+        showFamily onSelect={selectSection} canAdd={canEdit} pending={isActualOwner ? pendingMemories.length : 0}>
         <details className="memory-more">
           <summary>{lang === 'en' ? 'More sections and settings' : 'Ещё разделы и настройки'}</summary>
           <div className="memory-tools" onClick={e => { if (e.target.closest('button')) e.currentTarget.parentElement.open = false }}>
-            {['family', 'timeline'].map(key => (
-              <button type="button" key={key} aria-pressed={activeTab === key}
-                data-tour={`tab-${key}`} onClick={() => selectSection(key)}>{t(`tabs.${key}`)}</button>
-            ))}
+            <button type="button" aria-pressed={activeTab === 'timeline'}
+              data-tour="tab-timeline" onClick={() => selectSection('timeline')}>{t('tabs.timeline')}</button>
             {canEdit && <button type="button" className="btn-icon" onClick={() => setShowAppearance(true)}>{lang === 'ru' ? 'Оформление' : 'Appearance'}</button>}
             {isActualOwner && <button type="button" className="btn-icon" onClick={() => setShowSignsJournal(true)}>{lang === 'ru' ? 'Знаки памяти' : 'Signs of remembrance'}</button>}
             {canEdit && (
@@ -841,8 +843,8 @@ function MemorialDetail() {
             <div className="invite-list-section">
               <h4>{t('detail.users_with_access')}</h4>
               {isActualOwner && <p className="form-hint">{lang === 'ru'
-                ? 'Укажите, кем каждый человек приходится тому, о ком этот мемориал. После подтверждения почты чат сможет обращаться к родственнику на «ты». Если есть сомнения, оставьте нейтральное обращение.'
-                : 'Confirm how each person is related to the subject of this memorial. After email verification the chat may use a familiar tone. If unsure, keep the neutral setting.'}</p>}
+                ? 'Укажите, кем каждый человек приходится тому, о ком этот мемориал. После подтверждения почты родственник сам выберет обращение в настройках чата. По умолчанию оно нейтральное.'
+                : 'Confirm how each person is related to the subject of this memorial. After verifying their email, each relative can choose a form of address in chat settings. The default is neutral.'}</p>}
               {accessListLoading ? (
                 <p className="invite-list-empty">{t('detail.loading_short')}</p>
               ) : accessList.length === 0 ? (

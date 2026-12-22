@@ -41,16 +41,13 @@ test.describe("Инвайты и вклад гостей", () => {
       return data.token;
     }, memId);
 
-    if (!token) {
-      test.skip(); // если не удалось получить токен (разные форматы хранения)
-      return;
-    }
+    expect(token).toBeTruthy();
 
     // Открываем в анонимном контексте
-    const guestPage = await context.newPage();
+    const guestPage = await context.browser().newPage({ baseURL: new URL(page.url()).origin });
     await guestPage.goto(`/contribute/${token}`);
     // Страница должна загрузиться без редиректа на /login
-    await expect(guestPage).not.toHaveURL(/login/, { timeout: 5000 });
+    await expect(guestPage.locator("#contributor-name")).toBeVisible();
     await guestPage.close();
   });
 
@@ -77,34 +74,17 @@ test.describe("Инвайты и вклад гостей", () => {
       return data.token;
     }, memId);
 
-    if (!token) {
-      test.skip();
-      return;
-    }
+    expect(token).toBeTruthy();
 
-    const guestPage = await context.newPage();
+    const guestPage = await context.browser().newPage({ baseURL: new URL(page.url()).origin });
     await guestPage.goto(`/contribute/${token}`);
-    await expect(guestPage).not.toHaveURL(/login/, { timeout: 5000 });
+    await expect(guestPage.locator("#contributor-name")).toBeVisible();
 
-    // Заполняем форму воспоминания
-    const titleInput = guestPage.locator('[name="title"], [placeholder*="заголов"], [placeholder*="Title"]').first();
-    const contentInput = guestPage.locator('[name="content"], textarea').first();
-    const submitBtn = guestPage.locator('button[type="submit"], button:has-text("Отправить"), button:has-text("Submit"), button:has-text("Сохранить")').first();
-
-    if (await titleInput.isVisible()) {
-      await titleInput.fill("Воспоминание от гостя");
-    }
-    if (await contentInput.isVisible()) {
-      await contentInput.fill("Мы познакомились в 1985 году на конференции.");
-    }
-    if (await submitBtn.isVisible()) {
-      await submitBtn.click();
-      // Ожидаем подтверждение или успешный редирект
-      await expect(
-        guestPage.locator("text=Спасибо, text=Thank, text=Сохранено, text=Saved, .success, [class*='success']").first()
-      ).toBeVisible({ timeout: 8000 });
-    }
-
+    await guestPage.fill("#contributor-name", "Гость");
+    await guestPage.fill(".manual-entry input", "Воспоминание от гостя");
+    await guestPage.fill(".manual-entry textarea", "Мы познакомились в 1985 году на конференции.");
+    await guestPage.click(".manual-entry .btn-save");
+    await expect(guestPage.locator(".save-success")).toBeVisible({ timeout: 30000 });
     await guestPage.close();
   });
 });

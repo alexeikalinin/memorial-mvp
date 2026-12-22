@@ -27,7 +27,7 @@ from app.schemas import (
     MemorialResponse,
     MemorialDetailResponse,
     MemorialListItem,
-    MemorialUpdate,
+    MemorialUpdate, SceneUpdate,
     MediaResponse,
     MemoryCreate,
     MemoryResponse,
@@ -317,8 +317,7 @@ async def delete_memorial(
         if memory.embedding_id:
             try:
                 from app.services.ai_tasks import delete_memory_embedding
-                import asyncio
-                asyncio.run(delete_memory_embedding(memory.id, memorial_id))
+                await delete_memory_embedding(memory.id, memorial_id)
             except Exception as e:
                 print(f"Warning: Error deleting embedding for memory {memory.id}: {e}")
 
@@ -374,6 +373,29 @@ async def get_qr_code(
     )
 
 
+@router.patch("/{memorial_id}/scene", response_model=MemorialResponse)
+async def update_scene(
+    memorial_id: int,
+    change: SceneUpdate,
+    lang: str = Depends(get_lang),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    memorial = require_memorial_access(memorial_id, current_user, db, min_role=UserRole.EDITOR)
+    appearance = dict(memorial.appearance_settings or {})
+    if change.scene is None:
+        appearance.pop("scene", None)
+    else:
+        if not appearance:
+            appearance.update(quote="Warmth that\nstays with us" if lang == "en" else "Тепло, которое\nостаётся с нами",
+                              font_dates="sans", flower_type="lilies", flower_color="white")
+        appearance["scene"] = change.scene
+    memorial.appearance_settings = appearance or None
+    db.commit()
+    db.refresh(memorial)
+    return memorial
+
+
 @router.patch("/{memorial_id}", response_model=MemorialResponse)
 async def update_memorial(
     memorial_id: int,
@@ -391,7 +413,7 @@ async def update_memorial(
     if appearance is not None:
         # Older clients replace the decoration object without sending theme fields.
         previous = memorial.appearance_settings or {}
-        for key in ("theme", "family_photo_id"):
+        for key in ("theme", "family_photo_id", "scene"):
             if key not in appearance and key in previous:
                 appearance[key] = previous[key]
         photo_id = appearance.get("family_photo_id")
@@ -648,6 +670,27 @@ async def delete_media(
     return None
 
 
+async def _index_story(story, db):
+    """The API needs no Celery result subscription. Never block its event loop on Redis."""
+    import asyncio
+    import logging
+    from app.workers.worker import create_memory_embedding_task
+    data = dict(memory_id=story.id, memorial_id=story.memorial_id, text=story.content)
+    try:
+        await asyncio.to_thread(create_memory_embedding_task.apply_async, kwargs=data,
+                                ignore_result=True, retry=False)
+    except Exception:
+        # The story is already committed and remains searchable via the DB fallback.
+        try:
+            from app.services.ai_tasks import get_embedding, upsert_memory_embedding
+            vector = await get_embedding(story.content)
+            story.embedding_id = await upsert_memory_embedding(**data, embedding=vector, title=story.title)
+            db.commit()
+        except Exception:
+            db.rollback()
+            logging.getLogger(__name__).warning("Story %s saved without vector index", data["memory_id"])
+
+
 @router.post("/{memorial_id}/memories", response_model=MemoryResponse, status_code=status.HTTP_201_CREATED)
 async def create_memory(
     memorial_id: int,
@@ -727,41 +770,7 @@ async def _store_story(memorial_id, memory, db, current_user, invite_token, lang
     if invite_token:
         return db_memory
 
-    # Создание embedding в фоновой задаче или синхронно
-    try:
-        from app.workers.worker import create_memory_embedding_task
-        create_memory_embedding_task.delay(
-            memory_id=db_memory.id,
-            memorial_id=memorial_id,
-            text=db_memory.content
-        )
-    except Exception as e:
-        # Если worker недоступен, создаем embedding синхронно
-        error_msg = str(e)
-        if "Connection refused" in error_msg or "redis" in error_msg.lower() or "OperationalError" in error_msg:
-            try:
-                # Синхронное создание embedding
-                import asyncio
-                from app.services.ai_tasks import get_embedding, upsert_memory_embedding
-                
-                async def create_embedding_sync():
-                    embedding = await get_embedding(db_memory.content)
-                    vector_id = await upsert_memory_embedding(
-                        memory_id=db_memory.id,
-                        memorial_id=memorial_id,
-                        text=db_memory.content,
-                        embedding=embedding,
-                        title=db_memory.title
-                    )
-                    db_memory.embedding_id = vector_id
-                    db.commit()
-                
-                asyncio.run(create_embedding_sync())
-                print(f"Created embedding synchronously for memory {db_memory.id}")
-            except Exception as sync_error:
-                print(f"Warning: Failed to create embedding synchronously: {sync_error}")
-        else:
-            print(f"Warning: Failed to queue embedding task: {e}")
+    await _index_story(db_memory, db)
 
     # Инвалидируем кэш персоны аватара — воспоминания изменились
     try:
@@ -814,46 +823,9 @@ async def update_memory(
     db.commit()
     db.refresh(db_memory)
     
-    # Если изменился контент, пересоздаем embedding
-    if content_changed:
-        try:
-            from app.workers.worker import create_memory_embedding_task
-            # Удаляем старый embedding
-            if db_memory.embedding_id:
-                from app.services.ai_tasks import delete_memory_embedding
-                import asyncio
-                asyncio.run(delete_memory_embedding(memory_id, memorial_id))
-            
-            # Создаем новый embedding
-            create_memory_embedding_task.delay(
-                memory_id=db_memory.id,
-                memorial_id=memorial_id,
-                text=db_memory.content
-            )
-        except Exception as e:
-            # Если worker недоступен, создаем синхронно
-            error_msg = str(e)
-            if "Connection refused" in error_msg or "redis" in error_msg.lower():
-                try:
-                    import asyncio
-                    from app.services.ai_tasks import get_embedding, upsert_memory_embedding
-                    
-                    async def recreate_embedding():
-                        embedding = await get_embedding(db_memory.content)
-                        vector_id = await upsert_memory_embedding(
-                            memory_id=db_memory.id,
-                            memorial_id=memorial_id,
-                            text=db_memory.content,
-                            embedding=embedding,
-                            title=db_memory.title
-                        )
-                        db_memory.embedding_id = vector_id
-                        db.commit()
-                    
-                    asyncio.run(recreate_embedding())
-                except Exception as sync_error:
-                    print(f"Warning: Failed to recreate embedding: {sync_error}")
-    
+    if content_changed and db_memory.status == "approved":
+        await _index_story(db_memory, db)
+
     return db_memory
 
 
@@ -885,8 +857,7 @@ async def delete_memory(
     if db_memory.embedding_id:
         try:
             from app.services.ai_tasks import delete_memory_embedding
-            import asyncio
-            asyncio.run(delete_memory_embedding(memory_id, memorial_id))
+            await delete_memory_embedding(memory_id, memorial_id)
         except Exception as e:
             print(f"Warning: Failed to delete embedding: {e}")
     

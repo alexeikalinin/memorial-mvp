@@ -54,7 +54,7 @@ export function ChatRelations({ api, id, ownerId }: { api: MobileApi; id: number
         }} />
       <ErrorText error={error} />
       {members && <>
-        <Text style={s.text}>Кем участник приходится человеку на странице? После подтверждения почты чат сможет обращаться к родственнику на «ты». Если есть сомнения, оставьте нейтральное обращение.</Text>
+        <Text style={s.text}>Кем участник приходится человеку на странице? После подтверждения почты участник сам выберет в чате обращение на «ты» или на «вы». По умолчанию обращение нейтральное. Если есть сомнения, оставьте нейтральное обращение.</Text>
         {!members.length && <Text style={s.small}>Пока нет участников с доступом.</Text>}
         {members.map(m => <View key={m.user_id} style={s.card}>
           <Text style={s.text}>{m.user_email}</Text>

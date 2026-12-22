@@ -170,3 +170,20 @@
 @media (prefers-reduced-motion: reduce) {
   .wick-light,.appearance-sprite-flame:before {animation:none}
 }
+
+.ornament-heading,.ornament-heading div {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ornament-heading {justify-content:space-between;margin:18px 0 10px}
+.ornament-heading h3 {margin:0}
+.ornament-heading button {width:29px;height:29px;border:2px solid ivory;box-shadow:0 0 0 1px #65492740;border-radius:50%;cursor:pointer}
+.ornament-heading button[aria-pressed=true] {outline:2px solid #774623;outline-offset:1px}
+.ornament-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px}
+.ornament-options button {display:grid;align-content:start;justify-items:center;gap:5px;border:1px solid #dacbb7;background:#fffdf7;border-radius:12px;padding:5px 3px 9px;cursor:pointer;font:500 .9rem/1.2 var(--font-sans);color:#513921;overflow-wrap:anywhere}
+.ornament-options button[aria-pressed=true] {box-shadow:inset 0 0 0 2px #996833;border-color:#996833;background:#fff4db}
+.ornament-options button:hover {border-color:#996833}
+.ornament-options button>span {display:grid;place-items:center;width:78px;height:78px;font-size:25px}
+.ornament-options .appearance-candle-sprite {height:auto;width:100%}
+@media(max-width:600px){
+  .ornament-options {grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr))}
+  .ornament-options button>span {width:min(17vw,72px);height:min(17vw,72px)}
+  .ornament-heading button {width:32px;height:32px}
+}

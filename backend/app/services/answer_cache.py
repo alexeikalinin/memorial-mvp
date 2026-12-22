@@ -12,13 +12,14 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
 
 
-def viewer_relation(db, memorial, user):
+def viewer_address(db, memorial, user):
     from app.models import MemorialAccess
     if not user or not user.email_verified or not user.is_active:
         return None
-    return db.query(MemorialAccess.chat_relation).filter_by(
-        memorial_id=memorial.id, user_id=user.id
-    ).scalar()
+    grant = db.query(MemorialAccess).filter_by(memorial_id=memorial.id, user_id=user.id).first()
+    if grant and grant.chat_relation and grant.chat_mode in ("informal", "formal"):
+        return (grant.chat_relation, grant.chat_mode, grant.chat_nickname)
+    return None
 
 
 def key_for(request, memorial, memories, user, relation=None):
@@ -133,7 +134,7 @@ def select_preview(db, user, cache_id, preview_id, accept):
         memorial = db.get(Memorial, row.memorial_id)
         request = AvatarChatRequest(**entry['request'])
         memories = db.query(Memory).filter_by(memorial_id=memorial.id, status='approved').all()
-        if key_for(request, memorial, memories, user, viewer_relation(db, memorial, user)) != row.cache_key or audio_key(request, memorial) != entry['variant']:
+        if key_for(request, memorial, memories, user, None if request.neutral_address else viewer_address(db, memorial, user)) != row.cache_key or audio_key(request, memorial) != entry['variant']:
             raise HTTPException(409, 'Воспоминания или настройки голоса изменились. Создайте новый вариант.')
         entries[entry['variant']] = {'filename': entry['filename'], 'url': entry['url'], 'request': entry['request']}
         row.speech_markup = {**(row.speech_markup or {}), request.speech_style: entry['markup']}

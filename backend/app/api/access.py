@@ -4,7 +4,7 @@ API endpoints для управления доступом к мемориала
 from datetime import datetime, timezone
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_user, require_memorial_access, get_optional_authenticated_user
@@ -12,7 +12,7 @@ from app.db import get_db
 from app.i18n import get_lang, tr
 from app.models import AccessRequest, AccessRequestStatus, MemorialAccess, User, UserRole
 from app.schemas import (
-    ChatRelationUpdate,
+    ChatRelationUpdate, ChatPreferencesUpdate,
     AccessEntryResponse,
     AccessRequestCreate,
     AccessRequestResponse,
@@ -117,6 +117,43 @@ async def grant_access(
     return _access_to_response(entry)
 
 
+def _personal_grant(memorial_id, user, db, lock=False):
+    if not user:
+        raise HTTPException(401, "Authentication required")
+    if not user.email_verified or not user.is_active:
+        return None
+    query = db.query(MemorialAccess).filter_by(memorial_id=memorial_id, user_id=user.id)
+    return (query.with_for_update() if lock else query).first()
+
+
+def _preferences(entry):
+    eligible = bool(entry and entry.chat_relation)
+    mode = entry.chat_mode if eligible and entry.chat_mode in ("informal", "formal") else "neutral"
+    return dict(eligible=eligible, relation=entry.chat_relation if eligible else None,
+                mode=mode, nickname=entry.chat_nickname if mode != "neutral" else None)
+
+
+@router.get("/{memorial_id}/chat-preferences")
+def chat_preferences(memorial_id: int, response: Response,
+                     user: User = Depends(get_optional_authenticated_user), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    return _preferences(_personal_grant(memorial_id, user, db))
+
+
+@router.put("/{memorial_id}/chat-preferences")
+def update_chat_preferences(memorial_id: int, data: ChatPreferencesUpdate, response: Response,
+                            user: User = Depends(get_optional_authenticated_user), db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "private, no-store"
+    entry = _personal_grant(memorial_id, user, db, lock=True)
+    if not entry or not entry.chat_relation:
+        raise HTTPException(403, "Verified account and a confirmed relationship required")
+    entry.chat_mode = data.mode
+    entry.chat_nickname = None if data.mode == "neutral" else data.nickname
+    result = _preferences(entry)
+    db.commit()
+    return result
+
+
 @router.put("/{memorial_id}/access/{user_id}/chat-relation", response_model=AccessEntryResponse)
 def set_chat_relation(memorial_id: int, user_id: int, data: ChatRelationUpdate,
                       current_user: User = Depends(get_optional_authenticated_user),
@@ -128,9 +165,11 @@ def set_chat_relation(memorial_id: int, user_id: int, data: ChatRelationUpdate,
     page = db.query(Memorial).filter_by(id=memorial_id).with_for_update().first()
     if not page or page.owner_id != current_user.id:
         raise HTTPException(403, "Only the page owner can confirm a relationship")
-    entry = db.query(MemorialAccess).filter_by(memorial_id=memorial_id, user_id=user_id).first()
+    entry = db.query(MemorialAccess).filter_by(memorial_id=memorial_id, user_id=user_id).with_for_update().first()
     if not entry:
         raise HTTPException(404, "Access entry not found")
+    if entry.chat_relation != data.relation:
+        entry.chat_mode = entry.chat_nickname = None
     entry.chat_relation = data.relation
     db.commit()
     return _access_to_response(entry)
@@ -519,9 +558,9 @@ def respond_ownership_transfer(transfer_id: int, data: OwnershipDecision,
     if data.decision == "accept":
         if not current_user.email_verified or not current_user.is_active:
             raise HTTPException(403, "Verify your email before accepting ownership")
-        entries = db.query(MemorialAccess).filter_by(memorial_id=m.id).all()
+        entries = db.query(MemorialAccess).filter_by(memorial_id=m.id).with_for_update().all()
         for e in entries:
-            e.chat_relation = None
+            e.chat_relation = e.chat_mode = e.chat_nickname = None
             if e.role == UserRole.OWNER:
                 e.role = UserRole.EDITOR
         old = next((e for e in entries if e.user_id == req.from_user_id), None)

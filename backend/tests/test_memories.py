@@ -115,3 +115,23 @@ def test_delete_memory(client, memorial):
     list_resp = client.get(f"/api/v1/memorials/{mid}/memories")
     ids = [m["id"] for m in list_resp.json()]
     assert memory_id not in ids
+
+
+def test_queue_offline_indexes_saved_story(client, memorial, monkeypatch):
+    from unittest.mock import AsyncMock, Mock
+    from app.workers.worker import create_memory_embedding_task
+    from app.services import ai_tasks
+
+    queue = Mock(side_effect=ConnectionError('offline'))
+    index = AsyncMock(return_value='synthetic-vector')
+    monkeypatch.setattr(create_memory_embedding_task, 'apply_async', queue)
+    monkeypatch.setattr(ai_tasks, 'get_embedding', AsyncMock(return_value=[0.1]))
+    monkeypatch.setattr(ai_tasks, 'upsert_memory_embedding', index)
+    url = f"/api/v1/memorials/{memorial['id']}/memories"
+    saved = client.post(url, json={'content': 'One summer'})
+    assert saved.status_code == 201
+    assert queue.call_args.kwargs['ignore_result'] and not queue.call_args.kwargs['retry']
+    assert index.await_args.kwargs['text'] == 'One summer'
+    updated = client.patch(f"{url}/{saved.json()['id']}", json={'content': 'Two summers'})
+    assert updated.status_code == 200
+    assert index.await_args.kwargs['text'] == 'Two summers'

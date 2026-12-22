@@ -19,7 +19,6 @@ import type {
   MobileApi,
   Memorial,
   Memory,
-  Relationship,
   TimelineItem,
   SavedAnswer,
 } from "../api/client";
@@ -34,6 +33,8 @@ import {
 } from "../components/UI";
 import { MemoryComposer } from "../components/MemoryComposer";
 import { PublicMemoryComposer } from "../components/PublicMemoryComposer";
+import { Relatives } from "../components/Relatives";
+import { SceneGallery } from "../components/SceneGallery";
 import { MemorialCover } from "../components/MemorialCover";
 import { MediaItem } from "../components/MediaPlayers";
 import { FeaturedAnswers } from "../components/FeaturedAnswers";
@@ -57,23 +58,6 @@ const labels: Record<Section, string> = {
   timeline: "История жизни",
   manage: "Управление",
 };
-const relationshipLabels: Record<string, string> = {
-  parent: "Родитель",
-  child: "Ребёнок",
-  spouse: "Супруг / супруга",
-  sibling: "Брат / сестра",
-  grandparent: "Бабушка / дедушка",
-  grandchild: "Внук / внучка",
-  other: "Родственник",
-  step_parent: "Отчим / мачеха",
-  step_child: "Пасынок / падчерица",
-  adoptive_parent: "Приёмный родитель",
-  adoptive_child: "Приёмный ребёнок",
-  half_sibling: "Брат / сестра",
-  partner: "Партнёр",
-  ex_spouse: "Бывший супруг / супруга",
-  custom: "Близкий человек",
-};
 function MemorialContent({
   api,
   id,
@@ -94,7 +78,8 @@ function MemorialContent({
     [deleteMemoryId, setDeleteMemoryId] = useState<number|null>(null),
     [sectionLoading, setSectionLoading] = useState(false),
     [uploading, setUploading] = useState(false),
-    [relatives, setRelatives] = useState<Relationship[]>([]),
+    [familyRevision, setFamilyRevision] = useState(0),
+    [branches, setBranches] = useState<Pick<Memorial, "id" | "name">[]>([]),
     [timeline, setTimeline] = useState<TimelineItem[]>([]),
     [pending, setPending] = useState<Memory[]>([]),
     [editName, setEditName] = useState(""),
@@ -146,10 +131,11 @@ function MemorialContent({
     }, [load]),
   );
   const back = useCallback(() => {
-    if (compose) setCompose(false);
+    if (section === "relatives" && branches.length) setBranches(path => path.slice(0, -1));
+    else if (compose) setCompose(false);
     else if (section !== "overview") setSection("overview");
     else onBack();
-  }, [compose, section, onBack]);
+  }, [compose, section, onBack, branches.length]);
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (section === "overview" && !compose) return false;
@@ -162,7 +148,7 @@ function MemorialContent({
     const request=++sectionRequest.current;
     setSection(next);setError("");setSectionLoading(true);
     try {
-      if(next==="relatives"){const data=await api.getRelationships(id);if(request===sectionRequest.current)setRelatives(data)}
+      if(next==="relatives") setFamilyRevision(value => value + 1);
       if(next==="timeline"){const data=await api.getTimeline(id);if(request===sectionRequest.current)setTimeline(data)}
       if((next==="manage"||next==="memories")&&person?.current_user_role==="owner"){const data=await api.getPendingMemories(id);if(request===sectionRequest.current)setPending(data)}
     }catch(e){if(request===sectionRequest.current)setError(message(e))}
@@ -288,7 +274,11 @@ function MemorialContent({
         <>
           {section === "overview" && (
             <>
-              <MemorialCover person={person} api={api} />
+              {canEdit ? (
+                <SceneGallery key={person.id} person={person} api={api}
+                  onSaved={appearance => setPerson(current => current?.id === person.id
+                    ? { ...current, appearance_settings: appearance } : current)} />
+              ) : <MemorialCover person={person} api={api} />}
               <Text style={s.small}>
                 {person.is_public
                   ? "Публичная страница"
@@ -471,38 +461,18 @@ function MemorialContent({
           )}
           {section === "chat" && <ChatPanel api={api} id={id} owner={person.current_user_role === "owner"} />}
           {section === "relatives" && canRead && (
-            <>
-              <Text style={s.title}>Родные</Text>
-              <Text style={s.subtitle}>
-                Ближайшие связи без сложной схемы. Выберите человека, чтобы
-                открыть его страницу.
-              </Text>
-              {!sectionLoading && !relatives.length && (
-                <Empty
-                  title="Семейные связи"
-                  body="Связи, добавленные на сайте, появятся здесь. Управление деревом пока доступно в веб-версии."
-                />
-              )}
-              {relatives.map((relative) => (
-                <Row
-                  key={relative.id}
-                  title={
-                    relative.related_memorial_name || "Страница родственника"
-                  }
-                  body={
-                    relative.custom_label ||
-                    relationshipLabels[relative.relationship_type] ||
-                    relative.relationship_type
-                  }
-                  onPress={() => onOpen(relative.related_memorial_id)}
-                />
-              ))}
-              <Button secondary label="Открыть семейное дерево на сайте" onPress={() => void Linking.openURL(api.websiteUrl(`/memorials/${id}?tab=family`))} />
-              <Text style={s.small}>Полная схема и редактирование дерева доступны на сайте. В браузере может потребоваться вход.</Text>
-              <Text style={s.small}>
-                Родственная связь не открывает доступ к закрытым материалам.
-              </Text>
-            </>
+            <Relatives
+              key={`${familyRevision}:${branches.at(-1)?.id ?? id}`}
+              api={api}
+              person={branches.at(-1) ?? person}
+              onOpen={onOpen}
+              onBranch={(next, name) => setBranches(path => {
+                if (next === id) return [];
+                const previous = path.findIndex(entry => entry.id === next);
+                return previous < 0 ? [...path, { id: next, name }] : path.slice(0, previous + 1);
+              })}
+              onRetry={() => setFamilyRevision(value => value + 1)}
+            />
           )}
           {section === "timeline" && canRead && (
             <>

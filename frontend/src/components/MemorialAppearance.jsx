@@ -8,8 +8,8 @@ export const APPEARANCE_FONTS=[['serif','Архивный'],['sans','Прост�
 export const FLOWER_TYPES=[['carnations','Гвоздики'],['roses','Розы'],['chrysanthemums','Хризантемы'],['lilies','Лилии'],['asters','Астры'],['gerberas','Герберы']]
 export const FLOWER_COLORS=[['red','Красные'],['white','Белые'],['yellow','Жёлтые'],['pink','Розовые'],['purple','Фиолетовые'],['blue','Синие']]
 export const CANDLE_TYPES=[['classic','Классическая свеча'],['taper','Тонкая свеча'],['votive','Свеча в стакане'],['lantern','Фонарь'],['lampada','Лампадка'],['pillar','Свеча-столбик'],['beeswax','Восковая свеча'],['tea_light','Чайная свеча'],['memorial_glass','Мемориальная свеча'],['oil_lamp','Масляная лампа']]
-export function appearanceDefaults(lang='ru'){return {theme:'album',family_photo_id:null,quote:lang==='ru'?'Тепло, которое\nостаётся с нами':'Warmth that\nstays with us',flowers:'red_carnations',flower_type:'lilies',flower_color:'white',candle:'classic',font:'serif',font_size:28,font_name:'serif',font_size_name:48,font_dates:'sans',font_size_dates:16}}
-export function normalizeAppearance(value,lang='ru'){const v={...appearanceDefaults(lang),...(value||{})};if(value && !value.flower_type)v.flower_type='carnations';if(value && !value.flower_color)v.flower_color=value?.flowers==='white_carnations'?'white':'red';return Object.fromEntries(Object.entries(v).filter(([k])=>['theme','family_photo_id','quote','flowers','flower_type','flower_color','candle','font','font_size','font_name','font_size_name','font_dates','font_size_dates','layout','layout_mobile'].includes(k)))}
+export function appearanceDefaults(lang='ru'){return {scene:null,theme:'album',family_photo_id:null,quote:lang==='ru'?'Тепло, которое\nостаётся с нами':'Warmth that\nstays with us',flowers:'red_carnations',flower_type:'lilies',flower_color:'white',candle:'classic',font:'serif',font_size:28,font_name:'serif',font_size_name:48,font_dates:'sans',font_size_dates:16}}
+export function normalizeAppearance(value,lang='ru'){const v={...appearanceDefaults(lang),...(value||{})};if(value && !value.flower_type)v.flower_type='carnations';if(value && !value.flower_color)v.flower_color=value?.flowers==='white_carnations'?'white':'red';return Object.fromEntries(Object.entries(v).filter(([k])=>['scene','theme','family_photo_id','quote','flowers','flower_type','flower_color','candle','font','font_size','font_name','font_size_name','font_dates','font_size_dates','layout','layout_mobile'].includes(k)))}
 const desktopLayout={quote:{x:.64,y:.30,scale:1},flowers:{x:.82,y:.59,scale:1},candle:{x:.205,y:.82,scale:1},name:{x:.355,y:.48,scale:1},dates:{x:.355,y:.85,scale:1}}
 const mobileLayout={quote:{x:.3,y:.65,scale:1},flowers:{x:.76,y:.67,scale:1},candle:{x:.285,y:.3,scale:1},name:{x:.68,y:.23,scale:1},dates:{x:.68,y:.425,scale:1}}
 const kinds=['name','dates','quote','flowers','candle']
@@ -128,6 +128,37 @@ export function ThemedMemorial({ memorial, name, dates, settings, lang, signs, e
  </MemorialCover>
 }
 
+function Ornaments({draft, preview, ru, busy}) {
+  const update = patch => preview(value => ({...value, ...patch}))
+  return <div className="ornament-picker">
+    {['flowers', 'candle'].map(kind => {
+      const bouquet = kind === 'flowers'
+      const choices = bouquet ? FLOWER_TYPES : CANDLE_TYPES
+      const current = bouquet ? (draft.flowers === 'none' ? 'none' : draft.flower_type) : draft.candle
+      const label = bouquet ? (ru ? 'Цветы' : 'Flowers') : (ru ? 'Свеча' : 'Candle')
+      return <section key={kind}>
+        <div className="ornament-heading">
+          <h3>{label}</h3>
+          {bouquet && current !== 'none' && <div role="group" aria-label={ru?'Оттенок цветов':'Flower colour'}>
+            {FLOWER_COLORS.map(([id, title], index) => <button key={id} type="button" disabled={busy}
+              aria-pressed={draft.flower_color === id} aria-label={ru ? title : id} title={ru ? title : id}
+              style={{backgroundColor:['#a32e39','#fffdf2','#efc24c','#edb6c1','#9975ba','#8da9cd'][index]}}
+              onClick={() => update({flower_color:id})}/>)}
+          </div>}
+        </div>
+        <div className="ornament-options" role="group" aria-label={label}>
+          {[...choices, ['none', bouquet ? 'Без цветов' : 'Без свечи']].map(([id,title]) =>
+            <button type="button" key={id} disabled={busy} aria-pressed={current === id}
+              onClick={() => update(bouquet ? id === 'none' ? {flowers:'none'} : {flowers:'red_carnations',flower_type:id} : {candle:id})}>
+              <span aria-hidden="true">{id === 'none' ? '—' : bouquet ? <FlowerArtwork type={id} color={draft.flower_color}/> : <MemorialCandle variant={id}/>}</span>
+              {ru ? title : id.replaceAll('_',' ')}
+            </button>)}
+        </div>
+      </section>
+    })}
+  </div>
+}
+
 export function MemorialAppearanceEditor({memorial,settings,lang,onClose,onSave,controls,previous,name='',dates=''}){
  const[draft,setDraft]=useState(()=>normalizeAppearance(settings,lang)),[busy,setBusy]=useState(false),[error,setError]=useState(''),[selected,select]=useState(null),[guides,setGuides]=useState([])
  const stage=useRef(null),drag=useRef(null),ru=lang==='ru',size=useStageSize(stage,!memorial),mobile=size.width<600,key=mobile?'layout_mobile':'layout'
@@ -139,7 +170,7 @@ export function MemorialAppearanceEditor({memorial,settings,lang,onClose,onSave,
  function cycle(kind,direction){const options=kind==='flowers'?FLOWER_TYPES.map(e=>e[0]):[...CANDLE_TYPES.map(e=>e[0]),'none'],field=kind==='flowers'?'flower_type':'candle',current=options.indexOf(draft[field]);setDraft(v=>({...v,[field]:options[(current+direction+options.length)%options.length],...(kind==='flowers'?{flowers:'red_carnations'}:{})}))}
  async function save(){setBusy(true);setError('');try{await onSave(appearancePayload(draft));onClose()}catch(e){setError(typeof e.response?.data?.detail==='string'?e.response.data.detail:(ru?'Не удалось сохранить.':'Could not save.'));setBusy(false)}}
  const textSelected=['quote','name','dates'].includes(selected),fontField=selected==='name'?'font_name':selected==='dates'?'font_dates':'font',sizeField=selected==='name'?'font_size_name':selected==='dates'?'font_size_dates':'font_size',sizeLimits=selected==='name'?[16,72]:selected==='dates'?[10,32]:[16,48]
- const toolbar = <div className="appearance-editor-bar"><div className="appearance-selection-tabs">{kinds.map(k=><button type="button" key={k} aria-pressed={selected===k} onClick={()=>select(k)}>{ru?({name:'Имя',dates:'Даты',quote:'Фраза',flowers:'Цветы',candle:'Свеча'})[k]:k}</button>)}</div><span>{ru?({name:'Имя',dates:'Даты',quote:'Фраза',flowers:'Цветы',candle:'Свеча'}[selected]):selected}</span>{textSelected&&<><label>{ru?'Шрифт':'Font'} <select aria-label={ru?'Шрифт':'Font'} value={draft[fontField]} disabled={busy} onChange={e=>setDraft({...draft,[fontField]:e.target.value})}>{APPEARANCE_FONTS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>{ru?'Размер':'Size'} <input aria-label={ru?'Размер шрифта':'Font size'} type="number" min={sizeLimits[0]} max={sizeLimits[1]} value={draft[sizeField]} disabled={busy} onChange={e=>setDraft({...draft,[sizeField]:Math.max(sizeLimits[0],Math.min(sizeLimits[1],+e.target.value))})}/></label></>}{selected==='flowers'&&<><select aria-label={ru?'Вид цветов':'Flower species'} value={draft.flower_type} disabled={busy} onChange={e=>setDraft({...draft,flower_type:e.target.value,flowers:'red_carnations'})}>{FLOWER_TYPES.map(([v,l])=><option key={v} value={v}>{ru?l:v}</option>)}</select><div className="appearance-color-control" role="group" aria-label="Цвет цветов">{FLOWER_COLORS.map(([v,l])=><button type="button" key={v} title={l} aria-label={l} aria-pressed={draft.flower_color===v} style={{backgroundColor:({red:'#8b2527',white:'#f4eee1',yellow:'#e5c960',pink:'#dca5b5',purple:'#a28bbe',blue:'#839dc5'})[v]}} onClick={()=>setDraft({...draft,flower_color:v})}/>)}</div><button type="button" onClick={()=>setDraft({...draft,flowers:draft.flowers==='none'?'red_carnations':'none'})}>{draft.flowers==='none'?(ru?'Показать':'Show'):(ru?'Скрыть':'Hide')}</button></>}{selected==='candle'&&<select aria-label={ru?'Вид свечи':'Candle type'} value={draft.candle} onChange={e=>setDraft({...draft,candle:e.target.value})}>{CANDLE_TYPES.map(([v,l])=><option key={v} value={v}>{l}</option>)}<option value="none">{ru?'Без свечи':'No candle'}</option></select>}<button type="button" onClick={()=>preview(appearanceDefaults(lang))} disabled={busy}>{ru?'Сбросить':'Reset'}</button>{!memorial && !controls && <><button type="button" onClick={onClose} disabled={busy}>{ru?'Отмена':'Cancel'}</button><button type="button" onClick={save} disabled={busy}>{busy?'…':ru?'Сохранить':'Save'}</button>{error&&<span role="alert">{error}</span>}</>}</div>
+ const toolbar = <div className="appearance-editor-bar"><div className="appearance-selection-tabs">{(memorial ? kinds.slice(0,3) : kinds).map(k=><button type="button" key={k} aria-pressed={selected===k} onClick={()=>select(k)}>{ru?({name:'Имя',dates:'Даты',quote:'Фраза',flowers:'Цветы',candle:'Свеча'})[k]:k}</button>)}</div><span>{ru?({name:'Имя',dates:'Даты',quote:'Фраза',flowers:'Цветы',candle:'Свеча'}[selected]):selected}</span>{textSelected&&<><label>{ru?'Шрифт':'Font'} <select aria-label={ru?'Шрифт':'Font'} value={draft[fontField]} disabled={busy} onChange={e=>setDraft({...draft,[fontField]:e.target.value})}>{APPEARANCE_FONTS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>{ru?'Размер':'Size'} <input aria-label={ru?'Размер шрифта':'Font size'} type="number" min={sizeLimits[0]} max={sizeLimits[1]} value={draft[sizeField]} disabled={busy} onChange={e=>setDraft({...draft,[sizeField]:Math.max(sizeLimits[0],Math.min(sizeLimits[1],+e.target.value))})}/></label></>}{selected==='flowers'&&<><select aria-label={ru?'Вид цветов':'Flower species'} value={draft.flower_type} disabled={busy} onChange={e=>setDraft({...draft,flower_type:e.target.value,flowers:'red_carnations'})}>{FLOWER_TYPES.map(([v,l])=><option key={v} value={v}>{ru?l:v}</option>)}</select><div className="appearance-color-control" role="group" aria-label="Цвет цветов">{FLOWER_COLORS.map(([v,l])=><button type="button" key={v} title={l} aria-label={l} aria-pressed={draft.flower_color===v} style={{backgroundColor:({red:'#8b2527',white:'#f4eee1',yellow:'#e5c960',pink:'#dca5b5',purple:'#a28bbe',blue:'#839dc5'})[v]}} onClick={()=>setDraft({...draft,flower_color:v})}/>)}</div><button type="button" onClick={()=>setDraft({...draft,flowers:draft.flowers==='none'?'red_carnations':'none'})}>{draft.flowers==='none'?(ru?'Показать':'Show'):(ru?'Скрыть':'Hide')}</button></>}{selected==='candle'&&<select aria-label={ru?'Вид свечи':'Candle type'} value={draft.candle} onChange={e=>setDraft({...draft,candle:e.target.value})}>{CANDLE_TYPES.map(([v,l])=><option key={v} value={v}>{l}</option>)}<option value="none">{ru?'Без свечи':'No candle'}</option></select>}<button type="button" onClick={()=>preview(appearanceDefaults(lang))} disabled={busy}>{ru?'Сбросить':'Reset'}</button>{!memorial && !controls && <><button type="button" onClick={onClose} disabled={busy}>{ru?'Отмена':'Cancel'}</button><button type="button" onClick={save} disabled={busy}>{busy?'…':ru?'Сохранить':'Save'}</button>{error&&<span role="alert">{error}</span>}</>}</div>
  // Keep the real cover visible below the sticky navigation, including after scrolling to a preset.
  function revealCover(showDecorations = false){
    const hero = memorial ? stage.current : stage.current?.closest('.memorial-hero')
@@ -164,6 +195,14 @@ export function MemorialAppearanceEditor({memorial,settings,lang,onClose,onSave,
  }
  const panel = <section className="decor-panel">
    {memorial && <ThemePicker {...{memorial, draft, preview, ru, busy}}/>}
+   {memorial ? <>
+     {!draft.scene && <Ornaments draft={draft} preview={preview} ru={ru} busy={busy}/>}
+     <details onToggle={event => select(event.currentTarget.open ? 'quote' : null)}>
+       <summary>{ru ? 'Семейная фраза и шрифты' : 'Family words and typography'}</summary>
+       <textarea className="cover-quote-input" aria-label={ru?'Семейная фраза':'Family words'} maxLength={160} value={draft.quote} disabled={busy} onChange={event => setDraft({...draft, quote:event.target.value})}/>
+       {toolbar}
+     </details>
+   </> : <>
    <h3>{ru ? 'Цветы и свеча' : 'Flowers and candle'}</h3>
    <p>{ru ? 'Посмотрите, как сочетаются цветы и свеча. Имя, даты и ваши слова останутся прежними.' : 'Preview flowers and a candle. Your text and dates stay the same.'}</p>
    <div className="decor-grid">
@@ -177,6 +216,7 @@ export function MemorialAppearanceEditor({memorial,settings,lang,onClose,onSave,
      })}
    </div>
    <details onToggle={event => select(event.currentTarget.open ? 'quote' : null)}><summary>{ru ? 'Настроить текст, цветы и свечу вручную' : 'Customize text, flowers and candle'}</summary>{memorial && <textarea className="cover-quote-input" aria-label={ru?'Семейная фраза':'Family words'} maxLength={160} value={draft.quote} disabled={busy} onChange={event => setDraft({...draft, quote:event.target.value})}/>}{toolbar}</details>
+   </>}
    <div className="decor-actions">
      <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>{busy ? '…' : ru ? 'Сохранить оформление' : 'Save decorations'}</button>
      <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>{ru ? 'Отмена' : 'Cancel'}</button>

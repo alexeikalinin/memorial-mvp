@@ -5,7 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from typing import List, Dict, Set, Optional, Tuple
 from collections import defaultdict
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, or_, func
+from app.models import Media, MediaType
 
 from app.auth import get_current_user, get_optional_user, require_memorial_access
 from app.db import get_db
@@ -627,6 +628,7 @@ async def get_family_tree(
 @router.get("/memorials/{memorial_id}/full-tree", response_model=FullFamilyTreeResponse)
 async def get_full_family_tree(
     memorial_id: int,
+    branch: bool = False,
     max_depth: int = Query(6, ge=1, le=10),
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -639,14 +641,32 @@ async def get_full_family_tree(
     if not memorial:
         raise HTTPException(status_code=404, detail="Memorial not found")
 
-    # Load all relationships once
-    all_rels = visible_relationships(db, current_user, memorial_id)
+    # In branch mode count hops (including spouses). Read one extra frontier
+    # for expansion hints, applying the same ACL before every traversal.
+    included = {memorial_id}
+    if branch:
+        frontier = included.copy()
+        collected = {}
+        for step in range(max_depth + 1):
+            if not frontier:
+                break
+            rows = visible_relationships(db, current_user, origins=frontier)
+            collected.update((r.id, r) for r in rows)
+            if step < max_depth:
+                frontier = {i for r in rows for i in (r.memorial_id, r.related_memorial_id)} - included
+                included.update(frontier)
+        all_rels = list(collected.values())
+    else:
+        all_rels = visible_relationships(db, current_user, memorial_id)
 
     # Build undirected adjacency: node_id → [(neighbor_id, rel_type)]
     adj: Dict[int, List[tuple]] = defaultdict(list)
     for rel in all_rels:
         adj[rel.memorial_id].append((rel.related_memorial_id, rel.relationship_type.value))
 
+    neighbors = {mid: {n for n, _ in rows} for mid, rows in adj.items()}
+    if branch:
+        adj = {mid: [(n, t) for n, t in rows if n in included] for mid, rows in adj.items() if mid in included}
     generation = compute_full_tree_generations(adj, memorial_id, max_depth)
     node_ids = set(generation.keys())
     parents_of = _build_parents_of_from_rels(all_rels, node_ids)
@@ -661,7 +681,9 @@ async def get_full_family_tree(
         m.id: m for m in db.query(Memorial).filter(Memorial.id.in_(node_ids)).all()
     }
 
-    # Build nodes
+    photos = dict(db.query(Media.memorial_id, func.min(Media.id)).filter(
+        Media.memorial_id.in_(node_ids), Media.media_type == MediaType.PHOTO
+    ).group_by(Media.memorial_id).all())
     nodes = []
     for mid in node_ids:
         m = memorials_map.get(mid)
@@ -673,7 +695,9 @@ async def get_full_family_tree(
             birth_year=m.birth_date.year if m.birth_date else None,
             death_year=m.death_date.year if m.death_date else None,
             cover_photo_id=m.cover_photo_id,
-            avatar_photo_id=((m.portrait_settings or {}).get("avatar") or {}).get("media_id") or m.cover_photo_id,
+            avatar_photo_id=((m.portrait_settings or {}).get("avatar") or {}).get("media_id") or m.cover_photo_id or photos.get(mid),
+            has_more=bool(neighbors.get(mid, set()) - node_ids),
+            neighbor_count=len(neighbors.get(mid, set())),
             portrait_settings=m.portrait_settings,
             voice_gender=m.voice_gender,
             gender=m.gender,

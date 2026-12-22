@@ -22,33 +22,23 @@ test.describe("Создание и управление мемориалами",
     const { id } = await createMemorial(page, "Мемориал с воспоминанием");
     await page.goto(`/memorials/${id}`);
 
-    // Ищем вкладку Memories (ждём загрузки страницы)
-    const memTab = page.locator("button:has-text('Memories'), button:has-text('Воспоминания')").first();
-    await memTab.waitFor({ state: 'visible', timeout: 15000 });
-    await memTab.click();
-
-    // Нажимаем "Add a memory"
-    const addBtn = page.locator("button:has-text('Add a memory'), button:has-text('Добавить воспоминание')").first();
-    await addBtn.waitFor({ state: 'visible', timeout: 10000 });
-    await addBtn.click();
-
-    // Ждём появления формы (id="title")
-    await page.waitForSelector('#title', { timeout: 10000 });
-    await page.fill('#title', "Тестовое воспоминание");
+    await page.locator('[data-tour="tab-add"]').click();
     await page.fill('#content', "Он был замечательным человеком с добрым сердцем.");
-    await page.click('button[type="submit"]');
-
-    // Ждём закрытия формы и исчезновения спиннера загрузки
-    await page.waitForSelector('#title', { state: 'hidden', timeout: 15000 }).catch(() => {});
-    await page.locator("text=Loading memories").waitFor({ state: 'hidden', timeout: 40000 }).catch(() => {});
-    await expect(page.locator("text=Тестовое воспоминание")).toBeVisible({ timeout: 40000 });
+    await page.locator('details:has(#title) summary').click();
+    await page.fill('#title', "Тестовое воспоминание");
+    await page.locator('form:has(#content) button[type="submit"]').click();
+    await expect(page.locator('#content')).toBeHidden({ timeout: 20000 });
+    await page.reload();
+    await page.locator('[data-tour="tab-memories"]').click();
+    await expect(page.getByText("Тестовое воспоминание", {exact:true}).first()).toBeVisible({timeout:15000});
   });
 
   test("2.5 Отображение публичного мемориала /m/:id", async ({ page }) => {
     await page.goto("/memorials/new");
+    await page.check('[name="voice_gender"][value="male"]');
     await page.fill('[name="name"]', "Публичный мемориал E2E");
-    const publicCheckbox = page.locator('[name="is_public"], input[type="checkbox"]').first();
-    if (await publicCheckbox.isVisible()) await publicCheckbox.check();
+    const publicCheckbox = page.locator('[name="is_public"]');
+    await publicCheckbox.check();
     await page.click('button[type="submit"]');
     await page.waitForURL(/\/memorials\/\d+/, { timeout: 20000 });
 
@@ -70,15 +60,16 @@ test.describe("Публичная страница (анонимный дост�
       password: "password123",
     });
     await page.goto("/memorials/new");
+    await page.check('[name="voice_gender"][value="male"]');
     await page.fill('[name="name"]', "Открытый мемориал");
-    const publicCheckbox = page.locator('[name="is_public"], input[type="checkbox"]').first();
-    if (await publicCheckbox.isVisible()) await publicCheckbox.check();
+    const publicCheckbox = page.locator('[name="is_public"]');
+    await publicCheckbox.check();
     await page.click('button[type="submit"]');
     await page.waitForURL(/\/memorials\/\d+/, { timeout: 40000 });
     const id = page.url().match(/\/memorials\/(\d+)/)?.[1];
 
-    const anonPage = await context.newPage();
-    await anonPage.goto(`/m/${id}`);
+    const anonPage = await context.browser().newPage({locale:"ru-RU"});
+    await anonPage.goto(new URL(`/m/${id}`, page.url()).href);
     // Ждём исчезновения загрузчика перед проверкой контента
     await anonPage.locator("text=Загрузка").waitFor({ state: 'hidden', timeout: 40000 }).catch(() => {});
     await expect(anonPage.locator("text=Открытый мемориал").first()).toBeVisible({ timeout: 40000 });
@@ -93,15 +84,16 @@ test.describe("Публичная страница (анонимный дост�
       password: "password123",
     });
     await page.goto("/memorials/new");
+    await page.check('[name="voice_gender"][value="male"]');
     await page.fill('[name="name"]', "Приватный мемориал");
     await page.click('button[type="submit"]');
     await page.waitForURL(/\/memorials\/\d+/, { timeout: 20000 });
     const id = page.url().match(/\/memorials\/(\d+)/)?.[1];
 
-    const anonPage = await context.newPage();
-    await anonPage.goto(`/m/${id}`);
-    const url = anonPage.url();
-    expect(url).not.toContain("404");
+    const anonPage = await context.browser().newPage({locale:"ru-RU"});
+    await anonPage.goto(new URL(`/m/${id}`, page.url()).href);
+    await expect(anonPage.locator('.public-request-access')).toBeVisible();
+    await expect(anonPage.getByText('Приватный мемориал')).toHaveCount(0);
     await anonPage.close();
   });
 });
@@ -139,6 +131,7 @@ test.describe("Мобильная адаптация", () => {
       password: "password123",
     });
     await page.goto("/memorials/new");
+    await page.check('[name="voice_gender"][value="male"]');
     await page.fill('[name="name"]', "Мобильный новый");
     await page.click('button[type="submit"]');
     await page.waitForURL(/\/memorials\/\d+/, { timeout: 20000 });
@@ -154,9 +147,10 @@ test.describe("Мобильная адаптация", () => {
       password: "password123",
     });
     await page.goto("/memorials/new");
+    await page.check('[name="voice_gender"][value="male"]');
     await page.fill('[name="name"]', "Мобильный публичный");
-    const publicCheckbox = page.locator('[name="is_public"], input[type="checkbox"]').first();
-    if (await publicCheckbox.isVisible()) await publicCheckbox.check();
+    const publicCheckbox = page.locator('[name="is_public"]');
+    await publicCheckbox.check();
     await page.click('button[type="submit"]');
     await page.waitForURL(/\/memorials\/\d+/, { timeout: 20000 });
     const id = page.url().match(/\/memorials\/(\d+)/)?.[1];

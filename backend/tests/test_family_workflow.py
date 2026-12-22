@@ -176,3 +176,29 @@ def test_removing_last_pair_link_clears_old_publication_choice(client, auth_head
     assert client.delete(f'/api/v1/family/relationships/{rid}', headers=auth_headers).status_code == 204
     assert link(client, auth_headers, a, b, public=True).status_code == 201
     assert len(client.get(f'/api/v1/family/memorials/{a}/full-tree', headers={'Authorization': ''}).json()['nodes']) == 2
+
+
+def test_branch_frontier_album_and_privacy(client, auth_headers, db_session):
+    from app.models import Media, MediaType
+    ids = [make(client, auth_headers, f'Generation {n}') for n in range(12)]
+    for a, b in zip(ids, ids[1:]):
+        assert link(client, auth_headers, a, b, 'parent', True).status_code == 201
+    hidden = make(client, auth_headers, 'Private', False)
+    assert link(client, auth_headers, ids[-1], hidden, 'sibling').status_code == 201
+    for kind in (MediaType.VIDEO, MediaType.PHOTO):
+        item = Media(memorial_id=ids[1], media_type=kind, file_name='sample', file_path='sample')
+        db_session.add(item)
+    db_session.commit()
+    photo = item.id
+    for i, mid in enumerate(ids):
+        r = client.get(f'/api/v1/family/memorials/{mid}/full-tree?branch=true&max_depth=1',
+                       headers={'Authorization': ''})
+        assert r.status_code == 200
+        nodes = {n['memorial_id']: n for n in r.json()['nodes']}
+        assert set(nodes) == set(ids[max(0, i-1):i+2])
+        assert not nodes[mid]['has_more']
+        if i == 0:
+            assert nodes[ids[1]]['avatar_photo_id'] == photo
+            assert nodes[ids[1]]['has_more']
+        if i == 11:
+            assert nodes[mid]['neighbor_count'] == 1

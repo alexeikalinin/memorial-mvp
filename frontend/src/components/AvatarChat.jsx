@@ -1,3 +1,4 @@
+import ChatAddress from './ChatAddress'
 import {GUEST_ANSWERS_ENABLED} from '../config/guestAnswers'
 import { createAudioRecorder, recordingBlob, recordingFile, releaseRecorder } from '../utils/audioRecording'
 import { createPortal } from 'react-dom'
@@ -505,6 +506,7 @@ function ScopedChat({ storageKey, memorialId, coverPhotoId, memorialName, onMess
         speech_style: speechStyle,
         pronunciations,
         include_audio: !textOnly && includeAudio,
+        neutral_address: prepareForGuests,
         include_family_memories: useFamilySearch,
         invite_token: inviteToken || undefined,
         language: lang,
@@ -645,6 +647,8 @@ function ScopedChat({ storageKey, memorialId, coverPhotoId, memorialName, onMess
       {createPortal(<dialog ref={chatSettingsDialog} className="chat-settings-dialog" aria-labelledby={settingsTitleId} onCancel={() => setShowChatSettings(false)} onClose={() => setShowChatSettings(false)} onClick={event => { if (event.target === event.currentTarget) setShowChatSettings(false) }}>
         <div className="chat-settings-heading"><h3 id={settingsTitleId}>{localText('Настройки разговора', 'Conversation settings')}</h3><button type="button" className="chat-tool-button" onClick={() => setShowChatSettings(false)} aria-label={localText('Закрыть настройки', 'Close settings')}>×</button></div>
         <div className="chat-settings-body">
+          {showChatSettings && user && !inviteToken && !prepareForGuests &&
+            <ChatAddress memorialId={memorialId} lang={lang} />}
           {!textOnly && (includeAudio || hasCustomVoice) && <section className="speech-settings"><h4>{localText('Эмоции и звучание', 'Emotion and delivery')}</h4>
 
         {ttsStatus?.provider === 'fish_audio' && <label>{localText('Подача', 'Delivery')} <select value={speechStyle} onChange={e => setSpeechStyle(e.target.value)}><option value="natural">{localText('Естественно', 'Natural')}</option><option value="calm">{localText('Спокойно', 'Calm')}</option><option value="warm">{localText('Тепло', 'Warm')}</option><option value="happy">{localText('Радостно', 'Happy')}</option><option value="sad">{localText('С грустью', 'Sad')}</option><option value="nostalgic">{localText('Ностальгично', 'Nostalgic')}</option></select></label>}

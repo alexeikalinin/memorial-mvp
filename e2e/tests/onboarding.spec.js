@@ -1,103 +1,38 @@
 import { test, expect } from '@playwright/test'
+import { createMemorial, uniqueEmail, uniqueUsername } from './helpers.js'
 
-const SS = 'test-results/tutorial-audit'
-
-test.beforeEach(async ({ context }) => {
-  await context.addInitScript(() => {
-    localStorage.removeItem('onboarding_dismissed_v1')
-    localStorage.removeItem('onboarding_chat_tried')
-  })
-})
-
-// Helper: register a fresh user and land on home
-async function registerFreshUser(page) {
-  const ts = Date.now()
-  const email = `ob_test_${ts}@example.com`
+// The current first-run flow opens creation directly, with no home checklist.
+test.beforeEach(async ({ page }) => {
   await page.goto('/register')
-  await page.fill('input[name="email"]', email)
-  await page.fill('input[name="username"]', `obtest${ts}`)
-  await page.fill('input[name="password"]', 'TestPass123!')
-  await page.click('button[type="submit"]')
-  await page.waitForURL('/memorials/new', { timeout: 30000 })
-  await page.goto('/')
-  return email
-}
-
-test('Onboarding: новый пользователь видит чеклист — 0 of 4', async ({ page }) => {
-  await registerFreshUser(page)
-  await page.goto('/')
-  await page.waitForLoadState('networkidle')
-
-  const checklist = page.locator('.ob-wrap')
-  await expect(checklist).toBeVisible({ timeout: 5000 })
-  await expect(checklist.locator('.ob-progress')).toHaveText('0 of 4 done')
-
-  // Все 4 шага не выполнены
-  const steps = checklist.locator('.ob-step:not(.ob-step--done)')
-  await expect(steps).toHaveCount(4)
-
-  await checklist.scrollIntoViewIfNeeded()
-  await page.waitForTimeout(300)
-  await page.screenshot({ path: `${SS}/onboarding-0-of-4.png` })
+  await page.fill('[name=email]', uniqueEmail())
+  await page.fill('[name=username]', uniqueUsername())
+  await page.fill('[name=password]', 'TestPass123!')
+  await page.click('button[type=submit]')
+  await page.waitForURL('/memorials/new')
 })
 
-test('Onboarding: шаг 1 выполнен после создания мемориала', async ({ page }) => {
-  await registerFreshUser(page)
-
-  // Создаём мемориал
-  await page.goto('/memorials/new')
-  await page.waitForLoadState('networkidle')
-  await page.fill('input[name="name"], input[placeholder*="name"], input[placeholder*="Name"]', 'Test Person')
-  await page.click('button[type="submit"]')
-  await page.waitForURL(/\/memorials\/\d+/, { timeout: 10000 })
-
-  // Возвращаемся на главную
-  await page.goto('/')
-  await page.waitForLoadState('networkidle')
-
-  const checklist = page.locator('.ob-wrap')
-  await expect(checklist).toBeVisible({ timeout: 5000 })
-  await expect(checklist.locator('.ob-progress')).toHaveText('1 of 4 done')
-
-  // Шаг "Create memorial" отмечен
-  const doneSteps = checklist.locator('.ob-step--done')
-  await expect(doneSteps).toHaveCount(1)
-
-  await checklist.scrollIntoViewIfNeeded()
-  await page.waitForTimeout(300)
-  await page.screenshot({ path: `${SS}/onboarding-1-of-4.png` })
+test('Registration opens a blank first memorial', async ({ page }) => {
+  await expect(page.locator('[name=name]')).toHaveValue('')
+  await expect(page.locator('[name=voice_gender]').first()).toBeAttached()
 })
 
-test('Onboarding: dismiss скрывает чеклист', async ({ page }) => {
-  await registerFreshUser(page)
+test('Returning home offers creation to a new account', async ({ page }) => {
   await page.goto('/')
-  await page.waitForLoadState('networkidle')
-
-  const checklist = page.locator('.ob-wrap')
-  await expect(checklist).toBeVisible({ timeout: 5000 })
-  await checklist.locator('.ob-dismiss').click()
-  await expect(checklist).not.toBeVisible()
-  await page.screenshot({ path: `${SS}/onboarding-dismissed.png` })
+  await page.locator('.hero-cta a[href="/memorials/new"]').click()
+  await page.locator('.tutorial-skip, [name=name]').first().waitFor({state:'attached'})
+  if (await page.locator('.tutorial-skip').isVisible()) await page.locator('.tutorial-skip').click()
+  await expect(page).toHaveURL(/memorials\/new$/)
 })
 
-test('Onboarding: шаг 4 (chat) выполнен после открытия вкладки', async ({ page }) => {
-  await registerFreshUser(page)
+test('Family tree is directly accessible after creation', async ({ page }) => {
+  await createMemorial(page)
+  await page.click('[data-tour=tab-family]')
+  await expect(page.locator('.oak')).toBeVisible()
+})
 
-  // Создаём мемориал
-  await page.goto('/memorials/new')
-  await page.waitForLoadState('networkidle')
-  await page.fill('input[name="name"], input[placeholder*="name"], input[placeholder*="Name"]', 'Chat Test Person')
-  await page.click('button[type="submit"]')
-  await page.waitForURL(/\/memorials\/\d+/, { timeout: 10000 })
-
-  // Кликаем на Chat вкладку
-  const chatTab = page.locator('button', { hasText: /chat/i }).first()
-  await chatTab.click()
-  await page.waitForTimeout(300)
-
-  // localStorage должен быть выставлен
-  const val = await page.evaluate(() => localStorage.getItem('onboarding_chat_tried'))
-  expect(val).toBe('1')
-
-  await page.screenshot({ path: `${SS}/onboarding-chat-flagged.png` })
+test('Chat is available from the first memorial', async ({ page }) => {
+  await createMemorial(page)
+  await page.click('[data-tour=tab-chat]')
+  await expect(page.locator('[data-tour=tab-chat]')).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('onboarding_chat_tried'))).toBe('1')
 })

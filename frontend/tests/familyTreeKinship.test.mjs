@@ -29,3 +29,25 @@ test('a parent’s spouse defaults to mother/father; explicit step links keep th
  graph.edges.push({source:1,target:3,type:'step_parent'})
  assert.equal(selectedKinshipLabels(graph,1)[3],'Мачеха')
 })
+
+test('extended family labels change with the selected person and retain custom labels', () => {
+ const family = {
+  nodes: ['male','female','female','male','female','male','male'].map((gender,i)=>({memorial_id:i+1,gender})),
+  edges: [
+   {source:1,target:2,type:'parent'}, {source:2,target:3,type:'sibling'},
+   {source:3,target:4,type:'spouse'}, {source:3,target:5,type:'child'},
+   {source:5,target:6,type:'child'}, {source:1,target:7,type:'custom',label:'Крёстный'},
+  ],
+ }
+ const first = selectedKinshipLabels(family,1)
+ assert.equal(first[4],'Муж тёти')
+ assert.equal(first[5],'Двоюродная сестра')
+ assert.equal(first[6],'Сын двоюродной сестры')
+ assert.equal(first[7],'Крёстный')
+ assert.equal(selectedKinshipLabels(family,3)[6],'Внук')
+ assert.equal(selectedKinshipLabels(family,3)[1],'Племянник')
+})
+
+test('labels are empty before the request for the graph completes', () => {
+ assert.deepEqual(selectedKinshipLabels(null, 1), {})
+})

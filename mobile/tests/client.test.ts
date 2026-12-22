@@ -30,6 +30,24 @@ const json = (value: unknown, status = 200) =>
     headers: { "Content-Type": "application/json" },
   });
 
+test("chat preferences are personal, scoped to one memorial and cleared in neutral mode", async () => {
+  const updates: unknown[] = [];
+  const { api } = harness((url, init) => {
+    assert.equal(url, "https://api.example/api/v1/memorials/7/chat-preferences");
+    if (init.method === "PUT") updates.push(JSON.parse(String(init.body)));
+    return json({ eligible: true, mode: "neutral", relation: "daughter", nickname: null });
+  });
+  assert.equal((await api.chatPreferences(7)).eligible, true);
+  await api.setChatPreferences(7, "informal", " Соня ");
+  await api.setChatPreferences(7, "formal");
+  await api.setChatPreferences(7, "neutral", "Соня");
+  assert.deepEqual(updates, [
+    { mode: "informal", nickname: "Соня" },
+    { mode: "formal", nickname: null },
+    { mode: "neutral", nickname: null },
+  ]);
+});
+
 test("native login and JSON uploads use the SAME web API contract", async () => {
   const calls: { url: string; init: RequestInit }[] = [];
   const { api, token } = harness((url, init) => {
@@ -214,4 +232,36 @@ test("owner can set and clear a chat relationship without changing permissions",
     assert.equal(saved.chat_relation, relation);
     assert.equal(saved.role, "viewer");
   }
+});
+
+test("relative details use one generation and authenticated portraits keep tokens out of URLs", async () => {
+  const { api } = harness((url, init) => {
+    if (url.endsWith("/auth/login")) return json({ access_token: "example-test", user: { id: 1 } });
+    assert.equal(url, "https://api.example/api/v1/family/memorials/8/full-tree?max_depth=1&branch=true");
+    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer example-test");
+    return Response.json({ nodes: [] });
+  });
+  await api.login("qa@example.com", "test");
+  assert.deepEqual(await api.getRelativeProfiles(8), { nodes: [] });
+  assert.deepEqual(api.relativePortraitSource(9, 17), {
+    uri: "https://api.example/api/v1/media/avatar/17.jpg",
+    headers: { Authorization: "Bearer example-test" },
+  });
+  assert.deepEqual(api.relativePortraitSource(9), {
+    uri: "https://api.example/api/v1/media/portrait/9/avatar.jpg",
+    headers: { Authorization: "Bearer example-test" },
+  });
+});
+
+test("scene changes patch only the selected scene and reset with null", async () => {
+  const bodies: unknown[] = [];
+  const { api } = harness((url, init) => {
+    assert.equal(url, "https://api.example/api/v1/memorials/7/scene");
+    assert.equal(init.method, "PATCH");
+    bodies.push(JSON.parse(String(init.body)));
+    return json({ id: 7, appearance_settings: { quote: "Память" } });
+  });
+  assert.equal((await api.setScene(7, "garden")).appearance_settings?.quote, "Память");
+  await api.setScene(7, null);
+  assert.deepEqual(bodies, [{ scene: "garden" }, { scene: null }]);
 });

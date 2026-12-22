@@ -23,7 +23,7 @@ def test_unknown_listener_gets_neutral_repair(monkeypatch, relation):
     monkeypatch.setattr(openai, 'AsyncOpenAI', lambda **kw: SimpleNamespace(
         chat=SimpleNamespace(completions=SimpleNamespace(create=create))))
     result = asyncio.run(generate_rag_response('Какой день ты помнишь?',
-        [{'memory_id': 7, 'text': 'Виктор помнил день рождения дочери Сони.'}], listener_relation=relation))
+        [{'memory_id': 7, 'text': 'Виктор помнил день рождения дочери Сони.'}], listener_relation=relation, listener_mode="informal"))
     assert result == (personal if relation else neutral, ['memory_7'])
 
 
@@ -55,10 +55,29 @@ def test_confirmed_relation_is_account_scoped(auth_client, public_memorial, seco
     assert ask(second_user_headers) is None
     visitor.email_verified = True
     db_session.commit()
+    assert ask(second_user_headers) is None
+    prefs = f'/api/v1/memorials/{mid}/chat-preferences'
+    def update(mode, nickname):
+        return auth_client.put(prefs, headers=second_user_headers, json=dict(mode=mode, nickname=nickname))
+    assert auth_client.get(prefs, headers=second_user_headers).json()['mode'] == 'neutral'
+    assert update('formal', 'Софья').status_code == 200
     assert ask(second_user_headers) == 'daughter'
+    assert generate.call_args.kwargs['listener_mode'] == 'formal'
+    assert 'Софья' not in str(generate.call_args)
+    assert 'Софья' not in auth_client.get(f'/api/v1/memorials/{mid}/access').text
+    assert update('informal', 'Сонька').status_code == 200
+    assert ask(second_user_headers) == 'daughter'
+    assert generate.call_args.kwargs['listener_mode'] == 'informal'
+    assert update('neutral', 'Сонька').json()['nickname'] is None
+    assert ask(second_user_headers) is None
+    assert update('informal', 'Сонька').status_code == 200
     assert ask({'Authorization':''}) is None
     assert not db_session.query(AvatarAnswerCache).filter_by(memorial_id=mid).count()
     assert auth_client.put(url,json={'relation':None}).status_code == 200
+    assert ask(second_user_headers) is None
+    assert update('formal', 'Соня').status_code == 403
+    assert auth_client.put(url,json=data).status_code == 200
+    assert auth_client.get(prefs, headers=second_user_headers).json()['nickname'] is None
     assert ask(second_user_headers) is None
 
 
@@ -77,6 +96,8 @@ def test_no_personal_cache_for_guests_or_posthumous_events(auth_client, memorial
     db_session.commit()
     url = f'/api/v1/memorials/{page.id}/access/{owner.id}/chat-relation'
     assert auth_client.put(url, json={'relation':'daughter'}).status_code == 200
+    prefs = f'/api/v1/memorials/{page.id}/chat-preferences'
+    assert auth_client.put(prefs,json={'mode':'informal','nickname':'Сонька'}).status_code == 200
     monkeypatch.setattr(api, 'get_embedding', AsyncMock(return_value=[0.1]))
     monkeypatch.setattr(api, 'search_similar_memories', AsyncMock(return_value=[{'memory_id':later.id,'score':1}]))
     generate = AsyncMock(return_value=('Ты моя дочка.', [f'memory_{earlier.id}']))
@@ -86,6 +107,64 @@ def test_no_personal_cache_for_guests_or_posthumous_events(auth_client, memorial
     assert [c['memory_id'] for c in generate.call_args.kwargs['context_chunks']] == [earlier.id]
     row = db_session.query(AvatarAnswerCache).one()
     assert not fresh(row,page,[earlier,later],db_session)
+    assert row.response['answer'].startswith('Сонька, ')
+    assert auth_client.put(prefs,json={'mode':'formal','nickname':'Софья'}).status_code == 200
+    generate.return_value = ('Я помню этот день.', [f'memory_{earlier.id}'])
+    assert auth_client.post('/api/v1/ai/avatar/chat',json=body).json()['answer'] == 'Софья, я помню этот день.'
+    neutral = auth_client.post('/api/v1/ai/avatar/chat',json=dict(body,neutral_address=True))
+    assert neutral.json()['answer'] == 'Я помню этот день.'
+    assert generate.call_args.kwargs['listener_relation'] is None
     assert auth_client.put(url, json={'relation':None}).status_code == 200
+    assert auth_client.get(prefs).json()['mode'] == 'neutral'
+    body['question'] = 'Что ты помнишь о Соне?'
     generate.return_value = ('Моя дочка Соня.', [f'memory_{earlier.id}'])
     assert auth_client.post('/api/v1/ai/avatar/chat',json=body).json()['answer'] == 'Моя дочка Соня.'
+
+def test_preferences_require_verification_and_valid_name(auth_client, memorial, db_session):
+    from app.models import Memorial
+    page = db_session.get(Memorial, memorial['id'])
+    owner = db_session.get(User, page.owner_id)
+    prefs = f'/api/v1/memorials/{page.id}/chat-preferences'
+    role = f'/api/v1/memorials/{page.id}/access/{owner.id}/chat-relation'
+    put = lambda name: auth_client.put(prefs,json={'mode':'formal','nickname':name})
+    assert auth_client.get(prefs,headers={'Authorization':''}).status_code == 401
+    assert put('Соня').status_code == 403
+    assert auth_client.put(role,json={'relation':'daughter'}).status_code == 200
+    owner.email_verified = False
+    db_session.commit()
+    assert put('Соня').status_code == 403
+    owner.email_verified = True
+    db_session.commit()
+    for name in ['<tag>', 'X'*49, 'Соня\nДочка', '...']:
+        assert put(name).status_code == 422
+    assert put('  Анна-Мария ').json()['nickname'] == 'Анна-Мария'
+    assert auth_client.put(role,json={'relation':'sister'}).status_code == 200
+    assert auth_client.get(prefs).json() == dict(mode='neutral',nickname=None,eligible=True,relation='sister')
+
+
+@pytest.mark.parametrize('mode,wrong,right', [
+    ('formal', 'Ты помнишь?', 'Вы помните?'),
+    ('informal', 'Вы помните?', 'Ты помнишь?'),
+    ('neutral', 'Вы помните?', 'Я помню.'),
+    ('neutral', 'Поставьте напоминание.', 'Я помню.'),
+    ('formal', 'Помнишь?', 'Помните?'),
+    ('informal', 'Помните?', 'Помнишь?'),
+])
+def test_wrong_address_is_repaired_even_with_verified_facts(monkeypatch, mode, wrong, right):
+    import openai
+    from app.config import settings
+    def completion(**data):
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=json.dumps(data)))])
+    excerpts = [{'memory_id': 3, 'segment_ids': [1]}]
+    create = AsyncMock(side_effect=[
+        completion(supported=True, answer=answer, excerpts=excerpts) if answer else completion(supported=True)
+        for answer in (wrong, None, right, None)
+    ])
+    monkeypatch.setattr(settings, 'OPENAI_API_KEY', 'offline')
+    monkeypatch.setattr(openai, 'AsyncOpenAI', lambda **kw: SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))))
+    result = asyncio.run(generate_rag_response('Что ты помнишь?',
+        [{'memory_id': 3, 'text': 'Виктор помнил утро на даче.'}],
+        listener_relation='daughter', listener_mode=mode))
+    assert result == (right, ['memory_3'])
+    assert create.await_count == 4
