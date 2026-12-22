@@ -37,6 +37,7 @@ import { PublicMemoryComposer } from "../components/PublicMemoryComposer";
 import { MemorialCover } from "../components/MemorialCover";
 import { MediaItem } from "../components/MediaPlayers";
 import { FeaturedAnswers } from "../components/FeaturedAnswers";
+import { ChatRelations } from "../components/ChatRelations";
 import { ChatPanel } from "../components/ChatPanel";
 import { styles as s, colors } from "../theme";
 type Section =
@@ -585,6 +586,7 @@ function MemorialContent({
                     busy={saving}
                     onPress={() => void invite()}
                   />
+                  <ChatRelations key={id} api={api} id={id} ownerId={person.owner_id} />
                   <Text style={s.h2}>На рассмотрении · {pending.length}</Text>
                   {pending.map((memory) => (
                     <View key={memory.id} style={s.card}>

@@ -285,6 +285,7 @@ class MemorialAccess(Base):
     id          = Column(Integer, primary_key=True, index=True)
     memorial_id = Column(Integer, ForeignKey("memorials.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id     = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    chat_relation = Column(String(24), nullable=True)  # Explicitly confirmed by the memorial owner.
     role        = Column(Enum(UserRole), nullable=False)   # OWNER | EDITOR | VIEWER
     granted_by  = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at  = Column(DateTime(timezone=True), server_default=func.now())

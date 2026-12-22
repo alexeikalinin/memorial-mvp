@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import apiClient, { authAPI } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
-import { safeReturn } from '../utils/authReturn'
+import { afterAuth } from '../utils/authReturn'
 import './AuthPage.css'
 
 const yandexMessages = {
@@ -58,7 +58,7 @@ export default function OAuthCallback({ provider }) {
     pending.current.then(({ profile, isNew }) => {
       if (!active) return
       setUserFromToken(profile)
-      const target = safeReturn(sessionStorage.getItem('authReturn'), isNew ? '/?tutorial=1' : '/')
+      const target = afterAuth(sessionStorage.getItem('authReturn'), isNew)
       sessionStorage.removeItem('authReturn')
       navigate(target, { replace: true })
     }).catch(() => { if (active) setError('expired') })

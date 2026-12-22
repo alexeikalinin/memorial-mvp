@@ -192,6 +192,8 @@ export const invitesAPI = {
 }
 
 export const accessAPI = {
+  setChatRelation: (id, userId, relation) =>
+    apiClient.put(`/memorials/${id}/access/${userId}/chat-relation`, { relation }),
   transfers: () => apiClient.get(`/memorials/ownership/transfers`),
   transfer: (id, data) => apiClient.post(`/memorials/${id}/ownership/transfer`, data),
   respondTransfer: (id, data) => apiClient.post(`/memorials/ownership/transfers/${id}/respond`, data),

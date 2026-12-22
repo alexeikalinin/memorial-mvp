@@ -14,9 +14,11 @@ import { signInWithGoogle } from "../auth/google";
 export function AuthScreen({
   api,
   onAuthenticated,
+  onRegistered,
 }: {
   api: MobileApi;
   onAuthenticated: () => void | Promise<void>;
+  onRegistered?: () => void;
 }) {
   const [register, setRegister] = useState(false),
     [email, setEmail] = useState(""),
@@ -27,6 +29,11 @@ export function AuthScreen({
     [busy, setBusy] = useState(false),
     [server, setServer] = useState(api.getBaseUrl()),
     [config, setConfig] = useState(false);
+  const finish = async () => {
+    await onAuthenticated();
+    // Only the home route opts in. A memorial sign-in keeps its own destination.
+    if (register) onRegistered?.();
+  };
   const submit = async () => {
     setError("");
     setBusy(true);
@@ -39,7 +46,7 @@ export function AuthScreen({
           name.trim(),
         );
       await api.login(email.trim(), password);
-      await onAuthenticated();
+      await finish();
     } catch (e) {
       setError(message(e));
     } finally {
@@ -64,7 +71,7 @@ export function AuthScreen({
             setBusy(true);
             setError("");
             try {
-              if (await signInWithGoogle(api)) await onAuthenticated();
+              if (await signInWithGoogle(api)) await finish();
             } catch (e) {
               setError(message(e));
             } finally {
@@ -116,6 +123,7 @@ export function AuthScreen({
       />
       <Button
         secondary
+        disabled={busy}
         label={register ? "У меня уже есть аккаунт" : "Создать аккаунт"}
         onPress={() => {
           setRegister(!register);

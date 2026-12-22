@@ -194,3 +194,24 @@ test('memory edits/deletion and family chat use existing server contracts',async
  const body=JSON.parse(calls[2].init.body as string);
  assert.equal(body.include_family_memories,true);assert.equal(body.include_audio,true);
 });
+
+test("owner can set and clear a chat relationship without changing permissions", async () => {
+  const member = {user_id: 8, user_email: "family@example.com", role: "viewer"};
+  const {api} = harness((url, init) => {
+    if (url.endsWith("/auth/login")) return json({access_token: "test-jwt", user: {id: 1}});
+    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer test-jwt");
+    if (url.endsWith("/memorials/7/access")) return json([member]);
+    assert.ok(url.endsWith("/memorials/7/access/8/chat-relation"));
+    assert.equal(init.method, "PUT");
+    const payload = JSON.parse(String(init.body));
+    assert.deepEqual(Object.keys(payload), ["relation"]);
+    return json({...member, chat_relation: payload.relation});
+  });
+  await api.login("owner@example.com", "password");
+  assert.equal((await api.chatMembers(7))[0].chat_relation, undefined);
+  for (const relation of ["daughter", null] as const) {
+    const saved = await api.setChatRelation(7, 8, relation);
+    assert.equal(saved.chat_relation, relation);
+    assert.equal(saved.role, "viewer");
+  }
+});

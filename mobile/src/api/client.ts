@@ -1,5 +1,17 @@
 /** Mobile transport only. The existing FastAPI service remains the source of truth. */
 export type Role = "owner" | "editor" | "viewer";
+export const relationLabels = {
+  daughter: "Дочь", son: "Сын", mother: "Мать", father: "Отец",
+  wife: "Жена", husband: "Муж", sister: "Сестра", brother: "Брат",
+  granddaughter: "Внучка", grandson: "Внук",
+} as const;
+export type ChatRelation = keyof typeof relationLabels | null;
+export interface ChatMember {
+  user_id: number;
+  user_email: string;
+  role: Role;
+  chat_relation?: ChatRelation;
+}
 export interface User {
   id: number;
   email: string;
@@ -400,6 +412,14 @@ export class MobileApi {
   }
   getTimeline(id: number) {
     return this.request<TimelineItem[]>(`/memorials/${id}/timeline`);
+  }
+  chatMembers(id: number) {
+    return this.request<ChatMember[]>(`/memorials/${id}/access`);
+  }
+  setChatRelation(id: number, userId: number, relation: ChatRelation) {
+    return this.request<ChatMember>(`/memorials/${id}/access/${userId}/chat-relation`, {
+      method: "PUT", body: JSON.stringify({ relation }),
+    });
   }
   getPendingMemories(id: number) {
     return this.request<Memory[]>(`/memorials/${id}/memories/pending`);

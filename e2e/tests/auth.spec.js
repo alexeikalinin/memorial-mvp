@@ -13,9 +13,9 @@ test.describe("Аутентификация", () => {
     await page.fill('[name="password"], input[type="password"]', "testpassword123");
     await page.click('button[type="submit"]');
 
-    // Должны попасть на главную (Supabase cold connection может занять до 25с)
-    await page.waitForURL("/", { timeout: 30000 });
-    await expect(page).toHaveURL("/");
+    // После регистрации сразу показываем форму первого мемориала.
+    await page.waitForURL("/memorials/new", { timeout: 30000 });
+    await expect(page).toHaveURL("/memorials/new");
   });
 
   test("1.4 Вход с правильными credentials", async ({ page }) => {
@@ -29,12 +29,11 @@ test.describe("Аутентификация", () => {
     await page.fill('[name="full_name"], [name="fullName"]', "Test User");
     await page.fill('[name="password"], input[type="password"]', "testpassword123");
     await page.click('button[type="submit"]');
-    await page.waitForURL("/", { timeout: 20000 });
+    await page.waitForURL("/memorials/new", { timeout: 20000 });
 
-    // Выходим (ждём кнопку до 5s)
-    const logoutBtn = page.locator("[data-testid='logout-btn']").first();
-    await logoutBtn.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
-    if (await logoutBtn.isVisible()) await logoutBtn.click();
+    await page.locator('.account-menu > summary').click();
+    await page.getByTestId('logout-btn').click();
+    await page.waitForURL(/login/);
 
     // Входим
     await page.goto("/login");
@@ -69,8 +68,9 @@ test.describe("Аутентификация", () => {
     await page.fill('[name="full_name"], [name="fullName"]', "Logout User");
     await page.fill('[name="password"], input[type="password"]', "logoutpass123");
     await page.click('button[type="submit"]');
-    await page.waitForURL("/", { timeout: 20000 });
+    await page.waitForURL("/memorials/new", { timeout: 20000 });
 
+    await page.locator('.account-menu > summary').click();
     const logoutBtn = page.locator("[data-testid='logout-btn']").first();
     await expect(logoutBtn).toBeVisible({ timeout: 8000 });
     await logoutBtn.click();

@@ -38,6 +38,12 @@ def _add_missing_columns():
     from sqlalchemy import text, inspect
 
     insp = inspect(engine)
+    if insp.has_table("memorial_access") and "chat_relation" not in {
+        col["name"] for col in insp.get_columns("memorial_access")
+    }:
+        with engine.begin() as conn:
+            clause = "IF NOT EXISTS " if conn.dialect.name == "postgresql" else ""
+            conn.execute(text(f"ALTER TABLE memorial_access ADD COLUMN {clause}chat_relation VARCHAR(24)"))
     if insp.has_table("memorials"):
         cols = {c["name"] for c in insp.get_columns("memorials")}
         for column, size in (("gender", 20), ("maiden_name", 255)):

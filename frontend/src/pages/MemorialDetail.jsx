@@ -421,6 +421,18 @@ function MemorialDetail() {
     } finally { setAdminBusy(false) }
   }
 
+  const [savingRelation, setSavingRelation] = useState(false)
+  const setRelation = async (userId, value) => {
+    setSavingRelation(true)
+    setAccessError(null)
+    try {
+      const { data } = await accessAPI.setChatRelation(id, userId, value || null)
+      setAccessList(list => list.map(item => item.user_id === userId ? data : item))
+    } catch {
+      setAccessError(lang === 'ru' ? 'Не удалось сохранить родство.' : 'Could not save this relationship.')
+    } finally { setSavingRelation(false) }
+  }
+
   const handleUpdateAccessRole = async (userId, newRole) => {
     setAccessError(null)
     try {
@@ -828,6 +840,9 @@ function MemorialDetail() {
             <OwnershipTransferPanel memorialId={id} isOwner={memorial.owner_id === user?.id} />
             <div className="invite-list-section">
               <h4>{t('detail.users_with_access')}</h4>
+              {isActualOwner && <p className="form-hint">{lang === 'ru'
+                ? 'Укажите, кем каждый человек приходится тому, о ком этот мемориал. После подтверждения почты чат сможет обращаться к родственнику на «ты». Если есть сомнения, оставьте нейтральное обращение.'
+                : 'Confirm how each person is related to the subject of this memorial. After email verification the chat may use a familiar tone. If unsure, keep the neutral setting.'}</p>}
               {accessListLoading ? (
                 <p className="invite-list-empty">{t('detail.loading_short')}</p>
               ) : accessList.length === 0 ? (
@@ -835,11 +850,19 @@ function MemorialDetail() {
               ) : (
                 <ul className="invite-list">
                   {accessList.map(entry => (
-                    <li key={entry.user_id} className="invite-item" style={{ alignItems: 'center', gap: '8px' }}>
+                    <li key={entry.user_id} className="invite-item" style={{ alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span className="invite-item-label" style={{ flex: 1 }}>
                         {entry.user_email}
                         {entry.user_full_name && ` (${entry.user_full_name})`}
                       </span>
+                      {isActualOwner && <select aria-label={`${lang === 'ru' ? 'Родство в чате' : 'Chat relationship'} · ${entry.user_email}`}
+                        value={entry.chat_relation || ''} disabled={savingRelation}
+                        onChange={event => setRelation(entry.user_id, event.target.value)}>
+                        <option value="">{lang === 'ru' ? 'Нейтрально' : 'Neutral'}</option>
+                        {Object.entries({daughter:'Дочь',son:'Сын',mother:'Мать',father:'Отец',wife:'Жена',husband:'Муж',
+                          sister:'Сестра',brother:'Брат',granddaughter:'Внучка',grandson:'Внук'}).map(([key,title]) =>
+                          <option key={key} value={key}>{lang === 'ru' ? title : key}</option>)}
+                      </select>}
                       {entry.role === 'owner' ? (
                         <span style={{ color: '#888', fontSize: '13px' }}>{t('detail.owner')}</span>
                       ) : (

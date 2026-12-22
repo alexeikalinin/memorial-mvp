@@ -20,7 +20,7 @@ from app.services.voice_samples import prepare_voice_samples, clean_voice_sample
 from app.limiter import limiter
 from app.db import get_db
 from app.auth import get_current_user, get_optional_user, get_optional_authenticated_user, require_actual_memorial_owner, require_memorial_access
-from app.models import Memorial, Media, Memory, MediaType, FamilyRelationship, User, UserRole, MemorialInvite, GuestChatUsage, MemoryAudioReply
+from app.models import Memorial, Media, Memory, MediaType, User, UserRole, MemorialInvite, GuestChatUsage, MemoryAudioReply
 from app.services.billing import (
     check_chat_quota,
     check_animation_quota,
@@ -294,7 +294,11 @@ async def _avatar_chat_response(
             owner = True
         except HTTPException:
             pass
-    if not owner and not request.include_family_memories and not request.regenerate_audio:
+    # Owning a relative's page, a display name, an invitation or a question
+    # never establishes who is speaking. Only use the current account's grant.
+    from app.services.answer_cache import viewer_relation
+    relation = None if invite_token else viewer_relation(db, memorial, current_user)
+    if not relation and not owner and not request.include_family_memories and not request.regenerate_audio:
         from app.api.featured_answers import repeated_guest_answer
         saved_example = repeated_guest_answer(db, memorial, request.question, invite_token)
         if saved_example:
@@ -364,13 +368,19 @@ async def _avatar_chat_response(
     cache_key = None
     if owner and saved_speech is None and not request.include_family_memories:
         from app.models import AvatarAnswerCache
-        cache_key = key_for(request, memorial, all_memories, current_user)
+        cache_key = key_for(request, memorial, all_memories, current_user, relation)
         cached = db.query(AvatarAnswerCache).filter_by(cache_key=cache_key).first()
         if cached is not None:
             return await cached_response(cached, request, memorial, db)
     if request.regenerate_audio:
         raise HTTPException(409, "Сохранённый ответ устарел или недоступен. Задайте вопрос снова.")
 
+    def within_lifetime(memory):
+        return (not memorial.death_date or not memory.event_date
+                or memory.event_date.date() <= memorial.death_date.date())
+
+    # Creation time is irrelevant: a family can add childhood memories decades later.
+    all_memories = [m for m in all_memories if within_lifetime(m)]
     overview = is_memory_overview_question(request.question)
     if not fact and not overview and saved_speech is None:
         # Проверяем, есть ли воспоминания с embeddings
@@ -514,7 +524,7 @@ async def _avatar_chat_response(
                 if memory_id:
                     # Всегда получаем полный текст из БД для гарантии полноты контекста
                     memory = db.query(Memory).filter(Memory.id == memory_id, Memory.status == "approved", Memory.memorial_id.in_(search_memorial_ids)).first()
-                    if memory:
+                    if memory and within_lifetime(memory):
                         source_memorial_id = memory.memorial_id
                         text = memory.content
                         # Добавляем метку, если воспоминание от родственника
@@ -570,36 +580,8 @@ async def _avatar_chat_response(
         
         print(f"📝 Created {len(context_chunks)} context chunks for RAG")
         
-        # Strict archive mode does not synthesize a fictional personality.
-        # Confirmed visitor labels below may influence addressing only.
+        # No inferred nickname or assumptions about the reader.
         persona_prompt = None
-
-        # Nickname: если текущий пользователь связан с этим мемориалом и задал обращение
-        if current_user:
-            visitor_rel = db.query(FamilyRelationship).filter(
-                FamilyRelationship.related_memorial_id == request.memorial_id,
-                FamilyRelationship.nickname_for_visitor.isnot(None),
-                FamilyRelationship.nickname_for_visitor != "",
-            ).join(
-                Memorial, Memorial.id == FamilyRelationship.memorial_id
-            ).filter(
-                Memorial.owner_id == current_user.id
-            ).first()
-            if visitor_rel and visitor_rel.nickname_for_visitor:
-                nick = visitor_rel.nickname_for_visitor.strip()
-                if request.language == "en":
-                    nick_note = (
-                        f'\n\nThe person speaking with you is a close relative. You used to call them "{nick}". '
-                        f'Use this name naturally — greet them by name in your very first reply, '
-                        f'then use it occasionally when it feels warm and natural, not in every sentence.'
-                    )
-                else:
-                    nick_note = (
-                        f'\n\nС тобой разговаривает близкий родственник. Ты обращался к нему "{nick}". '
-                        f'Используй это имя естественно — обратись по имени в самом первом ответе, '
-                        f'затем изредка, когда это звучит тепло и уместно, но не в каждой фразе.'
-                    )
-                persona_prompt = (persona_prompt or "") + nick_note
 
         # Если в контексте есть воспоминания родственников — дополняем system prompt
         if has_family_context:
@@ -636,6 +618,8 @@ async def _avatar_chat_response(
                 context_chunks=context_chunks,
                 memorial_name=memorial.name,
                 system_prompt=persona_prompt,
+                listener_relation=relation,
+                death_date=memorial.death_date,
                 language=request.language,
             )
         
@@ -747,33 +731,20 @@ async def _avatar_chat_response(
         logging.exception("avatar_chat failed")
         msg = str(e)
         low = msg.lower()
-        detail = f"Error processing chat request: {msg}"
-        is_config = False
-        if "openai_api_key not configured" in low or (
-            "openai_api_key" in low and "not configured" in low
-        ):
-            detail += " Set OPENAI_API_KEY in the backend environment (Railway Variables)."
-            is_config = True
-        elif (
+        # Provider diagnostics belong in the server log, never in the visitor's chat.
+        detail = (
+            "Chat is temporarily unavailable. Please try again later."
+            if request.language == "en"
+            else "Сейчас чат недоступен. Попробуйте задать вопрос чуть позже."
+        )
+        is_config = ("openai_api_key" in low and "not configured" in low) or (
             settings.VECTOR_DB_PROVIDER == "qdrant"
             and not settings.QDRANT_LOCAL_PATH
-            and (
-                "connection refused" in low
-                or "connection error" in low
-                or "failed to establish a new connection" in low
-                or "name or service not known" in low
-                or "timed out" in low
-                or "6333" in msg
-                or ("localhost" in low and "6333" in msg)
-                or ("127.0.0.1" in msg and "6333" in msg)
-            )
-        ):
-            detail += (
-                " Qdrant is not reachable from this host (localhost:6333 does not work on Railway). "
-                "Create a cluster at https://cloud.qdrant.io and set QDRANT_URL + QDRANT_API_KEY; "
-                "leave QDRANT_LOCAL_PATH empty. Re-create memory embeddings against that cluster if needed."
-            )
-            is_config = True
+            and any(reason in low for reason in (
+                "connection refused", "connection error", "failed to establish a new connection",
+                "name or service not known", "timed out", "6333",
+            ))
+        )
         raise HTTPException(
             status_code=(
                 status.HTTP_503_SERVICE_UNAVAILABLE

@@ -50,7 +50,11 @@ def finish(client,state):
     return parse_qs(urlparse(location).query)
 
 
-def test_google_mobile_reuses_web_account_and_existing_memorials(client,registered_user,auth_headers,google):
+def test_google_mobile_reuses_web_account_and_existing_memorials(client,registered_user,auth_headers,google,db_session):
+    from app.models import User
+    user = db_session.get(User, registered_user['id'])
+    user.google_id = google[0]['sub']
+    db_session.commit()
     page=client.post('/api/v1/memorials/',json={'name':'Существующая страница'},headers=auth_headers).json()
     attempt,state=begin(client)
     callback=finish(client,state)
@@ -66,7 +70,11 @@ def test_google_mobile_reuses_web_account_and_existing_memorials(client,register
 
 
 @pytest.mark.parametrize('wrong',['verifier','code'])
-def test_intercepted_callback_or_attempt_cannot_be_redeemed_without_both_proofs(client,registered_user,google,wrong):
+def test_intercepted_callback_or_attempt_cannot_be_redeemed_without_both_proofs(client,registered_user,google,wrong,db_session):
+    from app.models import User
+    user = db_session.get(User, registered_user['id'])
+    user.google_id = google[0]['sub']
+    db_session.commit()
     attempt,state=begin(client);callback=finish(client,state)
     payload={'attempt_id':attempt,'verifier':VERIFIER,'code':callback['code'][0]}
     payload[wrong]='z'*(64 if wrong=='verifier' else 43)
@@ -111,14 +119,27 @@ def test_cancelled_google_flow_returns_to_app_without_session(client,registered_
     assert client.post('/api/v1/auth/mobile/google/exchange',json={'attempt_id':attempt,'verifier':VERIFIER,'code':'z'*43}).status_code==400
 
 
-def test_existing_web_google_flow_is_unchanged(client,registered_user,google,monkeypatch):
+def test_web_google_flow_requires_pkce_instead_of_legacy_token_callback(client,registered_user,google,monkeypatch):
     from app.config import settings
     monkeypatch.setattr(settings,'FRONTEND_URL','https://vspomin.ai/app')
     start=client.get('/api/v1/auth/google',follow_redirects=False)
-    assert start.status_code==307
+    assert start.status_code==302
+    assert start.headers['location']=='https://vspomin.ai/app/auth/google/start'
     response=client.get('/api/v1/auth/google/callback',params={'code':'synthetic-web-code'},follow_redirects=False)
     assert response.status_code==302
-    assert response.headers['location'].startswith('https://vspomin.ai/app/auth/callback?token=')
+    assert response.headers['location']=='https://vspomin.ai/app/auth/google/callback#google_error=expired'
+    assert not google[1]
+
+
+def test_mobile_google_never_links_existing_account_by_email(client,registered_user,db_session,google):
+    from app.models import User
+    attempt,state=begin(client)
+    callback=finish(client,state)
+    assert callback.get('error')==['google_sign_in_failed']
+    assert db_session.get(User,registered_user['id']).google_id is None
+    assert db_session.query(User).count()==1
+    assert client.post('/api/v1/auth/mobile/google/exchange',json={
+        'attempt_id':attempt,'verifier':VERIFIER,'code':'z'*43}).status_code==400
 
 
 def test_new_google_user_is_created_once(client,google):

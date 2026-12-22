@@ -271,3 +271,22 @@ def test_animation_status(client):
     assert data["status"] == "done"
     assert data["video_url"] == "https://example.com/video.mp4"
     assert data["provider"] == "d-id"
+
+
+@pytest.mark.parametrize("language,expected", [("ru", "Сейчас чат недоступен"), ("en", "Chat is temporarily unavailable")])
+def test_chat_unavailable_hides_configuration(auth_client, memorial, db_session, monkeypatch, language, expected):
+    import app.api.ai as api
+
+    memory = Memory(memorial_id=memorial["id"], content="Я учился в МГУ.", embedding_id="test-vector")
+    db_session.add(memory)
+    db_session.commit()
+    monkeypatch.setattr(api, "get_embedding", AsyncMock(return_value=[0.1]))
+    monkeypatch.setattr(api, "search_similar_memories", AsyncMock(return_value=[{"memory_id": memory.id, "score": .95}]))
+    monkeypatch.setattr(api, "generate_rag_response", AsyncMock(side_effect=RuntimeError("OPENAI_API_KEY not configured")))
+    result = auth_client.post("/api/v1/ai/avatar/chat", json={
+        "memorial_id": memorial["id"], "question": "Где ты учился?", "language": language,
+    })
+    assert result.status_code == 503
+    assert expected in result.json()["detail"]
+    assert "OPENAI_API_KEY" not in result.text
+    assert "Railway" not in result.text

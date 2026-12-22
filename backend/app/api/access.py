@@ -7,11 +7,12 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user, require_memorial_access
+from app.auth import get_current_user, require_memorial_access, get_optional_authenticated_user
 from app.db import get_db
 from app.i18n import get_lang, tr
 from app.models import AccessRequest, AccessRequestStatus, MemorialAccess, User, UserRole
 from app.schemas import (
+    ChatRelationUpdate,
     AccessEntryResponse,
     AccessRequestCreate,
     AccessRequestResponse,
@@ -25,6 +26,7 @@ router = APIRouter(prefix="/memorials", tags=["access"])
 def _access_to_response(entry: MemorialAccess) -> AccessEntryResponse:
     return AccessEntryResponse(
         id=entry.id,
+        chat_relation=entry.chat_relation,
         memorial_id=entry.memorial_id,
         user_id=entry.user_id,
         user_email=entry.user.email,
@@ -112,6 +114,25 @@ async def grant_access(
     db.add(entry)
     db.commit()
     db.refresh(entry)
+    return _access_to_response(entry)
+
+
+@router.put("/{memorial_id}/access/{user_id}/chat-relation", response_model=AccessEntryResponse)
+def set_chat_relation(memorial_id: int, user_id: int, data: ChatRelationUpdate,
+                      current_user: User = Depends(get_optional_authenticated_user),
+                      db: Session = Depends(get_db)):
+    """Confirm a form of address for one account. This never grants access."""
+    from app.models import Memorial
+    if not current_user:
+        raise HTTPException(401, "Authentication required")
+    page = db.query(Memorial).filter_by(id=memorial_id).with_for_update().first()
+    if not page or page.owner_id != current_user.id:
+        raise HTTPException(403, "Only the page owner can confirm a relationship")
+    entry = db.query(MemorialAccess).filter_by(memorial_id=memorial_id, user_id=user_id).first()
+    if not entry:
+        raise HTTPException(404, "Access entry not found")
+    entry.chat_relation = data.relation
+    db.commit()
     return _access_to_response(entry)
 
 
@@ -500,6 +521,7 @@ def respond_ownership_transfer(transfer_id: int, data: OwnershipDecision,
             raise HTTPException(403, "Verify your email before accepting ownership")
         entries = db.query(MemorialAccess).filter_by(memorial_id=m.id).all()
         for e in entries:
+            e.chat_relation = None
             if e.role == UserRole.OWNER:
                 e.role = UserRole.EDITOR
         old = next((e for e in entries if e.user_id == req.from_user_id), None)

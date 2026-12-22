@@ -22,7 +22,11 @@ export default function Home() {
     );
   if (!session.user)
     return (
-      <AuthScreen api={session.api} onAuthenticated={session.authenticated} />
+      <AuthScreen
+        api={session.api}
+        onAuthenticated={session.authenticated}
+        onRegistered={() => router.push("/create")}
+      />
     );
   return (
     <MemorialListScreen

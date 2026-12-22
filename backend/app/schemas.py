@@ -9,7 +9,13 @@ from app.models import MediaType, RelationshipType
 
 
 # Access Management Schemas
+class ChatRelationUpdate(BaseModel):
+    relation: Optional[Literal["daughter", "son", "wife", "husband", "mother", "father",
+                               "sister", "brother", "granddaughter", "grandson"]]
+
+
 class AccessEntryResponse(BaseModel):
+    chat_relation: Optional[str] = None
     id: int
     memorial_id: int
     user_id: int

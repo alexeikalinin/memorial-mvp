@@ -345,7 +345,7 @@ export default {
     approve_memory_error: 'Failed to approve memory',
     reject_memory_confirm: 'Delete this memory permanently?',
     reject_memory_error: 'Failed to reject memory',
-    qr_error: 'Failed to load QR code. Ensure qrcode[pil] is installed.',
+    qr_error: 'Error generating QR code',
     cover_error: 'Failed to set cover photo',
     update_error: 'Failed to update memorial',
     invite_create_error: 'Failed to create invite link',
@@ -747,7 +747,7 @@ export default {
     edit_mode_exit: '✓ Done editing',
     form_nickname: 'How did they address you?',
     form_nickname_placeholder: 'For example: Alex, sunshine, grandson…',
-    form_nickname_hint: 'The avatar can use this name when talking with you.',
+    form_nickname_hint: 'This is a family note. The owner confirms chat relationships in access settings.',
     connect_title: 'Create connection',
     kelly_only_banner:
       'Showing the Kelly family only — other families are hidden until we connect them in the next steps.',

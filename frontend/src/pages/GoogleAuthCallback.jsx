@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { safeReturn } from '../utils/authReturn'
+import { afterAuth } from '../utils/authReturn'
 import { authAPI } from '../api/client'
 
 export default function GoogleAuthCallback() {
@@ -23,7 +23,7 @@ export default function GoogleAuthCallback() {
     authAPI.me()
       .then(res => {
         if (setUserFromToken) setUserFromToken(res.data)
-        const target = safeReturn(sessionStorage.getItem('authReturn'), isNewUser ? '/?tutorial=1' : '/')
+        const target = afterAuth(sessionStorage.getItem('authReturn'), isNewUser)
         sessionStorage.removeItem('authReturn')
         navigate(target, { replace: true })
       })

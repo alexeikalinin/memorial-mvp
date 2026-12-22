@@ -12,11 +12,20 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
 
 
-def key_for(request, memorial, memories, user):
-    return digest(['v1', user.id, memorial.id, memorial.owner_id, memorial.name, memorial.description,
+def viewer_relation(db, memorial, user):
+    from app.models import MemorialAccess
+    if not user or not user.email_verified or not user.is_active:
+        return None
+    return db.query(MemorialAccess.chat_relation).filter_by(
+        memorial_id=memorial.id, user_id=user.id
+    ).scalar()
+
+
+def key_for(request, memorial, memories, user, relation=None):
+    return digest(['address-v2', relation, user.id, memorial.id, memorial.owner_id, memorial.name, memorial.description,
                    memorial.birth_date, memorial.death_date,
                    re.sub(r'\s+', ' ', request.question.strip()).casefold(), request.language,
-                   request.use_persona, [(m.id, m.title, m.content, m.contributor_name) for m in sorted(memories, key=lambda m: m.id)]])
+                   request.use_persona, [(m.id, m.title, m.content, m.contributor_name, m.event_date) for m in sorted(memories, key=lambda m: m.id)]])
 
 
 def speech_text(text, style):
@@ -124,7 +133,7 @@ def select_preview(db, user, cache_id, preview_id, accept):
         memorial = db.get(Memorial, row.memorial_id)
         request = AvatarChatRequest(**entry['request'])
         memories = db.query(Memory).filter_by(memorial_id=memorial.id, status='approved').all()
-        if key_for(request, memorial, memories, user) != row.cache_key or audio_key(request, memorial) != entry['variant']:
+        if key_for(request, memorial, memories, user, viewer_relation(db, memorial, user)) != row.cache_key or audio_key(request, memorial) != entry['variant']:
             raise HTTPException(409, 'Воспоминания или настройки голоса изменились. Создайте новый вариант.')
         entries[entry['variant']] = {'filename': entry['filename'], 'url': entry['url'], 'request': entry['request']}
         row.speech_markup = {**(row.speech_markup or {}), request.speech_style: entry['markup']}

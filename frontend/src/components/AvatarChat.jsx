@@ -66,7 +66,13 @@ function getPlayableAudioUrl(url) {
   return `${base}/media/audio/${url}`
 }
 
-function AvatarChat({ memorialId, coverPhotoId, memorialName, onMessageSent, portraitSettings, onEditPortrait, canManageVoice = false, textOnly = false, disabled = false, inviteToken, onAddMemory }) {
+function AvatarChat(props) {
+  const { user } = useAuth()
+  const scope = `chat_v2_${props.memorialId}_${user?.id ?? 'guest'}_${props.inviteToken ? 'invite' : 'direct'}`
+  return <ScopedChat key={scope} {...props} storageKey={scope} />
+}
+
+function ScopedChat({ storageKey, memorialId, coverPhotoId, memorialName, onMessageSent, portraitSettings, onEditPortrait, canManageVoice = false, textOnly = false, disabled = false, inviteToken, onAddMemory }) {
   const location = useLocation()
   const [quotaBlocked, setQuotaBlocked] = useState(false)
   const [chatUsage, setChatUsage] = useState(null)
@@ -215,7 +221,7 @@ function AvatarChat({ memorialId, coverPhotoId, memorialName, onMessageSent, por
   const messagesEndRef = useRef(null)
   const voiceRecorder = useVoiceRecorder()
 
-  const storageKey = `chat_${memorialId}`
+
 
   const scrollToBottom = () => {
     const container = messagesEndRef.current?.parentElement

@@ -18,8 +18,8 @@ async function registerFreshUser(page) {
   await page.fill('input[name="username"]', `obtest${ts}`)
   await page.fill('input[name="password"]', 'TestPass123!')
   await page.click('button[type="submit"]')
-  await page.waitForURL(/\/(app\/)?$|\/memorials|\/home/, { timeout: 10000 })
-  await page.waitForTimeout(800)
+  await page.waitForURL('/memorials/new', { timeout: 30000 })
+  await page.goto('/')
   return email
 }
 
