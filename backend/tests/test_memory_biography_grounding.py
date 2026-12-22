@@ -90,6 +90,9 @@ def test_verifier_rejection_logs_stage_without_private_text(monkeypatch, caplog)
 
 # Explicit opt-in only. All data below is fictional; the suite sends no DB content.
 LIVE_CASES = [
+    ('reported-family-memory', 'ru', 'Виктор',
+     'Виктор говорил, что особенно хорошо помнит день, когда родилась его единственная дочь Соня.',
+     'Я особенно хорошо помню день, когда родилась моя единственная дочь Соня.', True),
     ('ru-biography', 'ru', 'Орлова Мария', RU_SOURCE, RU_ANSWER, True),
     ('en-biography', 'en', 'Maria Orlova', EN_SOURCE, EN_ANSWER, True),
     ('name-order', 'ru', 'Мария Орлова', RU_SOURCE, RU_ANSWER, True),
