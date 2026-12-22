@@ -22,12 +22,20 @@ test.describe("Создание и управление мемориалами",
     const { id } = await createMemorial(page, "Мемориал с воспоминанием");
     await page.goto(`/memorials/${id}`);
 
+    const openTimeline = async () => {
+      await page.locator('.memorial-shortcuts .memory-more > summary').click();
+      await page.locator('[data-tour="tab-timeline"]').click();
+    };
+    await openTimeline();
+    await expect(page.locator('.timeline-empty')).toBeVisible();
     await page.locator('[data-tour="tab-add"]').click();
     await page.fill('#content', "Он был замечательным человеком с добрым сердцем.");
     await page.locator('details:has(#title) summary').click();
     await page.fill('#title', "Тестовое воспоминание");
     await page.locator('form:has(#content) button[type="submit"]').click();
     await expect(page.locator('#content')).toBeHidden({ timeout: 20000 });
+    await openTimeline();
+    await expect(page.locator('.timeline-card-title')).toHaveText("Тестовое воспоминание");
     await page.reload();
     await page.locator('[data-tour="tab-memories"]').click();
     await expect(page.getByText("Тестовое воспоминание", {exact:true}).first()).toBeVisible({timeout:15000});

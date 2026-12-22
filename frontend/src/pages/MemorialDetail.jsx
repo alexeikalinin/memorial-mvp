@@ -34,6 +34,7 @@ function MemorialDetail() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [accessDenied,setAccessDenied] = useState(false)
+  const [albumRevision, setAlbumRevision] = useState(0)
   const [activeTab, setActiveTab] = useState('media')
   const [mountedTabs, setMountedTabs] = useState(new Set(['media']))
   const [showTour, setShowTour] = useState(false)
@@ -677,7 +678,7 @@ function MemorialDetail() {
           <div style={{ display: activeTab === 'media' ? 'block' : 'none' }}>
             <MediaGallery
               memorialId={id}
-              onReload={loadMemorial}
+              onReload={() => { setAlbumRevision(n => n + 1); loadMemorial() }}
               coverPhotoId={memorial.cover_photo_id}
               onSetCover={canEdit ? handleSetCover : undefined}
               refreshKey={memorial.updated_at}
@@ -706,14 +707,10 @@ function MemorialDetail() {
         )}
         {mountedTabs.has('family') && (
           <div style={{ display: activeTab === 'family' ? 'block' : 'none' }}>
-            <FamilyTree memorialId={id} canEdit={canEdit} refreshKey={JSON.stringify(memorial.portrait_settings)} />
+            <FamilyTree memorialId={id} canEdit={canEdit} refreshKey={JSON.stringify([albumRevision, memorial.cover_photo_id, memorial.portrait_settings])} />
           </div>
         )}
-        {mountedTabs.has('timeline') && (
-          <div style={{ display: activeTab === 'timeline' ? 'block' : 'none' }}>
-            <LifeTimeline memorialId={id} />
-          </div>
-        )}
+        {activeTab === 'timeline' && <LifeTimeline key={id} memorialId={id} />}
       </div>
 
       {portraitEditor && <PhotoPortraitEditor memorial={memorial} kind={portraitEditor.kind} initialMediaId={portraitEditor.mediaId} onClose={() => { setPortraitEditor(null); loadMemorial() }} onSaved={handlePortraitSaved} />}
