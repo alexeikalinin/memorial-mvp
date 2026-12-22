@@ -41,7 +41,7 @@ const landingVideoDev = () => ({
           ? 'video/mp4'
           : ext === 'vtt'
             ? 'text/vtt; charset=utf-8'
-            : 'application/octet-stream'
+            : ext === 'mp3' ? 'audio/mpeg' : 'application/octet-stream'
       const range = req.headers.range
       res.setHeader('Accept-Ranges', 'bytes')
       res.setHeader('Content-Type', contentType)
@@ -90,7 +90,7 @@ const landingToDist = () => ({
       const destVid = resolve(destDir, 'video')
       if (existsSync(destVid)) rmSync(destVid, { recursive: true })
       mkdirSync(destVid, { recursive: true })
-      for (const name of ['demo.mp4', 'demo.vtt', 'vspomin-dec22.mp4', 'vspomin-dec22.vtt']) {
+      for (const name of ['demo.mp4', 'demo.vtt', 'vspomin-dec22.mp4', 'vspomin-dec22.vtt', 'victor.mp3', 'victor-dance.mp3', 'victor-veranda.mp3', 'victor-birthday.mp3']) {
         const vf = resolve(vid, name)
         if (existsSync(vf)) copyFileSync(vf, resolve(destVid, name))
       }
