@@ -8,7 +8,7 @@
   <meta id="meta-description" name="description" content="Семейная страница памяти: фотографии, истории, записи голоса и семейное древо. AI-разговор на основе сохранённых воспоминаний." />
   <meta id="meta-og-title" property="og:title" content="vspomin.ai — Сохранить память. Передать дальше." />
   <meta id="meta-og-description" property="og:description" content="Фотографии, семейные истории, знакомый голос и связанные страницы памяти." />
-  <meta property="og:image" content="/images/hero-portrait.png" />
+  <meta property="og:image" content="/images/victor-sonya.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <script>window.__MEMORIAL_API_BASE__ = __INJECT_LANDING_API__;</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -124,59 +124,6 @@
     .hero-note { font-size: 13px; color: var(--text3); margin-top: 20px; display: flex; align-items: center; gap: 16px; }
     .hero-note-item { display: flex; align-items: center; gap: 6px; }
     .hero-note-item::before { content: '✓'; color: var(--green); font-size: 11px; }
-
-    /* PHOTO + CHAT COMPOSITE */
-    .hero-visual { position: relative; }
-    .hero-photo-frame {
-      border-radius: 24px; overflow: hidden;
-      position: relative; aspect-ratio: 4/5;
-      box-shadow: 0 40px 120px rgba(0,0,0,0.6), 0 0 0 1px var(--border);
-    }
-    .hero-photo-frame img {
-      width: 100%; height: 100%; object-fit: cover;
-      filter: grayscale(20%) contrast(1.05);
-    }
-    .hero-photo-overlay {
-      position: absolute; inset: 0;
-      background: linear-gradient(to bottom, transparent 50%, rgba(8,8,16,0.85) 100%);
-    }
-    .hero-photo-caption {
-      position: absolute; bottom: 0; left: 0; right: 0; padding: 24px;
-    }
-    .hero-photo-name {
-      font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 600;
-      color: var(--text); margin-bottom: 4px;
-    }
-    .hero-photo-dates { font-size: 13px; color: var(--text2); }
-    /* Нижний левый угол: не пересекается с лицом (верх/право портрета заняты) */
-    .chat-float {
-      position: absolute; left: 12px; right: auto; top: auto; bottom: 96px;
-      width: min(300px, calc(100% - 24px));
-      background: rgba(14,14,26,0.88);
-      backdrop-filter: blur(20px);
-      border: 1px solid var(--border2);
-      border-radius: 20px;
-      box-shadow: 0 24px 64px rgba(0,0,0,0.5);
-      overflow: hidden;
-    }
-    .chat-float-header {
-      padding: 14px 18px; background: rgba(255,255,255,0.03);
-      border-bottom: 1px solid var(--border);
-      display: flex; align-items: center; gap: 10px;
-    }
-    .cf-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse-dot 2s infinite; }
-    .cf-label { font-size: 12px; font-weight: 500; color: var(--text2); }
-    .chat-float-body { padding: 16px; }
-    .cf-msg { margin-bottom: 12px; }
-    .cf-msg-user { text-align: right; }
-    .cf-bubble {
-      display: inline-block; padding: 10px 14px; border-radius: 14px;
-      font-size: 13px; line-height: 1.5; max-width: 90%;
-    }
-    .cf-user .cf-bubble { background: var(--purple); color: #fff; border-radius: 14px 14px 4px 14px; }
-    .cf-bot .cf-bubble { background: rgba(255,255,255,0.06); color: var(--text); border-radius: 14px 14px 14px 4px; }
-    .cf-cursor { display: inline-block; width: 2px; height: 12px; background: var(--accent); vertical-align: middle; animation: blink 1s infinite; }
-    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
 
     /* ─── SECTION BASE ─── */
     section { padding: 110px 48px; position: relative; z-index: 1; }
@@ -773,9 +720,6 @@
       }
       section { padding: 72px 24px; }
       .hero-inner { grid-template-columns: minmax(0, 1fr); }
-      .hero-visual { display: block; width: 100%; max-width: 440px; margin: 24px auto 0; }
-      .hero-photo-frame { aspect-ratio: 4/5; }
-      .chat-float { position: relative; left: auto; bottom: auto; width: 100%; margin-top: 16px; }
       .problem-cards { grid-template-columns: minmax(0, 1fr); }
       .steps-grid { grid-template-columns: minmax(0, 1fr); }
       .feature-row { grid-template-columns: minmax(0, 1fr); }
@@ -808,7 +752,7 @@
       .footer-top { grid-template-columns: minmax(0, 1fr); gap: 32px; }
       .qr-badge { right: 0; top: 16px; padding: 14px 16px; }
     }
-  
+
     /* A quieter dark landing: warm charcoal, generous rhythm, restrained gold. */
     :root { --bg:#100f10; --bg2:#171516; --bg3:#1d1a1b; --text:#f3ede5; --text2:#b4aaa4; --text3:#9f9690; --accent:#bc9b73; --accent2:#dec5a3; --purple:#bc9b73; --green:#a1b69f; --border:rgba(222,197,163,.10); --border2:rgba(222,197,163,.18); }
     nav { background:rgba(16,15,16,.88); backdrop-filter:blur(18px); }
@@ -854,7 +798,7 @@
     @media(max-width:768px) { section { padding:60px 22px; } .problem-card { padding:24px; } .problem-card + .problem-card { border-left:0; border-top:1px solid var(--border); } .feat-content { padding:24px; } .feat-title { font-size:28px; } .qr-badge { right:12px; } .qr-phone-float { bottom:96px; } }
     @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } *,*::before,*::after { animation:none !important; transition:none !important; } .reveal { opacity:1; transform:none; } }
 
-  
+
     #pricing .pricing-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 28px; }
     .pricing-free { padding: 28px; border: 1px solid rgba(200,169,126,.32); border-radius: var(--radius); margin-top: 28px; display: flex; align-items: center; justify-content: space-between; gap: 28px; background:linear-gradient(110deg,rgba(200,169,126,.12),rgba(200,169,126,.045)); }
     .pricing-free p { font-size:16px; line-height:1.65; color:var(--accent2); max-width:760px; }
@@ -985,7 +929,69 @@
       .archive-tree img { width:clamp(32px,10vw,46px); height:clamp(32px,10vw,46px); }
     }
 </style>
-</head>
+<style>
+.evidence-note{width:min(1100px,100%);margin:36px auto 0;padding:24px 0 0;border-top:1px solid var(--border);display:grid;grid-template-columns:39% 1fr;gap:6%}
+.evidence-note h3{font:400 27px/1.16 'Playfair Display',Georgia,serif;color:var(--accent2)}
+.evidence-note p{color:var(--text2);line-height:1.6}
+#hero .hero-headline{font-size:clamp(38px,4.35vw,68px);text-wrap:balance}
+@media(max-width:960px){
+ nav{grid-template-columns:1fr auto auto;gap:12px;padding:12px 18px}
+ nav .nav-purpose,nav .nav-actions>.btn-primary{display:none}
+ nav .nav-actions>.btn-outline{grid-row:1;grid-column:2;display:inline-flex}
+ nav #nav-toggle{grid-row:1;grid-column:3;width:40px;height:40px}
+ #hero{padding-top:96px}
+ #hero .hero-headline{font-size:clamp(31px,8.35vw,49px)}
+ .evidence-note{grid-template-columns:1fr;gap:14px}
+}
+@media(min-width:961px) and (max-width:1220px){
+  nav{padding:15px 2.5vw;gap:15px}
+  .nav-logo img{width:18vw}
+  .nav-links{gap:1.55vw}
+  .nav-links a,nav .nav-actions>.btn{font-size:13px;white-space:nowrap}
+  nav .nav-actions>.btn{padding:10px 13px}
+  nav .nav-actions{gap:8px!important}
+}
+#hero{padding:130px 5.3vw 68px;background:#110f0d;isolation:isolate;min-height:clamp(735px,94svh,1040px)}
+#hero .hero-inner{display:block;max-width:1550px}
+#hero .hero-inner>div{max-width:min(44vw,685px)}
+#hero .hero-headline{font:400 clamp(44px,4.55vw,78px)/1.08 'Playfair Display',Georgia,serif;letter-spacing:-.032em;text-wrap:balance;margin:0 0 25px}
+#hero .hero-headline em{color:#edc996}
+#hero .hero-eyebrow{padding:0;border:0;background:none;color:#deba8b;font-size:11px;letter-spacing:.18em;gap:12px}
+#hero .hero-eyebrow i{width:32px;height:1px;background:currentColor}
+#hero .hero-sub{font-size:clamp(16px,1.26vw,20px);line-height:1.55;max-width:465px;color:#dfd5ca}
+#hero .hero-note{font-size:12px;color:#c5b9ab}
+#hero .hero-cta .btn{font-size:16px;padding:15px 23px}
+#hero .hero-cta .btn-outline{background:#140f0b52;border-color:#fff5da61}
+.lake-memory{position:absolute;inset:80px 0 0 32%;margin:0;pointer-events:none}
+.lake-memory img{height:100%;width:100%;object-fit:cover;object-position:34% 12%;display:block}
+.lake-memory:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#110f0d 0%,#110f0dec 7%,#110f0d9c 17%,transparent 34%),linear-gradient(0deg,#110f0d 0%,transparent 25%,transparent 89%,#110f0d44)}
+.lake-memory figcaption{position:absolute;bottom:6%;right:5vw;z-index:1;font:italic 17px Georgia,serif;color:#f7e5cc;text-shadow:0 1px 5px #130e09}
+.film-intro{text-align:center;margin:0 auto 34px}
+#qr .qr-photo{aspect-ratio:3/2;border-radius:16px}
+#qr .qr-photo img{filter:none}
+#qr .qr-overlay-gradient,#qr .qr-badge{display:none}
+#qr .qr-phone-float{display:flex;align-items:center;gap:18px;background:transparent;border:0;max-width:none;padding:0;text-align:left}
+#qr .qr-phone-float img{object-fit:cover;border-radius:50%;width:74px;height:74px}
+#qr .qr-phone-content{padding:0}
+#qr .qr-phone-name{font:22px Georgia,serif;margin:0 0 6px}
+#qr .qr-phone-bubble{background:none!important;padding:0;color:var(--text2);margin:0 0 4px}
+#qr .qr-phone-bubble:last-child{font:italic 18px/1.35 Georgia,serif}
+@media(min-width:961px) and (max-width:1190px){#hero .hero-cta{gap:9px}#hero .hero-cta .btn{font-size:14px;padding:14px 16px}.lake-memory{left:36%}}
+@media(max-width:960px){
+ #hero{display:block;min-height:0;padding:0 0 40px}
+ .lake-memory{position:relative;margin:0;padding-top:62px;height:clamp(335px,77vw,590px);inset:auto}
+ .lake-memory img{object-position:38% 30%}
+ .lake-memory:after{background:linear-gradient(0deg,#110f0d,transparent 31%),linear-gradient(180deg,#110f0d 3%,transparent 33%)}
+ .lake-memory figcaption{right:6%;bottom:10%;font-size:14px}
+ #hero .hero-inner{padding:0 6%;margin:-5px auto 0}
+ #hero .hero-inner>div{max-width:590px;margin:auto}
+ #hero .hero-eyebrow{display:none}
+ #hero .hero-headline{font-size:clamp(33px,8.4vw,55px);margin-bottom:18px}
+ #hero .hero-sub{max-width:none;font-size:16px;margin-bottom:20px}
+ #hero .hero-note{display:flex}
+ #hero .hero-cta .btn{padding:14px 16px}
+}
+</style></head>
 <body>
 
 <!-- Particle canvas -->
@@ -1001,7 +1007,7 @@
   <div class="nav-links" id="nav-links-menu">
     <a href="#how" data-i18n="nav.how">Как это работает</a>
     <a href="#features" data-i18n="nav.features">Возможности</a>
-    
+
     <a href="#pricing" data-i18n="nav.pricing">Тарифы</a>
     <a href="#faq" data-i18n="nav.faq">Вопросы</a>
   </div>
@@ -1018,21 +1024,24 @@
 
 <!-- ═══ HERO ═══ -->
 <section id="hero">
-  <div class="hero-glow"></div>
+  <figure class="lake-memory">
+    <img src="/images/viktor-fishing.webp" width="1536" height="1024" fetchpriority="high" alt="Виктор с дочкой Соней на рыбалке" data-i18n="hero.photo_alt" data-i18n-attr="alt">
+    <figcaption data-i18n="hero.caption">Виктор и Соня · Лето 1994 года</figcaption>
+  </figure>
   <div class="hero-inner">
     <div>
-      <div class="hero-eyebrow"><span></span> <span data-i18n="hero.eyebrow">Семейная память в одном месте</span></div>
-      <h1 class="hero-headline" data-i18n="hero.headline">Сохранить близкое.<br><em>Передать дальше.</em></h1>
-      <p class="hero-sub" data-i18n="hero.sub">Соберите фотографии, истории и записи голоса близкого человека. Задавайте вопросы и находите ответы в воспоминаниях семьи. Начать можно с имени и одной истории.</p>
+      <div class="hero-eyebrow"><i aria-hidden="true"></i> <span data-i18n="hero.eyebrow">Семейный архив</span></div>
+      <h1 class="hero-headline" data-i18n="hero.headline">Есть голоса,<br><em>которые хочется слышать всегда.</em></h1>
+      <p class="hero-sub" data-i18n="hero.sub">Сохраните фотографии, истории и голос близкого человека. Задайте вопрос и услышьте ответ, составленный по воспоминаниям вашей семьи.</p>
       <div class="hero-cta">
-        <a href="/app/register" class="btn btn-primary btn-xl" data-i18n="hero.cta_primary">Создать мемориал — бесплатно</a>
+        <a href="#example" class="btn btn-primary btn-xl" data-i18n="sample.link">Спросить Виктора →</a>
         <a href="#film" class="btn btn-outline film-link">
           <svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="currentColor"><path d="M3 1.5 14 8 3 14.5Z"/></svg>
           <span data-i18n="film.play">Смотреть фильм</span> · 1:05
         </a>
-        
+
       </div>
-      <a class="hero-example" href="#example" data-i18n="sample.link">Попробовать без регистрации →</a>
+      <a class="hero-example" href="/app/register" data-i18n="hero.cta_primary">Создать мемориал — бесплатно</a>
       <div class="hero-note">
         <div class="hero-note-item" data-i18n="hero.note1">1 мемориал бесплатно</div>
         <div class="hero-note-item" data-i18n="sample.limit">15 текстовых ответов в месяц</div>
@@ -1040,32 +1049,7 @@
       </div>
     </div>
 
-    <div class="hero-visual">
-      <!-- Old portrait photo -->
-      <div class="hero-photo-frame">
-        <img src="/images/hero-portrait.png" alt="Портрет для мемориала" data-i18n="hero.photo_alt" data-i18n-attr="alt" loading="eager" width="600" height="750" />
-        <div class="hero-photo-overlay"></div>
-        <div class="hero-photo-caption">
-          <div class="hero-photo-name" data-i18n="hero.photo_name">Алексей Соколов</div>
-          <div class="hero-photo-dates" data-i18n="hero.photo_dates">1938 – 2015 · Иллюстративный мемориал</div>
-        </div>
-      </div>
-      <!-- Floating chat -->
-      <div class="chat-float">
-        <div class="chat-float-header">
-          <div class="cf-dot"></div>
-          <div class="cf-label" data-i18n="hero.chat_ready">Пример AI-разговора</div>
-        </div>
-        <div class="chat-float-body">
-          <div class="cf-msg cf-user">
-            <div class="cf-bubble" data-i18n="hero.chat_question">Что делало тебя по-настоящему счастливым?</div>
-          </div>
-          <div class="cf-msg cf-bot">
-            <div class="cf-bubble" id="hero-chat-text"><span class="cf-cursor"></span></div>
-          </div>
-        </div>
-      </div>
-    </div>
+
   </div>
 </section>
 
@@ -1079,6 +1063,8 @@
 <!-- ═══ PROBLEM ═══ -->
 <section id="film" aria-label="vspomin.ai">
   <div class="section-inner">
+    <div class="film-intro"><span class="section-label" data-i18n="film.chapter">История одной семьи</span>
+      <h2 class="section-title" data-i18n="film.heading">«Мам, а дедушка какой был?»</h2></div>
     <div class="demo-container">
       <video class="demo-video" controls playsinline preload="none" poster="/images/summer-2026.jpg"
              src="/video/vspomin-dec22.mp4" aria-label="vspomin.ai">
@@ -1091,6 +1077,10 @@
   const filmLink = document.querySelector('.film-link');
   const film = document.querySelector('#film video');
   const connection = navigator.connection;
+  if (connection?.saveData || ['slow-2g','2g','3g'].includes(connection?.effectiveType) ||
+      (connection?.downlink && connection.downlink < 6) || (matchMedia('(max-width: 720px)').matches && !connection)) {
+    film.src = '/video/vspomin-720.mp4'
+  }
   if (!connection?.saveData && !['slow-2g', '2g'].includes(connection?.effectiveType)) {
     // Let the browser fetch headers and the first frames without downloading the full film.
     film.preload = 'metadata';
@@ -1142,6 +1132,8 @@
       <small data-i18n="sample.note"></small>
     </div>
   </div>
+  <aside class="evidence-note"><h3 data-i18n="evidence.title">Откуда берутся ответы?</h3>
+    <p data-i18n="evidence.body">В основе разговора — истории, которые сохранила семья. Под ответом можно увидеть источник. Если сведений не хватает, сервис скажет об этом. Синтезированный голос отличается от подлинной записи.</p></aside>
 </section>
 <script>
 const showSample = (() => {
@@ -1367,7 +1359,7 @@ const showSample = (() => {
           <div class="feat-content">
             <div class="feat-tag" data-i18n="features.chat_tag">AI-чат с аватаром</div>
             <h3 class="feat-title" data-i18n="features.chat_title">Разговор на основе<br>ваших воспоминаний.</h3>
-            <p class="feat-desc" data-i18n="features.chat_desc">AI ищет сведения в воспоминаниях вашей семьи и использует их для ответа. Больше подробных историй помогает сделать разговор содержательнее.</p>
+            <p class="feat-desc" data-i18n="features.chat_desc">Как Виктор познакомился с Еленой? Ответ нашёлся в её рассказе о первом танце. Под ответом можно увидеть, на чьих словах он основан.</p>
           </div>
         </div>
         <div class="feat-block dark reveal reveal-delay-1">
@@ -1377,14 +1369,14 @@ const showSample = (() => {
           <div class="feat-content">
             <div class="feat-tag"><span data-i18n="features.voice_tag">Клонирование голоса</span></div>
             <h3 class="feat-title" data-i18n="features.voice_title">Сохранить голос.<br>Услышать знакомое.</h3>
-            <p class="feat-desc" data-i18n="features.voice_desc">Загрузите запись голоса или видео с разборчивой речью, чтобы создать голос для озвучивания AI-ответов. Качество зависит от исходной записи.</p>
+            <p class="feat-desc" data-i18n="features.voice_desc">Соня помнит, как папа звал её к завтраку. По сохранившимся записям можно воссоздать звучание голоса для новых ответов.</p>
             <ul class="feat-points">
               <li data-i18n="features.voice_point1">Добавьте запись с хорошо различимым голосом</li>
               <li data-i18n="features.voice_point2">Подходят аудио и видео с разборчивой речью без громких помех</li>
               <li data-i18n="features.voice_point3">Сходство и интонация зависят от записи и синтеза</li>
               <li data-i18n="features.voice_available">Голосовые ответы доступны на платных тарифах</li>
             </ul>
-            
+
           </div>
         </div>
       </div>
@@ -1393,28 +1385,28 @@ const showSample = (() => {
       <div class="feature-row">
         <div class="feat-block dark reveal">
           <div class="feat-photo">
-            <img src="/images/feat-timeline.png" alt="Таймлайн жизни на основе дат из воспоминаний" data-i18n="features.timeline_img_alt" data-i18n-attr="alt" width="800" height="500" />
+            <img src="/images/viktor-fishing.webp" alt="Виктор с Соней на озере" data-i18n="features.timeline_img_alt" data-i18n-attr="alt" width="800" height="500" />
           </div>
           <div class="feat-content">
             <div class="feat-tag" data-i18n="features.timeline_tag">Таймлайн жизни</div>
             <h3 class="feat-title" data-i18n="features.timeline_title">Каждая жизнь — история.<br>Сохраните важные моменты.</h3>
-            <p class="feat-desc" data-i18n="features.timeline_desc">Воспоминания с датами автоматически выстраиваются в хронологический рассказ — от первых шагов до последних лет. Жизнь, рассказанная красиво.</p>
+            <p class="feat-desc" data-i18n="features.timeline_desc">Добавляйте даты к воспоминаниям. Так из отдельных рассказов складывается история жизни.</p>
             <div class="timeline-mini">
               <div class="tl-item">
-                <div class="tl-year">1947</div>
-                <div class="tl-text" data-i18n="features.tl_text1">Родился в небольшом городе на Волге</div>
+                <div class="tl-year">1958</div>
+                <div class="tl-text" data-i18n="features.tl_text1">Родился Виктор</div>
               </div>
               <div class="tl-item">
-                <div class="tl-year">1971</div>
-                <div class="tl-text" data-i18n="features.tl_text2">Познакомился с будущей женой на танцах</div>
+                <div class="tl-year">1983</div>
+                <div class="tl-text" data-i18n="features.tl_text2">На танцах познакомился с Еленой</div>
               </div>
               <div class="tl-item">
-                <div class="tl-year">1978</div>
-                <div class="tl-text" data-i18n="features.tl_text3">Построил дом, где собиралась вся семья</div>
+                <div class="tl-year">1987</div>
+                <div class="tl-text" data-i18n="features.tl_text3">Родилась дочка Соня</div>
               </div>
               <div class="tl-item">
-                <div class="tl-year">2007</div>
-                <div class="tl-text" data-i18n="features.tl_text4">Вышел на пенсию, проводил лето с внуками</div>
+                <div class="tl-year">1994</div>
+                <div class="tl-text" data-i18n="features.tl_text4">Летом учил Соню рыбачить на озере</div>
               </div>
             </div>
           </div>
@@ -1426,7 +1418,7 @@ const showSample = (() => {
           <div class="feat-content">
             <div class="feat-tag" data-i18n="features.tree_tag">Семейное древо</div>
             <h3 class="feat-title" data-i18n="features.tree_title">Вся ваша семья.<br>Одна живая карта.</h3>
-            <p class="feat-desc" data-i18n="features.tree_desc">Свяжите мемориалы родственников в интерактивное семейное древо. Открывайте доступные вам страницы и дополняйте историю семьи.</p>
+            <p class="feat-desc" data-i18n="features.tree_desc">У Виктора есть дочь Соня и внучка Алиса. Выберите человека в примере дерева, чтобы прочитать воспоминание, которое он оставил о Викторе.</p>
             <ul class="feat-points">
               <li data-i18n="features.tree_point1">Поддерживает приёмные, сводные, партнёрские и бывшие отношения</li>
               <li data-i18n="features.tree_point2">Устанавливайте связи родителей, детей и супругов</li>
@@ -1452,20 +1444,20 @@ const showSample = (() => {
     <div class="qr-inner">
       <div class="qr-photo-wrap reveal">
         <div class="qr-photo">
-          <img src="/images/feat-headstone.png" alt="Надгробие на кладбище (иллюстративная сцена)" data-i18n="qr.photo_alt" data-i18n-attr="alt" width="600" height="400" />
+          <img src="/images/viktor-sokolov.webp" alt="Памятник Виктору Соколову с портретом и примером таблички с QR-кодом" data-i18n="qr.photo_alt" data-i18n-attr="alt" width="600" height="400" />
           <div class="qr-overlay-gradient"></div>
         </div>
         <div class="qr-badge">
-          <div class="qr-badge-icon">📱</div>
+
           <div class="qr-badge-text" data-i18n="qr.badge_text">Посетители сканируют QR-код</div>
           <div class="qr-badge-highlight" data-i18n="qr.badge_highlight">и открывают мемориал</div>
         </div>
         <div class="qr-phone-float">
-          <div class="qr-phone-notch"></div>
+          <img src="/images/victor-sonya.jpg" alt="" loading="lazy" width="90" height="90">
           <div class="qr-phone-content">
-            <div class="qr-phone-name" data-i18n="hero.photo_name">Алексей Соколов</div>
-            <div class="qr-phone-bubble" data-i18n="qr.phone_q">Фотографии · Истории · Записи</div>
-            <div class="qr-phone-bubble" style="background:rgba(200,169,126,0.1);color:var(--accent2)" data-i18n="qr.phone_a">Семейные воспоминания на одной странице. Открывается по QR-коду.</div>
+            <div class="qr-phone-name"><span data-i18n="hero.photo_name">Виктор Соколов</span> · 1958 — 2015</div>
+            <div class="qr-phone-bubble" data-i18n="qr.phone_q">Из воспоминаний Сони</div>
+            <div class="qr-phone-bubble" style="background:rgba(200,169,126,0.1);color:var(--accent2)" data-i18n="qr.phone_a">«Рыбу мы так и не поймали. Папа сказал, что мы слишком громко смеялись».</div>
           </div>
         </div>
         <p class="qr-visual-caption" data-i18n="qr.caption">Пример размещения QR-кода. Изготовление и установка таблички не входят в сервис.</p>
@@ -1477,21 +1469,21 @@ const showSample = (() => {
         <p class="section-sub" style="margin-bottom:36px" data-i18n="qr.sub">Для семейного архива отправьте близким приглашение. QR-код открывает публичную страницу для всех, у кого есть ссылка. Без регистрации можно задать 5 вопросов и предложить историю на проверку. Чтобы читать воспоминания, нужно войти.</p>
         <div class="qr-usecases">
           <div class="uc">
-            
+
             <div>
               <div class="uc-title" data-i18n="qr.uc1_title">Открыть память</div>
               <div class="uc-desc" data-i18n="qr.uc1_desc">Скачайте QR-код публичного мемориала и разместите его там, где удобно вашей семье.</div>
             </div>
           </div>
           <div class="uc">
-            
+
             <div>
               <div class="uc-title" data-i18n="qr.uc2_title">Семейные альбомы</div>
               <div class="uc-desc" data-i18n="qr.uc2_desc">Добавьте QR-код в печатный альбом, чтобы открыть цифровые фотографии и истории.</div>
             </div>
           </div>
           <div class="uc">
-            
+
             <div>
               <div class="uc-title" data-i18n="qr.uc3_title">Возвращаться вместе</div>
               <div class="uc-desc" data-i18n="qr.uc3_desc">Ссылка остаётся одной и той же, а семья может дополнять страницу новыми историями.</div>
@@ -1578,14 +1570,14 @@ const showSample = (() => {
 <!-- ═══ FINAL CTA ═══ -->
 <section id="final-cta">
   <div class="final-bg-photo">
-    <img src="/images/feat-tree-vertical.svg" alt="" width="1600" height="900" />
+    <img src="/images/viktor-fishing.webp" alt="" loading="lazy" width="1536" height="1024" />
   </div>
   <div class="final-bg-overlay"></div>
   <div class="final-content reveal">
     <div class="section-label" style="justify-content:center;margin-bottom:24px" data-i18n="final.label">Начните сегодня</div>
-    <h2 class="final-title" data-i18n="final.title">Сохраните историю,<br>которой хочется поделиться.</h2>
+    <h2 class="final-title" data-i18n="final.title">А какой момент<br>помните вы?</h2>
     <p class="final-sub" data-i18n="final.sub">Начните с одной фотографии<br>и одного воспоминания.</p>
-    <a href="/app/register" class="btn btn-primary btn-xl" data-i18n="final.cta">Сохранить память — начать бесплатно</a>
+    <a href="/app/register" class="btn btn-primary btn-xl" data-i18n="final.cta">Создать мемориал бесплатно</a>
     <div class="final-trust">
       <div class="final-trust-item" data-i18n="final.trust1">Честные и простые тарифы</div>
       <div class="final-trust-item" data-i18n="hero.note2">Начните бесплатно</div>
@@ -1603,8 +1595,8 @@ const showSample = (() => {
         <div class="footer-logo"><img src="images/brand-footer.svg" alt="vspomin.ai — Ваша память навсегда" width="290" height="57" /></div>
         <p data-i18n="footer.brand_text">Фотографии, истории и голоса близких — в семейном архиве.</p>
       </div>
-      
-      
+
+
     </div>
     <div class="footer-bottom">
       <div class="footer-copy" data-i18n="footer.copy">© 2026 vspomin.ai. Все права защищены.</div>
@@ -1660,14 +1652,16 @@ var LANDING_I18N = {
     "nav.pricing": "Тарифы",
     "nav.faq": "Вопросы",
     "nav.signin": "Войти",
+    "evidence.title":"Откуда берутся ответы?", "evidence.body":"В основе разговора — истории, которые сохранила семья. Под ответом можно увидеть источник. Если сведений не хватает, сервис скажет об этом. Синтезированный голос отличается от подлинной записи.",
     "nav.getstarted": "Начать бесплатно",
     "nav.toggle_open": "Открыть меню",
     "nav.toggle_close": "Закрыть меню",
-    "hero.eyebrow": "Семейная память в одном месте",
-    "hero.headline": "Сохранить близкое.<br><em>Передать дальше.</em>",
-    "hero.sub": "Соберите фотографии, истории и записи голоса близкого человека. Задавайте вопросы и находите ответы в воспоминаниях семьи. Начать можно с имени и одной истории.",
+    "hero.caption": "Виктор и Соня · Лето 1994 года",
+    "hero.eyebrow": "Семейный архив",
+    "hero.headline": "Есть голоса,<br><em>которые хочется слышать всегда.</em>",
+    "hero.sub": "Сохраните фотографии, истории и голос близкого человека. Задайте вопрос и услышьте ответ, составленный по воспоминаниям вашей семьи.",
     "sample.limit": "15 текстовых ответов в месяц",
-    "sample.link": "Попробовать без регистрации →",
+    "sample.link": "Спросить Виктора →",
     "sample.alt": "Виктор и Соня под яблоней",
     "sample.name": "Виктор",
     "sample.label": "Пример мемориала · без регистрации",
@@ -1698,8 +1692,8 @@ var LANDING_I18N = {
     "sample.quote3": "«На даче Витя заваривал чай, дважды стучал ложечкой по кружке и тихонько звал нашу дочку: „Сонька, вставай, солнышко. Я лето заварил“».",
     "sample.title4": "Под яблоней",
     "sample.quote4": "«Сонька сама выбрала кружку с ягодами. Встала рядом со мной под яблоней и шепчет: „Пап, давай на фотографии будем как взрослые“. А сама первая рассмеялась».",
-    "sample.title5": "Папин чай",
-    "sample.quote5": "«Я иногда просыпалась раньше папы и лежала с закрытыми глазами. Ждала, когда он два раза стукнет ложечкой по кружке и позовёт меня завтракать».",
+    "sample.title5": "На рыбалке с папой",
+    "sample.quote5": "«Папа учил меня сидеть тихо. А потом сам чихнул так, что с берега взлетели все утки. Рыбу мы так и не поймали. Папа сказал, что мы слишком громко смеялись».",
     "sample.title6": "Мамины слова",
     "sample.quote6": "«Мама каждое утро говорит мне: „Вставай, солнышко“. А сегодня я впервые услышала, как дедушка говорил ей то же самое».",
     "sample.listen": "Прослушать ответ голосом Виктора",
@@ -1707,17 +1701,16 @@ var LANDING_I18N = {
     "sample.pause": "Пауза",
     "sample.create": "Создать свой мемориал →",
     "sample.note": "Вымышленная семья. Ответы подготовлены для примера. Голос синтезирован.",
+    "film.chapter": "История одной семьи",
+    "film.heading": "«Мам, а дедушка какой был?»",
     "film.play": "Смотреть фильм",
     "hero.cta_primary": "Создать мемориал — бесплатно",
     "hero.cta_secondary": "Посмотреть демо-семьи →",
     "hero.note1": "1 мемориал бесплатно",
     "hero.note2": "Начните бесплатно",
     "hero.note3": "Закрыт по умолчанию",
-    "hero.photo_alt": "Портрет для мемориала",
-    "hero.photo_name": "Алексей Соколов",
-    "hero.photo_dates": "1938 – 2015 · Иллюстративный мемориал",
-    "hero.chat_ready": "Пример AI-разговора",
-    "hero.chat_question": "Что делало тебя по-настоящему счастливым?",
+    "hero.photo_alt": "Виктор с дочкой Соней на рыбалке",
+    "hero.photo_name": "Виктор Соколов",
     "trust.text": "Страница останется закрытой, пока вы сами не откроете доступ. Пригласить близких можно без публикации мемориала.",
     "problem.label": "Сохранить близкое",
     "problem.headline": "Фотографии и истории легко потерять.<br>Соберите их в одном семейном архиве.",
@@ -1745,41 +1738,41 @@ var LANDING_I18N = {
     "features.chat_img_alt": "AI-аватар отвечает на основе воспоминаний",
     "features.chat_tag": "AI-чат с аватаром",
     "features.chat_title": "Разговор на основе<br>ваших воспоминаний.",
-    "features.chat_desc": "AI ищет сведения в воспоминаниях вашей семьи и использует их для ответа. Больше подробных историй помогает сделать разговор содержательнее.",
+    "features.chat_desc": "Как Виктор познакомился с Еленой? Ответ нашёлся в её рассказе о первом танце. Под ответом можно увидеть, на чьих словах он основан.",
     "features.compare_generic_label": "Обычный AI",
-    "features.compare_question": "«Что делало тебя по-настоящему счастливым?»",
+    "features.compare_question": "«О чём ты мечтал?»",
     "features.compare_generic_answer": "«Счастье зависит от множества факторов: отношений, личных достижений и чувства смысла жизни...»",
     "features.compare_memorial_label": "Аватар мемориала · пример",
     "features.compare_memorial_answer": "«В первый поход мы взяли слишком тяжёлые рюкзаки. А вечером у костра ты впервые сыграл нашу любимую песню».",
     "features.voice_img_alt": "Клонирование голоса по записям",
     "features.voice_tag": "Клонирование голоса",
     "features.voice_title": "Сохранить голос.<br>Услышать знакомое.",
-    "features.voice_desc": "Загрузите запись голоса или видео с разборчивой речью, чтобы создать голос для озвучивания AI-ответов. Качество зависит от исходной записи.",
+    "features.voice_desc": "Соня помнит, как папа звал её к завтраку. По сохранившимся записям можно воссоздать звучание голоса для новых ответов.",
     "features.voice_point1": "Добавьте запись с хорошо различимым голосом",
     "features.voice_point2": "Подходят аудио и видео с разборчивой речью без громких помех",
     "features.voice_point3": "Сходство и интонация зависят от записи и синтеза",
     "features.voice_widget_label": "Клонирование голоса из записи",
-    "features.timeline_img_alt": "Таймлайн жизни на основе дат из воспоминаний",
+    "features.timeline_img_alt": "Виктор и Соня на озере летом 1994 года",
     "features.timeline_tag": "Таймлайн жизни",
     "features.timeline_title": "Каждая жизнь — история.<br>Сохраните важные моменты.",
-    "features.timeline_desc": "Воспоминания с датами автоматически выстраиваются в хронологический рассказ — от первых шагов до последних лет. Жизнь, рассказанная красиво.",
-    "features.tl_text1": "Родился в небольшом городе на Волге",
-    "features.tl_text2": "Познакомился с будущей женой на танцах",
-    "features.tl_text3": "Построил дом, где собиралась вся семья",
-    "features.tl_text4": "Вышел на пенсию, проводил лето с внуками",
+    "features.timeline_desc": "Добавляйте даты к воспоминаниям. Так из отдельных рассказов складывается история жизни.",
+    "features.tl_text1": "Родился Виктор",
+    "features.tl_text2": "На танцах познакомился с Еленой",
+    "features.tl_text3": "Родилась дочка Соня",
+    "features.tl_text4": "Летом учил Соню рыбачить на озере",
     "features.tree_img_alt": "Интерактивное семейное древо",
     "features.tree_tag": "Семейное древо",
     "features.tree_title": "Вся ваша семья.<br>Одна живая карта.",
-    "features.tree_desc": "Свяжите мемориалы родственников в интерактивное семейное древо. Открывайте доступные вам страницы и дополняйте историю семьи.",
+    "features.tree_desc": "У Виктора есть дочь Соня и внучка Алиса. Выберите человека в примере дерева, чтобы прочитать воспоминание, которое он оставил о Викторе.",
     "features.tree_point1": "Поддерживает приёмные, сводные, партнёрские и бывшие отношения",
     "features.tree_point2": "Устанавливайте связи родителей, детей и супругов",
     "features.tree_point3": "Масштабирование, перемещение, удобно на мобильных устройствах",
     "features.tree_point4": "Приглашайте родственников дополнять воспоминания по ссылке",
-    "qr.photo_alt": "Надгробие на кладбище (иллюстративная сцена)",
+    "qr.photo_alt": "Памятник Виктору Соколову с портретом и примером таблички с QR-кодом",
     "qr.badge_text": "Посетители сканируют QR-код",
     "qr.badge_highlight": "и открывают мемориал",
-    "qr.phone_q": "Фотографии · Истории · Записи",
-    "qr.phone_a": "Семейные воспоминания на одной странице. Открывается по QR-коду.",
+    "qr.phone_q": "Из воспоминаний Сони",
+    "qr.phone_a": "«Рыбу мы так и не поймали. Папа сказал, что мы слишком громко смеялись».",
     "qr.caption": "Пример размещения QR-кода. Изготовление и установка таблички не входят в сервис.",
     "qr.label": "Память рядом",
     "qr.title": "Одна ссылка.<br>Целая жизнь в историях.",
@@ -1817,9 +1810,9 @@ var LANDING_I18N = {
     "faq.q6": "Нужны ли мне технические навыки для настройки?",
     "faq.a6": "Создайте страницу, загрузите фотографии и добавьте истории. Для этого не нужны код или технические навыки. Настройка AI и голоса зависит от количества и качества материалов.",
     "final.label": "Начните сегодня",
-    "final.title": "Сохраните историю,<br>которой хочется поделиться.",
+    "final.title": "А какой момент<br>помните вы?",
     "final.sub": "Начните с одной фотографии<br>и одного воспоминания.",
-    "final.cta": "Сохранить память — начать бесплатно",
+    "final.cta": "Создать мемориал бесплатно",
     "final.trust1": "Честные и простые тарифы",
     "final.trust3": "Выбирайте доступ к странице",
     "final.trust4": "Ваши данные остаются вашими",
@@ -1852,7 +1845,6 @@ var LANDING_I18N = {
     "waitlist.error_invalid_email": "Пожалуйста, введите корректный email.",
     "waitlist.error_request_failed": "Запрос не выполнен",
     "waitlist.error_generic": "Не удалось отправить заявку. Попробуйте позже.",
-    "hero.typewriter_quote": "Когда мы вместе мастерили скворечник. Ты держал доски, я забивал гвозди. Весной в нём поселились птицы — и мы каждый день смотрели на них из окна.",
     "waitlist.duplicate": "Этот email уже есть в списке. Повторная заявка не создана. Оплата не списывалась.",
     "pricing.title": "Выберите масштаб<br>семейного архива.",
     "pricing.status": "Новые тарифы готовятся к запуску. Сейчас можно оставить заявку без оплаты.",
@@ -1896,14 +1888,16 @@ var LANDING_I18N = {
     "nav.pricing": "Pricing",
     "nav.faq": "FAQ",
     "nav.signin": "Sign in",
+    "evidence.title":"Where do answers come from?", "evidence.body":"Answers draw on stories saved by the family. You can see the source below the answer. If details are missing, the service says so. A synthesized voice differs from an original recording.",
     "nav.getstarted": "Get started free",
     "nav.toggle_open": "Open menu",
     "nav.toggle_close": "Close menu",
-    "hero.eyebrow": "Family memories in one place",
-    "hero.headline": "Keep what matters.<br><em>Pass it on.</em>",
-    "hero.sub": "Bring together photos, stories and recordings of a loved one. Ask questions and find answers in your family’s memories. Start with a name and a single story.",
+    "hero.caption": "Viktor and Sonya · Summer 1994",
+    "hero.eyebrow": "Family archive",
+    "hero.headline": "Some voices<br><em>you want to hear forever.</em>",
+    "hero.sub": "Keep a loved one’s photos, stories and voice together. Ask a question and hear an answer based on your family’s memories.",
     "sample.limit": "15 text replies per month",
-    "sample.link": "Try without signing up →",
+    "sample.link": "Ask Viktor →",
     "sample.alt": "Viktor and Sonya under the apple tree",
     "sample.name": "Viktor",
     "sample.label": "Sample memorial · no sign-up",
@@ -1934,8 +1928,8 @@ var LANDING_I18N = {
     "sample.quote3": "“At the cottage Viktor made tea, tapped the mug twice with a teaspoon and softly called our daughter, ‘Sonya, wake up, sunshine. I’ve brewed you some summer.’”",
     "sample.title4": "Under the apple tree",
     "sample.quote4": "“Sonya picked the mug with the berries herself. Under the apple tree she whispered, ‘Dad, let’s look grown-up for the photo.’ She was the first to laugh.”",
-    "sample.title5": "Dad’s tea",
-    "sample.quote5": "“Sometimes I woke up before Dad and lay there with my eyes closed. I was waiting for him to tap the mug twice with his spoon and call me to breakfast.”",
+    "sample.title5": "Fishing with Dad",
+    "sample.quote5": "“Dad taught me to sit quietly. Then he sneezed so loudly that all the ducks flew away. We never caught a fish. Dad said we were laughing too loudly.”",
     "sample.title6": "Mum’s words",
     "sample.quote6": "“Every morning Mum says, ‘Wake up, sunshine.’ Today I heard Grandpa say those very words to her for the first time.”",
     "sample.listen": "Listen to Viktor’s answer in Russian",
@@ -1943,17 +1937,16 @@ var LANDING_I18N = {
     "sample.pause": "Pause",
     "sample.create": "Create a memorial →",
     "sample.note": "A fictional family with sample answers and a synthetic voice.",
+    "film.chapter": "One family’s story",
+    "film.heading": "“Mum, what was Grandpa like?”",
     "film.play": "Watch the film",
     "hero.cta_primary": "Create a memorial — it's free",
     "hero.cta_secondary": "Explore demo families →",
     "hero.note1": "1 free memorial",
     "hero.note2": "Start free",
     "hero.note3": "Private by default",
-    "hero.photo_alt": "Memorial portrait",
-    "hero.photo_name": "Alexei Sokolov",
-    "hero.photo_dates": "1938 – 2015 · Illustrative memorial",
-    "hero.chat_ready": "Example AI conversation",
-    "hero.chat_question": "What made you happiest in life?",
+    "hero.photo_alt": "Viktor fishing with his daughter Sonya",
+    "hero.photo_name": "Viktor Sokolov",
     "trust.text": "Your page stays private until you choose to share it. You can invite family without making the memorial public.",
     "problem.label": "Keep what matters",
     "problem.headline": "Photos and stories are easy to lose.<br>Keep them together in one family archive.",
@@ -1981,41 +1974,41 @@ var LANDING_I18N = {
     "features.chat_img_alt": "AI avatar chat grounded in memories",
     "features.chat_tag": "AI Avatar Chat",
     "features.chat_title": "A conversation based<br>on your memories.",
-    "features.chat_desc": "AI looks for information in your family’s memories and uses it to respond. More detailed stories help make conversations more informative.",
+    "features.chat_desc": "How did Viktor meet Elena? Her story of their first dance holds the answer. Each reply shows whose memory it draws on.",
     "features.compare_generic_label": "Generic AI",
-    "features.compare_question": "\"What made you happiest in life?\"",
+    "features.compare_question": "\"What did you dream of?\"",
     "features.compare_generic_answer": "\"Happiness is influenced by many factors including relationships, personal achievements, and a sense of purpose...\"",
     "features.compare_memorial_label": "Memorial avatar · example",
     "features.compare_memorial_answer": "\"Our first hiking trip began with backpacks far too heavy. That evening by the fire, you played our favourite song for the first time.\"",
     "features.voice_img_alt": "Voice cloning from recordings",
     "features.voice_tag": "Voice cloning",
     "features.voice_title": "Preserve a voice.<br>Hear something familiar.",
-    "features.voice_desc": "Upload a clear voice recording or video to create a voice for AI replies. Quality depends on the source recording.",
+    "features.voice_desc": "Sonya remembers how her father called her to breakfast. Saved recordings can help recreate the sound of a voice for new replies.",
     "features.voice_point1": "Add a recording with a clearly audible voice",
     "features.voice_point2": "Use audio or video with clear speech and little background noise",
     "features.voice_point3": "Similarity and intonation depend on the recording and speech synthesis",
     "features.voice_widget_label": "Voice cloning from a recording",
-    "features.timeline_img_alt": "Life timeline from dated memories",
+    "features.timeline_img_alt": "Viktor and Sonya at the lake in summer 1994",
     "features.timeline_tag": "Life Timeline",
     "features.timeline_title": "Every life is a story.<br>Preserve its meaningful moments.",
-    "features.timeline_desc": "Memories with dates arrange themselves into a chronological narrative — from first steps to final years. A life, beautifully told.",
-    "features.tl_text1": "Born in a small town on the Volga",
-    "features.tl_text2": "Met his future wife at a dance",
-    "features.tl_text3": "Built the home where the whole family gathered",
-    "features.tl_text4": "Retired and spent summers with his grandchildren",
+    "features.timeline_desc": "Add dates to memories to turn separate moments into a life story.",
+    "features.tl_text1": "Viktor was born",
+    "features.tl_text2": "He met Elena at a dance",
+    "features.tl_text3": "Their daughter Sonya was born",
+    "features.tl_text4": "He taught Sonya to fish at the lake",
     "features.tree_img_alt": "Interactive family tree",
     "features.tree_tag": "Family Tree",
     "features.tree_title": "Your whole family.<br>One living map.",
-    "features.tree_desc": "Connect relatives’ memorials in an interactive family tree. Open pages you have access to and add to your family history.",
+    "features.tree_desc": "Viktor has a daughter, Sonya, and a granddaughter, Alisa. Select someone in the sample tree to read a memory they shared about Viktor.",
     "features.tree_point1": "Supports adoptive, step, partner, and ex relationships",
     "features.tree_point2": "Connect parents, children and spouses",
     "features.tree_point3": "Zoom, pan, touch-friendly on mobile",
     "features.tree_point4": "Invite relatives to contribute memories through a link",
-    "qr.photo_alt": "Headstone in a cemetery (illustrative scene)",
+    "qr.photo_alt": "Viktor Sokolov’s headstone with a portrait and a sample QR plaque",
     "qr.badge_text": "Visitors scan the QR code",
     "qr.badge_highlight": "and open the memorial",
-    "qr.phone_q": "Photos · Stories · Recordings",
-    "qr.phone_a": "Family memories on one page. Open it with the QR code.",
+    "qr.phone_q": "From Sonya’s memories",
+    "qr.phone_a": "“We never caught a fish. Dad said we were laughing too loudly.”",
     "qr.caption": "Example QR placement. Plaque manufacture and installation are not included.",
     "qr.label": "Memories close by",
     "qr.title": "One link.<br>A lifetime of stories.",
@@ -2053,9 +2046,9 @@ var LANDING_I18N = {
     "faq.q6": "Do I need any technical skills to set this up?",
     "faq.a6": "Create a page, upload photos and add stories. No coding or technical skills are required. AI and voice setup depends on the amount and quality of your materials.",
     "final.label": "Start today",
-    "final.title": "Preserve a story<br>you want to share.",
+    "final.title": "Which moment<br>do you remember?",
     "final.sub": "Start with one photo<br>and one memory.",
-    "final.cta": "Preserve their memory — start free",
+    "final.cta": "Create a memorial for free",
     "final.trust1": "Fair, simple plans",
     "final.trust3": "Choose who can access your page",
     "final.trust4": "Your data stays yours",
@@ -2088,7 +2081,6 @@ var LANDING_I18N = {
     "waitlist.error_invalid_email": "Please enter a valid email address.",
     "waitlist.error_request_failed": "Request failed",
     "waitlist.error_generic": "Could not send your request. Please try again later.",
-    "hero.typewriter_quote": "Building a birdhouse together. You held the boards while I hammered the nails. Birds moved in that spring, and we watched them from the window every day.",
     "waitlist.duplicate": "This email is already on the list. No duplicate request was created and no payment was taken.",
     "pricing.title": "Choose the size<br>of your family archive.",
     "pricing.status": "New plans are being prepared for launch. You can leave a request without paying now.",
@@ -2177,10 +2169,6 @@ function applyLandingLang(lang) {
   if (btnRu) btnRu.classList.toggle('is-active', lang === 'ru');
   if (btnEn) btnEn.classList.toggle('is-active', lang === 'en');
 
-  // Re-set the hero typewriter quote statically (no re-animation, see HERO TYPEWRITER below)
-  if (typeof window.__setHeroTypewriterLang === 'function') {
-    window.__setHeroTypewriterLang(lang);
-  }
   // Update waitlist success message default if currently showing default text
   if (typeof window.__updateWaitlistLang === 'function') {
     window.__updateWaitlistLang(lang);
@@ -2195,6 +2183,14 @@ function applyLandingLang(lang) {
   }
 }
 
+const compactNav = matchMedia('(max-width:960px)')
+function moveLanguage() {
+  const box=document.getElementById('lang-toggle')
+  if (compactNav.matches) document.getElementById('nav-links-menu').append(box)
+  else document.querySelector('.nav-actions').prepend(box)
+}
+compactNav.addEventListener('change',moveLanguage)
+moveLanguage();
 (function initLandingLang() {
   var stored = null;
   try { stored = localStorage.getItem('landing_lang'); } catch (e) {}
@@ -2265,44 +2261,6 @@ function applyLandingLang(lang) {
   }
   window.addEventListener('resize', () => { resize(); init(); });
   resize(); init(); draw();
-})();
-
-// ═══ HERO TYPEWRITER ═══
-(function() {
-  const el = document.getElementById('hero-chat-text');
-  let typed = false;
-  let finished = false;
-
-  function getQuote() {
-    var dict = (window.LANDING_I18N && window.LANDING_I18N[window.currentLandingLang || currentLandingLang]) || {};
-    return dict['hero.typewriter_quote'] || '';
-  }
-
-  function runTypewriter() {
-    typed = true;
-    const text = getQuote();
-    let i = 0;
-    const t = setInterval(() => {
-      if (i < text.length) {
-        el.textContent = text.slice(0, ++i);
-        el.insertAdjacentHTML('beforeend', '<span class="cf-cursor"></span>');
-      } else {
-        clearInterval(t);
-        el.textContent = text;
-        finished = true;
-      }
-    }, 24);
-  }
-
-  setTimeout(runTypewriter, 1400);
-
-  // If the language changes after the quote has already been typed/rendered,
-  // just swap the text statically rather than re-running the animation.
-  window.__setHeroTypewriterLang = function() {
-    if (!el) return;
-    if (!typed) return; // initial typewriter hasn't started yet — it will pick up the new lang on its own
-    el.textContent = getQuote();
-  };
 })();
 
 // ═══ SCROLL REVEAL ═══
