@@ -1,8 +1,7 @@
 import {memorialName,matchesMemorial} from '../utils/memorialName'
-import plans from '../data/planCatalog.json'
 import FamilyNotifications from '../components/FamilyNotifications'
 import BrandVisual from '../components/BrandVisual'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { memorialsAPI } from '../api/client'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -42,7 +41,13 @@ function Home() {
   const [heroFontsReady, setHeroFontsReady] = useState(false)
   const [showTutorial, setShowTutorial] = useState(false)
   const { t, lang } = useLanguage()
-  const homeContentRef = useRef(null)
+  const [view, setView] = useState(() => {
+    try {
+      const saved = localStorage.getItem('memorialDirectoryView')
+      if (['grid', 'list', 'album', 'evening'].includes(saved)) return saved
+    } catch { /* Storage is optional. */ }
+    return 'album'
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -70,127 +75,75 @@ function Home() {
   const isFirstTimeUser = !loading && !loadFailed && nonDemoMemorials.length === 0
 
   const ru = lang !== 'en'
-  const pricingCards = [
-    {
-      id: 'free', name: ru ? 'Бесплатно' : 'Free', price: '$0',
-      features: [ru ? '1 мемориал · 15 текстовых ответов / месяц' : '1 memorial · 15 text replies / month'],
-      cta: ru ? 'Начать бесплатно' : 'Start free',
-    },
-    ...plans.map(plan => ({
-      id: plan.name, name: plan.name, price: `$${plan.price}`, period: ru ? '/год' : '/year',
-      desc: ru ? 'Заявка без оплаты' : 'Register interest, no payment',
-      features: ru ? [
-        `До ${plan.pages} мемориалов`, `${plan.storage} ГБ хранилища`,
-        `${plan.text} текстовых ответов / месяц`, `До ${plan.clones} клонов голоса`,
-        `Около ${plan.voice} минут озвучки / месяц`,
-      ] : [
-        `${plan.pages} memorials`, `${plan.storage} GB storage`,
-        `${plan.text} text replies / month`, `${plan.clones} voice clones`,
-        `About ${plan.voice} voice minutes / month`,
-      ],
-      cta: ru ? 'Посмотреть тарифы' : 'View plans', highlight: plan.name === 'Family',
-    })),
-    {
-      id: 'lifetime', name: 'Lifetime', price: ru ? 'Индивидуально' : 'Custom',
-      features: [ru ? 'Срок хранения и AI — по соглашению' : 'Storage term and AI agreed separately'],
-      cta: ru ? 'Обсудить тариф' : 'Discuss plan',
-    },
+  const views = [
+    ['grid', ru ? 'Карточки' : 'Cards'],
+    ['list', ru ? 'Список' : 'List'],
+    ['album', ru ? 'Альбом' : 'Album'],
+    ['evening', ru ? 'Вечер' : 'Evening'],
   ]
 
-  const showMemorialsContent = true
-  const showDemoRevealStrip = false
-
+  const visibleMemorials = nonDemoMemorials.filter(m => matchesMemorial(m, search))
   const renderMemorialCard = (memorial, i) => {
-    const deceased = isDeceasedMemorial(memorial)
+    const name = memorialName(memorial)
+    const initials = memorial.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('')
+    const fallback = <span className="directory-initials">{initials}</span>
+    const birth = memorial.birth_year || memorial.birth_date?.slice(0, 4)
+    const death = memorial.death_year || memorial.death_date?.slice(0, 4)
+    const years = !birth && death ? (ru ? 'Ум. ' : 'Died ') + death : [birth, death].filter(Boolean).join(' — ')
+    const memories = ru ? 'Воспоминания' : 'Memories'
     return (
-      <div
-        key={memorial.id}
-        className={`memorial-card memorial-card--${deceased ? 'deceased' : 'living'}`}
-        style={{ animationDelay: `${i * 0.07}s` }}
-      >
+      <article key={memorial.id} className="memorial-card">
         <Link to={`/memorials/${memorial.id}`} className="memorial-card-link">
-          <div className="card-cover-wrap">
-            <div
-              className={`card-cover ${deceased ? 'card-cover--deceased' : 'card-cover--living'}`}
-            >
-              {memorial.cover_photo_url || memorial.cover_photo_id ? (
-                <ApiMediaImage
-                  portrait={{ memorialId: memorial.id, kind: 'cover', version: memorial.updated_at }}
-                  mediaId={memorial.cover_photo_id}
-                  thumbnail={memorial.cover_photo_url ? null : 'large'}
-                  alt={memorial.name}
-                  className="card-cover-img"
-                  loading={i < 4 ? 'eager' : 'lazy'}
-                  eager={i < 4}
-                  fallback={<div className="card-no-cover"><span>🕯</span></div>}
-                />
-              ) : (
-                <div className="card-no-cover"><span>🕯</span></div>
-              )}
-            </div>
-            {deceased && (
-              <span className="card-cover-candle" aria-hidden="true" title={t('home.memorial_candle_title')}>
-                🕯
-              </span>
-            )}
-          </div>
-
-          <div className="card-body">
-            <h3 className="card-name">{memorialName(memorial)}</h3>
-            {memorial.description && (
-              <p className="card-description">{memorial.description}</p>
-            )}
-            <div className="card-meta">
-              {(memorial.birth_date || memorial.death_date) ? (
-                <span className="card-dates">
-                  {memorial.birth_date && new Date(memorial.birth_date).getFullYear()}
-                  {memorial.birth_date && memorial.death_date && ' — '}
-                  {memorial.death_date && new Date(memorial.death_date).getFullYear()}
-                </span>
-              ) : (
-                <span />
-              )}
-              <span className="card-counts">
-                {t('home.card_counts', {
-                  memories: memorial.memories_count,
-                  media: memorial.media_count,
-                })}
-              </span>
+          <span className="directory-portrait" aria-hidden="true">
+            {memorial.cover_photo_url || memorial.cover_photo_id ? (
+              <ApiMediaImage
+                portrait={{ memorialId: memorial.id, kind: 'cover', version: memorial.updated_at }}
+                mediaId={memorial.cover_photo_id}
+                thumbnail={memorial.cover_photo_url ? null : 'small'}
+                alt="" className="directory-photo" loading={i < 6 ? 'eager' : 'lazy'}
+                eager={i < 6} fallback={fallback}
+              />
+            ) : fallback}
+          </span>
+          <div className="directory-info">
+            <h3>{name}</h3>
+            <div className="directory-meta">
+              {isDeceasedMemorial(memorial) && <svg viewBox="0 0 16 22" width="12" height="17" role="img" aria-label={t('home.memorial_candle_title')}>
+                <path fill="currentColor" d="M8 0C8 3 4 5 5 8a3.3 3.3 0 0 0 6-1C11 4 9 3 8 0Z"/>
+                <path stroke="currentColor" fill="none" strokeWidth="1.5" d="M5 20v-9h6v9M2 20h12"/>
+              </svg>}
+              {years && <span>{years}</span>}
+              {memorial.media_count > 0 && <span className="directory-files">
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-4 3 2 4-5 5 6"/></svg>
+                <span className="directory-sr">{ru ? 'Файлы' : 'Files'}</span>{memorial.media_count}
+              </span>}
             </div>
           </div>
         </Link>
-        <div className="memorial-card-actions">
-          <Link
-            to={`/memorials/${memorial.id}?tab=memories`}
-            className="btn btn-card-memories"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {t('home.add_memories')}
-          </Link>
-        </div>
-      </div>
+        <Link to={`/memorials/${memorial.id}?tab=memories`} className="directory-book"
+          title={memories} aria-label={`${memories} · ${name} · ${memorial.memories_count || 0}`}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1Zm0 0v14"/>
+          </svg>
+          {memorial.memories_count > 0 && memorial.memories_count}
+        </Link>
+      </article>
     )
   }
 
   return (
-    <div className={`home${showDemoRevealStrip ? ' home--demo-first-screen' : ''}`}>
-      {/* ── Hero ── */}
-      <section className={`hero${showDemoRevealStrip ? ' hero--with-demo-reveal' : ''}`}>
+    <div className="home">
+      {isFirstTimeUser && <section className="hero">
         <div className="hero-inner">
           <div className={`hero-text${heroFontsReady ? ' hero-text--fonts-ready' : ''}`}>
             <div className="hero-brand" aria-label="vspomin.ai">
               <BrandVisual className="hero-brand-lockup" />
             </div>
-            {nonDemoMemorials.length ? <>
-              <h1 className="hero-tagline">{ru ? 'Ваш семейный архив' : 'Your family archive'}</h1>
-              <p className="hero-subtitle"><Link style={{color:'inherit'}} to={'/memorials/'+nonDemoMemorials[0].id}>
-                {ru ? 'Открыть' : 'Open'} · {memorialName(nonDemoMemorials[0])} →</Link></p>
-            </> : <>
             <h1 className="hero-tagline">
               <span>{t('home.tagline_plain')}</span><br />
               <em>{t('home.tagline_em')}</em>
             </h1>
-            <p className="hero-subtitle">{t('home.subtitle')}</p></>}
+            <p className="hero-subtitle">{t('home.subtitle')}</p>
             <div className="hero-cta">
               <CreateMemorialHeroButton
                 label={t('home.cta')}
@@ -218,69 +171,38 @@ function Home() {
         <div className="hero-scroll-cue" aria-hidden="true">
           <div className="scroll-line" />
         </div>
-      </section>
-
-      {/* ── Pricing ── */}
-      <section className="pricing-section" id="pricing">
-        <div className="pricing-inner">
-          <h2 className="pricing-title">{t('home.pricing_title')}</h2>
-          <p className="pricing-subtitle">{t('home.pricing_subtitle')}</p>
-          <div className="pricing-grid">
-            {pricingCards.map((plan) => (
-              <div
-                key={plan.id}
-                className={`pricing-card${plan.highlight ? ' pricing-card--highlight' : ''}`}
-              >
-                {plan.highlight && (
-                  <span className="pricing-popular">{t('home.pricing_popular')}</span>
-                )}
-                {plan.badge && !plan.highlight && (
-                  <span className="pricing-badge">{plan.badge}</span>
-                )}
-                <div className="pricing-card-header">
-                  <span className="pricing-plan-name">{plan.name}</span>
-                  <span className="pricing-plan-desc">{plan.desc}</span>
-                </div>
-                <div className="pricing-price">
-                  <span className="pricing-amount">{plan.price}</span>
-                  {plan.period && <span className="pricing-period">{plan.period}</span>}
-                </div>
-                {plan.annual && (
-                  <div className="pricing-annual">{plan.annual}</div>
-                )}
-                <ul className="pricing-features">
-                  {plan.features.map((f, i) => (
-                    <li key={i}>{f}</li>
-                  ))}
-                </ul>
-                <Link
-                  to={plan.id === 'free' ? '/memorials/new' : '/pricing'}
-                  className={`btn pricing-plan-cta${plan.highlight ? ' btn-primary' : ' btn-outline'}`}
-                >
-                  {plan.cta}
-                </Link>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      </section>}
 
       <FamilyNotifications />
-
-      {/* ── Memorials List (скрыт на первом экране, если в списке только демо-сиды) ── */}
-      {showMemorialsContent && (
-        <div ref={homeContentRef} id="home-memorials-panel" className="home-content">
+      <div id="home-memorials-panel" className="home-content">
           <div className="section-header">
             <h2 className="section-title">{t('home.section_title')}</h2>
-            {!loading && !loadFailed && memorials.length > 0 && (
+            {!loading && !loadFailed && nonDemoMemorials.length > 0 && (
               <span className="section-count">
-                {t('home.count_label', { n: nonDemoMemorials.length })}
+                {search.trim() ? visibleMemorials.length + ' / ' + nonDemoMemorials.length : nonDemoMemorials.length}
               </span>
+            )}
+            {!loading && !loadFailed && nonDemoMemorials.length > 1 && (
+              <div className="directory-views" role="group" aria-label={ru ? 'Вид мемориалов' : 'Directory view'}>
+                {views.map(([key, title]) => (
+                  <button type="button" key={key} aria-pressed={key === view} onClick={() => {
+                    setView(key)
+                    try { localStorage.setItem('memorialDirectoryView', key) } catch { /* Private mode. */ }
+                  }}>{title}</button>
+                ))}
+              </div>
             )}
           </div>
 
-          <label style={{display:"block",marginBottom:20}}>{ru?'Поиск по имени или девичьей фамилии':'Search by name or birth surname'}<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder={ru?'Например, Светлана Бахар':'Name or birth surname'} /></label>
-          {!loading && !loadFailed && search.trim() && !nonDemoMemorials.some(m=>matchesMemorial(m,search)) && <p role="status">{ru?'Ничего не найдено':'No results'}</p>}
+          {!loading && !loadFailed && nonDemoMemorials.length > 0 && (
+            <label className="directory-search">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+              <input type="search" value={search} onChange={e => setSearch(e.target.value)}
+                aria-label={ru ? 'Поиск по имени, девичьей фамилии или году' : 'Search by name, birth surname or year'}
+                placeholder={ru ? 'Имя, девичья фамилия, год' : 'Name, birth surname or year'} />
+            </label>
+          )}
+          {!loading && !loadFailed && search.trim() && !visibleMemorials.length && <p role="status">{ru ? 'Ничего не найдено' : 'No results'}</p>}
           {loadFailed ? (
             <div role="alert">
               <p>{ru ? 'Не удалось загрузить семейные страницы. Попробуйте ещё раз.' : 'Family pages could not be loaded. Please try again.'}</p>
@@ -290,7 +212,7 @@ function Home() {
             <div className="loading" />
           ) : (
             <>
-              <div className="memorials-grid">
+              <div className="memorials-grid" data-view={nonDemoMemorials.length > 1 ? view : 'grid'}>
                 {nonDemoMemorials.length === 0 ? (
                   <div className="home-empty">
                     <div className="home-empty-icon">🕯</div>
@@ -312,7 +234,7 @@ function Home() {
                     </div>
                   </div>
                 ) : (
-                  nonDemoMemorials.filter(m=>matchesMemorial(m,search)).map((memorial, i) => renderMemorialCard(memorial, i))
+                  visibleMemorials.map(renderMemorialCard)
                 )}
               </div>
 
@@ -323,8 +245,8 @@ function Home() {
               )}
             </>
           )}
-        </div>
-      )}
+        <div className="directory-pricing"><Link to="/pricing">{ru ? 'Тарифы и возможности' : 'Plans and features'}</Link></div>
+      </div>
 
       {showTutorial && (
         <CreateMemorialTutorial onClose={() => setShowTutorial(false)} />

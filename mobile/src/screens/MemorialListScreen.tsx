@@ -1,13 +1,16 @@
+import { PrivateImage } from "../components/MediaPlayers";
 import React, { useCallback, useRef, useState } from "react";
 import {
   AppState,
   ActivityIndicator,
-  Image,
   Pressable,
+  StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
+import Icon from "@expo/vector-icons/MaterialCommunityIcons";
 import { useFocusEffect } from "expo-router";
 import type { MobileApi, User, Memorial } from "../api/client";
 import {
@@ -17,19 +20,38 @@ import {
   Logo,
   Screen,
   message,
-  years,
 } from "../components/UI";
 import { styles as s, colors } from "../theme";
+import { albumColumns, albumYears, filterMemorials, listDates, listName } from "../utils/memorialList";
+
+function ListPortrait({ api, item, album = false }: { api: MobileApi; item: Memorial; album?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const initials = item.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase();
+  const fallback = <Text style={[styles.initials, album && styles.albumInitials]}>{initials}</Text>;
+  return (
+    <View style={[styles.oval, album && styles.frame]}>
+      <View style={[styles.portrait, album && styles.albumPortrait]}>
+        {(item.cover_photo_id || item.cover_photo_url) && !failed ? (
+          <PrivateImage accessible={false} source={api.coverPortraitSource(item.id)}
+            onError={() => setFailed(true)} fallback={fallback} style={album ? styles.albumPhoto : styles.photo} />
+        ) : fallback}
+      </View>
+    </View>
+  );
+}
+
 export function MemorialListScreen({
   api,
   user,
   onOpen,
+  onMemories,
   onCreate,
   onProfile,
 }: {
   api: MobileApi;
   user: User;
   onOpen: (id: number) => void;
+  onMemories: (id: number) => void;
   onCreate: () => void;
   onProfile: () => void;
 }) {
@@ -64,6 +86,10 @@ export function MemorialListScreen({
       };
     }, [load]),
   );
+  const visible = filterMemorials(items, search);
+  const { width, fontScale } = useWindowDimensions();
+  const columns = albumColumns(width, fontScale);
+  const album = items.length > 1;
   return (
     <Screen refreshing={loading} onRefresh={() => void load()}>
       <View style={[s.row, { justifyContent: "space-between" }]}>
@@ -86,21 +112,33 @@ export function MemorialListScreen({
           </Text>
         </Pressable>
       </View>
-      <Text style={[s.small, { marginTop: 16, letterSpacing: 1.2 }]}>
-        СЕМЕЙНЫЙ АРХИВ
-      </Text>
-      <Text style={s.title}>Мои страницы</Text>
-      <Text style={s.subtitle}>
-        Люди, истории и мгновения, которые хочется сохранить.
-      </Text>
-      <Button label="+ Создать страницу" onPress={onCreate} />
-      <TextInput
-        accessibilityLabel="Поиск по имени или девичьей фамилии"
-        style={s.input}
-        placeholder="Имя или девичья фамилия"
-        value={search}
-        onChangeText={setSearch}
-      />
+      <View style={styles.controls}>
+        <View style={[s.row, { justifyContent: "space-between", flexWrap: "wrap", gap: 6 }]}>
+          <View style={[s.row, {gap: 8}]}>
+            <Text accessibilityRole="header" style={styles.heading}>Мемориалы</Text>
+            {album && <Text style={styles.count}>{items.length}</Text>}
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="+ Создать страницу"
+            onPress={onCreate} style={({ pressed }) => [styles.create, pressed && styles.pressed]}>
+            <Text style={styles.action}>+ Создать</Text>
+          </Pressable>
+        </View>
+        {!!items.length && (
+          <View style={[s.input, styles.search]}>
+            <Icon name="magnify" size={20} color={colors.primary} />
+            <TextInput accessibilityLabel="Поиск по имени, девичьей фамилии или году"
+              style={[s.grow, styles.query]} placeholderTextColor={colors.muted}
+              placeholder="Имя, фамилия или год" value={search}
+              autoCorrect={false} returnKeyType="search" onChangeText={setSearch} />
+            {!!search && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Очистить поиск"
+                style={styles.clear} onPress={() => setSearch("")}>
+                <Text style={styles.arrow}>×</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
+      </View>
       <ErrorText error={error} />
       {loading && !items.length ? <ActivityIndicator accessibilityLabel="Загрузка страниц" color={colors.primary} /> : null}
       {Boolean(error) && (
@@ -116,52 +154,115 @@ export function MemorialListScreen({
           body="Создайте страницу близкого. Материалы будут доступны в этом аккаунте и на сайте."
         />
       )}
-      {items
-        .filter((item) =>
-          search.trim().toLocaleLowerCase().split(/\s+/).every(token => `${item.name} ${item.maiden_name || ""}`.toLocaleLowerCase().includes(token)),
-        )
-        .map((item) => (
-          <Pressable
-            accessibilityRole="button"
-            key={item.id}
-            onPress={() => onOpen(item.id)}
-            style={[s.card, s.row]}
-          >
-            {item.cover_photo_id ? (
-              <Image
-                source={api.mediaSource(item.cover_photo_id)}
-                style={{ width: 66, height: 82, borderRadius: 30 }}
-              />
-            ) : (
-              <View
-                style={{
-                  width: 66,
-                  height: 82,
-                  borderRadius: 30,
-                  backgroundColor: colors.warm,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text style={[s.h2, { color: colors.primary }]}>
-                  {item.name.slice(0, 1)}
-                </Text>
-              </View>
-            )}
-            <View style={s.grow}>
-              <Text style={[s.h2, { fontSize: 23 }]}>{item.name}{item.maiden_name ? ` (${item.maiden_name})` : ""}</Text>
-              <Text style={s.small}>{years(item)}</Text>
-              <Text style={s.small}>{item.current_user_role === 'owner' ? 'Владелец' : item.current_user_role === 'editor' ? 'Редактор' : 'Просмотр'}</Text>
-              <Text numberOfLines={2} style={s.small}>
-                {item.description || "Открыть страницу и воспоминания"}
-              </Text>
+      {!!items.length && !visible.length && (
+        <Text accessibilityLiveRegion="polite" style={s.text}>Совпадений нет. Попробуйте другую фамилию или год.</Text>
+      )}
+      {album && !!visible.length && (
+        <View style={styles.album}>
+          {Array.from({ length: Math.ceil(visible.length / columns) }, (_, row) => (
+            <View key={row} style={styles.albumRow}>
+              {Array.from({ length: columns }, (_, column) => {
+                const item = visible[row * columns + column];
+                if (!item) return <View key={`empty-${column}`} style={s.grow} />;
+                const years = albumYears(item);
+                const name = listName(item);
+                const role = item.current_user_role === "editor" ? "Редактор"
+                  : item.current_user_role === "viewer" ? "Просмотр" : "";
+                const files = item.media_count || 0;
+                return (
+                  <View key={item.id} style={styles.card}>
+                    <Pressable accessibilityRole="button"
+                      accessibilityLabel={[name, listDates(item), role, files ? `Файлы: ${files}` : ""].filter(Boolean).join(", ")}
+                      onPress={() => onOpen(item.id)}
+                      style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}>
+                      <ListPortrait key={item.cover_photo_id ?? "initials"} api={api} item={item} album />
+                      <Text style={styles.albumName}>{name}</Text>
+                      {(!!years || files > 0) && (
+                        <View style={styles.metadata}>
+                          {!!years && <Text style={styles.years}>
+                            {!!item.death_date && <Icon name="candle" size={14} />} {years}
+                          </Text>}
+                          {files > 0 && <Text style={styles.files}><Icon name="image-outline" size={14} /> {files}</Text>}
+                        </View>
+                      )}
+                      {!!role && <Text style={styles.role}>{role}</Text>}
+                    </Pressable>
+                    <Pressable accessibilityRole="button"
+                      accessibilityLabel={`Воспоминания, ${name}, ${item.memories_count || 0}`}
+                      onPress={() => onMemories(item.id)}
+                      style={({ pressed }) => [styles.book, pressed && styles.pressed]}>
+                      <Icon name="book-open-variant" size={18} color={colors.primary} />
+                      {!!item.memories_count && <Text style={styles.years}>{item.memories_count}</Text>}
+                    </Pressable>
+                  </View>
+                );
+              })}
             </View>
-            <Text style={{ fontSize: 25, color: colors.primary }}>›</Text>
-          </Pressable>
-        ))}
-      <Text style={s.small}>
-        Потяните вниз, чтобы получить последние изменения с других устройств.
-      </Text>
+          ))}
+        </View>
+      )}
+      {!album && !!visible.length && (
+        <View style={styles.list}>
+          {visible.map((item, index) => {
+            const name = listName(item);
+            const dates = listDates(item);
+            const role = item.current_user_role === "editor" ? "Редактор"
+              : item.current_user_role === "viewer" ? "Просмотр" : "";
+            return (
+              <Pressable key={item.id} accessibilityRole="button"
+                accessibilityLabel={[name, dates, role].filter(Boolean).join(", ")}
+                onPress={() => onOpen(item.id)}
+                style={({ pressed }) => [s.row, styles.entry, index > 0 && styles.divider, pressed && styles.pressed]}>
+                <ListPortrait key={item.cover_photo_id ?? "initials"} api={api} item={item} />
+                <View style={s.grow}>
+                  <Text style={styles.name}>{name}</Text>
+                  {!!dates && <Text style={styles.dates}>{dates}</Text>}
+                  {!!role && <Text style={s.small}>{role}</Text>}
+                </View>
+                <Text style={styles.arrow}>›</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
     </Screen>
   );
 }
+
+
+const styles = StyleSheet.create({
+  controls: { gap: 10 },
+  count: { backgroundColor: "#F1E8DA", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, color: colors.primary, overflow: "hidden" },
+  album: { marginHorizontal: -10, gap: 8 },
+  albumRow: { flexDirection: "row", gap: 8 },
+  card: { ...s.grow, borderWidth: 1, borderColor: "#E8D8C1", borderRadius: 16, backgroundColor: "#FFFDF8", overflow: "hidden" },
+  cardBody: { flex: 1, paddingHorizontal: 7, paddingVertical: 12, alignItems: "center", gap: 5 },
+  frame: { width: 76, height: 76, borderRadius: 38, borderWidth: 1, borderColor: "#C39151", padding: 3, backgroundColor: "#FFF9F0", marginBottom: 3 },
+  albumPortrait: { backgroundColor: "#F3E4CD", borderRadius: 34, overflow: "hidden", transform: [] },
+  albumPhoto: { width: 68, height: 68, transform: [{scaleX: 1.25}] },
+  albumInitials: { ...s.h2, color: colors.primary, fontSize: 20, fontWeight: "400", transform: [{scaleX: 1.25}] },
+  albumName: { ...s.h2, fontSize: 17, lineHeight: 21, textAlign: "center" },
+  metadata: { flexDirection: "row", justifyContent: "center", flexWrap: "wrap", columnGap: 6 },
+  years: { color: "#884916", fontSize: 14, lineHeight: 19, textAlign: "center" },
+  files: { color: "#685C52", fontSize: 14, lineHeight: 19 },
+  role: { color: "#685C52", fontSize: 14, textAlign: "center" },
+  book: { position: "absolute", right: 0, top: 0, minWidth: 44, minHeight: 44, paddingTop: 7, alignItems: "center", borderRadius: 12 },
+  heading: { ...s.h2, fontSize: 24 },
+  create: { minHeight: 44, paddingHorizontal: 10, borderRadius: 12, justifyContent: "center" },
+  action: { color: colors.primary, fontWeight: "600", fontSize: 16 },
+  search: { padding: 0, paddingLeft: 12, gap: 8, flexDirection: "row", alignItems: "center" },
+  query: { minHeight: 48, paddingVertical: 8, color: colors.text, fontSize: 16 },
+  clear: { width: 46, minHeight: 46, justifyContent: "center", alignItems: "center" },
+  list: { borderWidth: 1, borderColor: colors.border, borderRadius: 15, backgroundColor: colors.surface, overflow: "hidden" },
+  entry: { paddingHorizontal: 10, paddingVertical: 8, minHeight: 68, gap: 8 },
+  divider: { borderTopWidth: 1, borderTopColor: colors.border },
+  pressed: { backgroundColor: colors.warm },
+  oval: { width: 52, height: 52, marginHorizontal: -4, borderRadius: 26, overflow: "hidden",
+    backgroundColor: colors.warm, transform: [{ scaleX: 0.8 }] },
+  portrait: { flex: 1, alignItems: "center", justifyContent: "center", transform: [{ scaleX: 1.25 }] },
+  photo: { width: 52, height: 52 },
+  initials: { fontSize: 16, fontWeight: "600", color: colors.primary },
+  name: { ...s.h2, fontSize: 19, lineHeight: 24 },
+  dates: { fontSize: 15, lineHeight: 21, color: "#685C52" },
+  arrow: { fontSize: 24, color: colors.primary },
+});

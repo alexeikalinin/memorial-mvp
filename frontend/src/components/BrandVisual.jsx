@@ -14,8 +14,12 @@ export default function BrandVisual({ kind = 'logo', className = '', tone = 'dar
   const isLogo = kind === 'logo'
   const motion = format === 'square' ? (tone === 'light' ? squareLight : square) : (tone === 'light' ? logoLight : logo)
   const still = format === 'square' ? (tone === 'light' ? squareLightStatic : squareStatic) : (tone === 'light' ? logoLightStatic : logoStatic)
-  return <span className={`brand-visual ${className}`}>
-    <img className="brand-motion" src={isLogo ? motion : lantern} alt={isLogo ? 'vspomin.ai' : ''} />
-    <img className="brand-still" src={isLogo ? still : lanternStatic} alt={isLogo ? 'vspomin.ai' : ''} />
-  </span>
+  // Loading both SVGs can leave active animations during WebKit page teardown.
+  const staticMedia = isLogo
+    ? '(prefers-reduced-motion: reduce), (pointer: coarse), (max-width: 760px)'
+    : '(prefers-reduced-motion: reduce)'
+  return <picture className={`brand-visual ${className}`}>
+    <source media={staticMedia} srcSet={isLogo ? still : lanternStatic} />
+    <img src={isLogo ? motion : lantern} alt={isLogo ? 'vspomin.ai' : ''} />
+  </picture>
 }

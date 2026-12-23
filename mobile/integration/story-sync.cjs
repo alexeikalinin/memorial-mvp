@@ -1,0 +1,60 @@
+// Disposable readiness_server on 8189, Expo Web on 8081. Synthetic account only.
+const {chromium,expect}=require('../../e2e/node_modules/@playwright/test');
+(async()=>{
+ const browser=await chromium.launch();
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const button=name=>page.getByRole('button',{name,exact:true});
+ const base='http://127.0.0.1:8189/api/v1';
+ const credentials={email:'mobile-qa@example.com',password:'MobileTest123!'};
+ try{
+  const {access_token}=await (await page.request.post(base+'/auth/login',{data:credentials})).json();
+  const headers={Authorization:'Bearer '+access_token};
+  const url=base+'/memorials/1/draft';
+  const draft=async()=> (await page.request.get(url,{headers})).json();
+  const first=await draft();
+  const wav=await (await page.request.get(base+'/media/2',{headers})).body();
+  expect(wav.slice(0,4).toString()).toBe('RIFF');
+  const seed=await page.request.put(url,{headers,multipart:{revision:first?.revision||'',content:'С компьютера',audio:{name:'sound.wav',mimeType:'audio/wav',buffer:wav}}});
+  expect(seed.ok()).toBe(true);
+  await page.goto('http://localhost:8081',{timeout:120000});
+  await page.getByLabel('Электронная почта').fill(credentials.email,{timeout:100000});
+  await page.getByLabel('Пароль',{exact:true}).fill(credentials.password);
+  await button('Войти').click();
+  await page.getByRole('button').filter({hasText:'Соколова Александра'}).click();
+  await button('+ Добавить воспоминание').click();
+  const field=page.getByLabel('Ваше воспоминание',{exact:true});
+  await expect(field).toHaveValue('С компьютера');
+  let received=false;
+  await page.route('**/api/v1/ai/transcribe',async route=>{
+   received=!!route.request().postDataBuffer()?.includes(wav);
+   await route.fulfill({json:{text:'Распознанная тестовая фраза'}});
+  });
+  await button('Перевести в текст').click();
+  await expect(field).toHaveValue('С компьютера\n\nРаспознанная тестовая фраза');
+  expect(received).toBe(true);
+  await field.fill('Продолжено на телефоне');
+  await button('Продолжить позже').click();
+  await expect(field).toHaveCount(0);
+  const updated=await draft();
+  expect(updated.content).toBe('Продолжено на телефоне');
+  expect(updated.file_name).toBe('voice.wav');
+  await page.getByRole('button',{name:/Сохранить историю/}).first().click();
+  await expect(field).toHaveValue(updated.content);
+  await expect(button('Перевести в текст')).toHaveCount(0);
+  const changed=await page.request.put(url,{headers,multipart:{revision:updated.revision,content:'Новая версия с сайта'}});
+  expect(changed.ok()).toBe(true);
+  await field.fill('Конфликт');
+  await button('Открыть сохранённую версию').click();
+  await expect(field).toHaveValue('Новая версия с сайта');
+  const saved=page.waitForResponse(r=>r.url().endsWith('/memories')&&r.request().method()==='POST');
+  await button('Сохранить').click();
+  const memory=await (await saved).json();
+  expect(memory.has_original).toBe(true);
+  expect(await draft()).toBeNull();
+  const file=await page.request.get(base+'/memorials/1/memories/'+memory.id+'/original',{headers});
+  expect((await file.body()).equals(wav)).toBe(true);
+  await expect(page.getByText('Исходная запись голоса').first()).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  console.log('PASS mobile web + API cross-device draft, conflict and byte-identical original');
+ }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1});

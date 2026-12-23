@@ -560,9 +560,10 @@ export default {
     reload: 'Reload page',
   },
   verifyBanner: {
+    failed: 'Could not send the email. Please try again later.',
     sent: 'Verification email sent! Check your inbox.',
     prompt_1: 'Please verify your email address',
-    prompt_2: 'to keep your account secure.',
+    prompt_2: ' to keep your account secure.',
     sending: 'Sending…',
     resend: 'Resend email',
     dismiss: 'Dismiss',

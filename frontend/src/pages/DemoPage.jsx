@@ -24,12 +24,14 @@ function detectFamily(name) {
 }
 
 export default function DemoPage() {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
   const families = t('demoPage.families')
   const FAMILIES = FAMILY_KEYS.map(key => ({ key, color: FAMILY_COLORS[key], ...families[key] }))
 
   const [memorials, setMemorials] = useState([])
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+  const [retry, setRetry] = useState(0)
   const [selected, setSelected] = useState(null)
   const [tutorialStep, setTutorialStep] = useState(() => {
     try {
@@ -51,11 +53,19 @@ export default function DemoPage() {
   }
 
   useEffect(() => {
+    let active = true
+    setLoading(true)
+    setFailed(false)
     memorialsAPI.listDemo()
-      .then(r => setMemorials(Array.isArray(r.data) ? r.data : []))
-      .catch(() => setMemorials([]))
-      .finally(() => setLoading(false))
-  }, [])
+      .then(({ data }) => {
+        if (!active) return
+        if (!Array.isArray(data) || !data.some(m => detectFamily(m.name))) setFailed(true)
+        else setMemorials(data)
+      })
+      .catch(() => { if (active) setFailed(true) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [retry])
 
   const byFamily = {}
   for (const f of FAMILIES) byFamily[f.key] = []
@@ -87,12 +97,20 @@ export default function DemoPage() {
       </div>
 
       {/* ── Family cards ── */}
-      {!selected && (
+      {failed && <div role="alert" className="demo-loading">
+        <p>{lang === 'ru' ? 'Не удалось загрузить примеры семей.' : 'Could not load sample families.'}</p>
+        <button type="button" className="btn-back" onClick={() => setRetry(n => n + 1)}>
+          {lang === 'ru' ? 'Повторить' : 'Retry'}
+        </button>
+      </div>}
+      {loading && <div className="demo-loading" role="status">{t('demoPage.loading')}</div>}
+      {!selected && !loading && !failed && (
         <div className="demo-families">
           {FAMILIES.map(f => {
             const members = byFamily[f.key] || []
             const count = members.length
-            const p = members.find(m => m.name.includes(f.patriarch.split(' ')[0]))
+            if (!count) return null
+            const p = members.find(m => m.cover_photo_id && m.name.includes(f.patriarch.split(' ')[0])) || members.find(m => m.cover_photo_id)
             return (
               <button
                 key={f.key}
@@ -144,13 +162,14 @@ export default function DemoPage() {
             <div className="demo-members-grid">
               {activeMembers
                 .sort((a, b) => {
-                  const ay = a.birth_date ? new Date(a.birth_date).getFullYear() : 9999
-                  const by2 = b.birth_date ? new Date(b.birth_date).getFullYear() : 9999
+                  const ay = a.birth_date ? Number(a.birth_date.slice(0, 4)) : 9999
+                  const by2 = b.birth_date ? Number(b.birth_date.slice(0, 4)) : 9999
                   return ay - by2
                 })
                 .map(m => {
-                  const birthYear = m.birth_date ? new Date(m.birth_date).getFullYear() : null
-                  const deathYear = m.death_date ? new Date(m.death_date).getFullYear() : null
+                  const initials = m.name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('')
+                  const birthYear = m.birth_date?.slice(0, 4)
+                  const deathYear = m.death_date?.slice(0, 4)
                   return (
                     <Link key={m.id} to={(() => { try { return localStorage.getItem(TUTORIAL_KEY) !== 'done' ? `/m/${m.id}?demo_step=3` : `/m/${m.id}` } catch { return `/m/${m.id}` } })()} className="demo-member-card">
                       <div className="demo-member-cover">
@@ -160,10 +179,10 @@ export default function DemoPage() {
                             thumbnail="small"
                             alt={m.name}
                             className="demo-member-img"
-                            fallback={<div className="demo-member-placeholder">🕯</div>}
+                            fallback={<div className="demo-member-placeholder" aria-hidden="true">{initials}</div>}
                           />
                         ) : (
-                          <div className="demo-member-placeholder">🕯</div>
+                          <div className="demo-member-placeholder" aria-hidden="true">{initials}</div>
                         )}
                       </div>
                       <div className="demo-member-info">

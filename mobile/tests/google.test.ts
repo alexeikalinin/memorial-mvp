@@ -21,3 +21,7 @@ test("wrong origin, scheme, attempt, error or malformed handoff cannot start a s
   ])
     assert.throws(() => googleResult(url, attempt));
 });
+test("ambiguous Google returns are rejected", () => {
+  for (const extra of ["&attempt="+attempt,"&code="+code,"#access_token=other"])
+    assert.throws(() => googleResult(GOOGLE_RETURN_URI+"?attempt="+attempt+"&code="+code+extra,attempt));
+});

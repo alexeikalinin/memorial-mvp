@@ -37,7 +37,7 @@ import { Relatives } from "../components/Relatives";
 import { FirstSteps } from "../components/FirstSteps";
 import { SceneGallery } from "../components/SceneGallery";
 import { MemorialCover } from "../components/MemorialCover";
-import { MediaItem } from "../components/MediaPlayers";
+import { AudioPlayer, MediaItem } from "../components/MediaPlayers";
 import { FeaturedAnswers } from "../components/FeaturedAnswers";
 import { ChatRelations } from "../components/ChatRelations";
 import { ChatPanel } from "../components/ChatPanel";
@@ -65,8 +65,10 @@ function MemorialContent({
   onBack,
   onOpen,
   welcome = false,
+  startInMemories = false,
 }: {
   welcome?: boolean;
+  startInMemories?: boolean;
   api: MobileApi;
   id: number;
   onBack: () => void;
@@ -100,6 +102,17 @@ function MemorialContent({
   const generation = useRef(0);
   const sectionRequest = useRef(0);
   const editDirty = useRef(false);
+  const pendingShortcut = useRef(startInMemories);
+  const openSection = useCallback(async (next: Section, owner: boolean) => {
+    const request=++sectionRequest.current;
+    setSection(next);setError("");setSectionLoading(true);
+    try {
+      if(next==="relatives") setFamilyRevision(value => value + 1);
+      if(next==="timeline"){const data=await api.getTimeline(id);if(request===sectionRequest.current)setTimeline(data)}
+      if((next==="manage"||next==="memories")&&owner){const data=await api.getPendingMemories(id);if(request===sectionRequest.current)setPending(data)}
+    }catch(e){if(request===sectionRequest.current)setError(message(e))}
+    finally{if(request===sectionRequest.current)setSectionLoading(false)}
+  }, [api, id]);
   const load = useCallback(async () => {
     const request = ++generation.current;
     setLoading(true);
@@ -107,6 +120,16 @@ function MemorialContent({
       const result = await api.getMemorial(id);
       if (request !== generation.current) return;
       setPerson(result);
+      if (pendingShortcut.current) {
+        pendingShortcut.current = false;
+        if (result.current_user_role) void openSection("memories", result.current_user_role === "owner");
+      }
+      if (result.current_user_role === "owner" || result.current_user_role === "editor") {
+        // The list endpoint includes private recording permissions, unlike the overview.
+        void api.listMemories(id).then(memories => {
+          if (request === generation.current) setPerson(current => current ? { ...current, memories } : current);
+        }).catch(() => { if (request === generation.current) setError("Не удалось обновить записи. Потяните страницу вниз, чтобы повторить."); });
+      }
       if (!editDirty.current) {
         setEditName(result.name);
         setEditDescription(result.description || "");
@@ -121,7 +144,7 @@ function MemorialContent({
     } finally {
       if (request === generation.current) setLoading(false);
     }
-  }, [api, id]);
+  }, [api, id, openSection]);
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -134,7 +157,9 @@ function MemorialContent({
       };
     }, [load]),
   );
+  const leaveStory=useRef<(() => void) | null>(null);
   const back = useCallback(() => {
+    if(compose && leaveStory.current){leaveStory.current();return}
     if (section === "relatives" && branches.length) setBranches(path => path.slice(0, -1));
     else if (compose) setCompose(false);
     else if (section !== "overview") setSection("overview");
@@ -148,16 +173,7 @@ function MemorialContent({
     });
     return () => sub.remove();
   }, [back, section, compose]);
-  const open = async (next: Section) => {
-    const request=++sectionRequest.current;
-    setSection(next);setError("");setSectionLoading(true);
-    try {
-      if(next==="relatives") setFamilyRevision(value => value + 1);
-      if(next==="timeline"){const data=await api.getTimeline(id);if(request===sectionRequest.current)setTimeline(data)}
-      if((next==="manage"||next==="memories")&&person?.current_user_role==="owner"){const data=await api.getPendingMemories(id);if(request===sectionRequest.current)setPending(data)}
-    }catch(e){if(request===sectionRequest.current)setError(message(e))}
-    finally{if(request===sectionRequest.current)setSectionLoading(false)}
-  };
+  const open = (next: Section) => openSection(next, person?.current_user_role === "owner");
   const upload = async (kind: "photos" | "file") => {
     setError("");
     try {
@@ -381,7 +397,8 @@ function MemorialContent({
               {compose ? (
                 canEdit ? (
                   <MemoryComposer
-                    key={editingMemory?.id || "new"}
+                    leave={leaveStory}
+                    key={`${id}-${editingMemory?.id || "new"}`}
                     api={api}
                     id={id}
                     initialMemory={editingMemory || undefined}
@@ -431,6 +448,7 @@ function MemorialContent({
               {canRead &&
                 person.memories?.map((memory) => (
                   <View key={memory.id} style={s.card}>
+                      {memory.has_original && <><Text style={s.small}>Исходная запись голоса</Text><AudioPlayer source={api.storySource(id,memory.id)} /></>}
                     {Boolean(memory.title) && <Text style={s.h2}>{memory.title}</Text>}
                     {person.current_user_role === "owner" && savedAnswers.some(row => !row.stale && row.audio_variants.length > 0 && row.source_memory_ids.includes(memory.id)) ? <Button secondary label={`Есть озвученные ответы · ${savedAnswers.filter(row => !row.stale && row.audio_variants.length > 0 && row.source_memory_ids.includes(memory.id)).length}`} onPress={() => setAudioMemoryId(audioMemoryId === memory.id ? null : memory.id)} /> : null}
                     {person.current_user_role === "owner" && audioMemoryId === memory.id ? <FeaturedAnswers api={api} id={id} owner memoryId={memory.id} /> : null}
@@ -481,7 +499,7 @@ function MemorialContent({
               ))}
             </>
           )}
-          {section === "chat" && <ChatPanel api={api} id={id} owner={person.current_user_role === "owner"} />}
+          {section === "chat" && <ChatPanel api={api} id={id} ownerId={person.owner_id} />}
           {section === "relatives" && canRead && (
             <Relatives
               key={`${familyRevision}:${branches.at(-1)?.id ?? id}`}
@@ -588,6 +606,7 @@ function MemorialContent({
                   <Text style={s.h2}>На рассмотрении · {pending.length}</Text>
                   {pending.map((memory) => (
                     <View key={memory.id} style={s.card}>
+                      {memory.has_original && <><Text style={s.small}>Исходная запись голоса</Text><AudioPlayer source={api.storySource(id,memory.id)} /></>}
                       <Text style={s.small}>{memory.contributor_name}</Text>
                       <Text style={s.text}>{memory.content}</Text>
                       <Button

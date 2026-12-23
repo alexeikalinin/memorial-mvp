@@ -14,18 +14,20 @@ export default function VerificationBanner() {
   const { t } = useLanguage()
   const [dismissed, setDismissed] = useState(false)
   const [sending, setSending] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [sent, setSent] = useState(false)
 
   // Only show to logged-in, non-demo users with unverified email
   if (!user || user.email_verified || user.is_demo || dismissed) return null
 
   const handleResend = async () => {
+    setFailed(false)
     setSending(true)
     try {
       await authAPI.resendVerification()
       setSent(true)
-    } catch (e) {
-      // ignore — already logged by interceptor
+    } catch {
+      setFailed(true)
     } finally {
       setSending(false)
     }
@@ -37,8 +39,9 @@ export default function VerificationBanner() {
       <span className="verify-banner__text">
         {sent
           ? t('verifyBanner.sent')
-          : <>{t('verifyBanner.prompt_1')} (<strong>{user.email}</strong>) {t('verifyBanner.prompt_2')}</>
+          : <>{t('verifyBanner.prompt_1')} (<strong>{user.email}</strong>){t('verifyBanner.prompt_2')}</>
         }
+        {failed && <strong> {t('verifyBanner.failed')}</strong>}
       </span>
       {!sent && (
         <button

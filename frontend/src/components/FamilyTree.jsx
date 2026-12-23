@@ -448,7 +448,22 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
   const navigate  = useNavigate()
   const { t, lang } = useLanguage()
   const text = (ru, en) => lang === 'en' ? en : ru
-  const [classic, setClassic] = useState(false)
+  // The legacy drag editor needs a mouse. Never switch touch clients to its reduced graph.
+  const [layoutMedia] = useState(() => window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)'))
+  const [desktop, setDesktop] = useState(layoutMedia.matches)
+  const [manualLayout, setClassic] = useState(false)
+  const classic = desktop && canEdit && manualLayout
+  useEffect(() => {
+    function updateLayout() {
+      setDesktop(layoutMedia.matches)
+      if (!layoutMedia.matches) {
+        setClassic(false)
+        setEditMode(false)
+      }
+    }
+    layoutMedia.addEventListener('change', updateLayout)
+    return () => layoutMedia.removeEventListener('change', updateLayout)
+  }, [layoutMedia])
   const canvasRef = useRef(null)
   const [layoutZoom] = useState(() => typeof CSS !== 'undefined' && CSS.supports('zoom', '1'))
 
@@ -1456,7 +1471,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
         onSelect={selectPerson} onOpen={() => navigate(`/memorials/${sourceId}?tab=media`)}
         onAdd={sourceCanEdit && !showAddForm ? beginLink : null}
         fullscreen={treeFullscreen} onFullscreen={toggleTreeFullscreen}
-        onClassic={() => setClassic(true)} />}
+        onClassic={desktop && canEdit ? () => setClassic(true) : null} />}
 
       {/* Tree canvas */}
       {hasTree && (

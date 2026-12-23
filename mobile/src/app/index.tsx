@@ -33,6 +33,7 @@ export default function Home() {
       api={session.api}
       user={session.user}
       onOpen={(id) => router.push(`/m/${id}`)}
+      onMemories={(id) => router.push(`/m/${id}?tab=memories`)}
       onCreate={() => router.push("/create")}
       onProfile={() => router.push("/profile")}
     />

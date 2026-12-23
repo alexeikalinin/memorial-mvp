@@ -213,6 +213,87 @@ test('memory edits/deletion and family chat use existing server contracts',async
  assert.equal(body.include_family_memories,true);assert.equal(body.include_audio,true);
 });
 
+test("private draft preserves the original and uses a revision on publish", async () => {
+  const calls: {url:string;init:RequestInit}[]=[];
+  const {api}=harness((url,init)=>{
+    calls.push({url,init});
+    if(url.endsWith("/auth/login"))return json({access_token:"test-only",user:{id:1}});
+    return json({revision:"v1",file_name:"voice.wav"});
+  });
+  await api.login("qa@example.com","qa");
+  const text={title:"",content:"Семья",event_date:""};
+  const file={uri:"blob:test",file:new Blob(["voice"]),name:"voice.wav"};
+  await api.getDraft(7);
+  const draft=await api.saveDraft(7,text,"",false,file);
+  await api.saveDraft(7,text,draft.revision,true);
+  await api.saveDraft(7,text,draft.revision,false,null);
+  await api.transcribe(7,file);
+  await api.createMemory(7,{content:text.content,draft_revision:draft.revision});
+  assert.ok(calls[1].url.endsWith("/memorials/7/draft"));
+  assert.equal(calls[2].init.method,"PUT");
+  assert.equal(new Headers(calls[2].init.headers).get("Content-Type"),null);
+  const body=(i:number)=>calls[i].init.body as FormData;
+  assert.equal(await (body(2).get("audio") as Blob).text(),"voice");
+  assert.equal(body(3).get("revision"),"v1");
+  assert.equal(body(3).has("audio"),false);
+  assert.equal(body(3).has("remove_audio"),false);
+  assert.equal(body(4).get("remove_audio"),"true");
+  assert.equal(body(5).get("memorial_id"),"7");
+  assert.ok(body(5).has("audio_file"));
+  assert.equal(JSON.parse(String(calls[6].init.body)).draft_revision,"v1");
+  const src=api.storySource(7,22);
+  assert.equal(src.uri,"https://api.example/api/v1/memorials/7/memories/22/original");
+  assert.equal(src.headers?.Authorization,"Bearer test-only");
+  assert.equal(api.storySource(7,"a&b").uri.endsWith("draft/audio?revision=a%26b"),true);
+  await api.logout();
+  assert.equal(api.storySource(7,22).headers,undefined);
+});
+
+test("stale draft is not silently retried", async()=>{
+  let count=0;
+  const {api}=harness(()=>{count++;return json({detail:"conflict"},409)});
+  await assert.rejects(api.saveDraft(1,{content:"one",title:"",event_date:""},"old",false),
+    e=>e instanceof ApiError&&e.status===409);
+  assert.equal(count,1);
+});
+
+test("late secure storage read cannot restore a signed-out account", async () => {
+  const api = new MobileApi("https://api.example/api/v1", {
+    get:async()=>"old", set:async()=>{}, clear:async()=>{},
+  });
+  await Promise.all([api.hydrate(),api.logout()]);
+  assert.equal(api.hasSession(),false);
+});
+test("private audio sends authorization only for this API's own media", async () => {
+  const {api}=harness(()=>json({access_token:"test",user:{id:1}}));
+  await api.login("qa@example.com","test");
+  assert.deepEqual(api.replySource("/api/v1/media/2"),api.mediaSource(2));
+  assert.deepEqual(api.replySource("https://cdn.example/api/v1/media/2"),{uri:"https://cdn.example/api/v1/media/2"});
+});
+
+test("relative details use one generation and authenticated portraits keep tokens out of URLs", async () => {
+  const { api } = harness((url, init) => {
+    if (url.endsWith("/auth/login")) return json({ access_token: "example-test", user: { id: 1 } });
+    assert.equal(url, "https://api.example/api/v1/family/memorials/8/full-tree?branch=true&max_depth=1&cards=true");
+    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer example-test");
+    return Response.json({ nodes: [] });
+  });
+  await api.login("qa@example.com", "test");
+  assert.deepEqual(await api.getRelativeProfiles(8), { nodes: [] });
+  assert.deepEqual(api.coverPortraitSource(9), {
+    uri: "https://api.example/api/v1/media/portrait/9/cover.jpg",
+    headers: { Authorization: "Bearer example-test" },
+  });
+  assert.deepEqual(api.relativePortraitSource(9, 17), {
+    uri: "https://api.example/api/v1/media/avatar/17.jpg",
+    headers: { Authorization: "Bearer example-test" },
+  });
+  assert.deepEqual(api.relativePortraitSource(9), {
+    uri: "https://api.example/api/v1/media/portrait/9/avatar.jpg",
+    headers: { Authorization: "Bearer example-test" },
+  });
+});
+
 test("owner can set and clear a chat relationship without changing permissions", async () => {
   const member = {user_id: 8, user_email: "family@example.com", role: "viewer"};
   const {api} = harness((url, init) => {
@@ -232,25 +313,6 @@ test("owner can set and clear a chat relationship without changing permissions",
     assert.equal(saved.chat_relation, relation);
     assert.equal(saved.role, "viewer");
   }
-});
-
-test("relative details use one generation and authenticated portraits keep tokens out of URLs", async () => {
-  const { api } = harness((url, init) => {
-    if (url.endsWith("/auth/login")) return json({ access_token: "example-test", user: { id: 1 } });
-    assert.equal(url, "https://api.example/api/v1/family/memorials/8/full-tree?branch=true&max_depth=1&cards=true");
-    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer example-test");
-    return Response.json({ nodes: [] });
-  });
-  await api.login("qa@example.com", "test");
-  assert.deepEqual(await api.getRelativeProfiles(8), { nodes: [] });
-  assert.deepEqual(api.relativePortraitSource(9, 17), {
-    uri: "https://api.example/api/v1/media/avatar/17.jpg",
-    headers: { Authorization: "Bearer example-test" },
-  });
-  assert.deepEqual(api.relativePortraitSource(9), {
-    uri: "https://api.example/api/v1/media/portrait/9/avatar.jpg",
-    headers: { Authorization: "Bearer example-test" },
-  });
 });
 
 test("scene changes patch only the selected scene and reset with null", async () => {

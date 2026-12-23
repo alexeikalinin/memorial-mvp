@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Text, View, Linking } from "react-native";
+import { Text, View, Linking, type TextInput } from "react-native";
 import type { MobileApi } from "../api/client";
 import {
   Screen,
@@ -29,12 +29,14 @@ export function AuthScreen({
     [busy, setBusy] = useState(false),
     [server, setServer] = useState(api.getBaseUrl()),
     [config, setConfig] = useState(false);
+  const passwordInput = React.useRef<React.ComponentRef<typeof TextInput>>(null);
   const finish = async () => {
     await onAuthenticated();
     // Only the home route opts in. A memorial sign-in keeps its own destination.
     if (register) onRegistered?.();
   };
   const submit = async () => {
+    if (busy || !email.trim() || !password || (register && !username.trim())) return;
     setError("");
     setBusy(true);
     try {
@@ -104,13 +106,22 @@ export function AuthScreen({
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
+        autoCorrect={false}
         keyboardType="email-address"
         autoComplete="email"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordInput.current?.focus()}
       />
       <Field
         label="Пароль"
+        inputRef={passwordInput}
         value={password}
         onChangeText={setPassword}
+        returnKeyType="done"
+        onSubmitEditing={() => void submit()}
+        autoCapitalize="none"
+        autoCorrect={false}
         secureTextEntry
         autoComplete={register ? "new-password" : "current-password"}
       />
@@ -139,6 +150,7 @@ export function AuthScreen({
       {__DEV__ && (
         <Button
           secondary
+          disabled={busy}
           label="Настройки подключения"
           onPress={() => setConfig(!config)}
         />
@@ -157,6 +169,7 @@ export function AuthScreen({
             телефону.
           </Text>
           <Button
+            disabled={busy}
             label="Применить адрес"
             onPress={() => {
               void (async () => {

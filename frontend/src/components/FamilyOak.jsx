@@ -49,7 +49,7 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
   const [folded, setFolded] = useState(() => startExpanded ? new Set() : initialOakFolds(model))
   const [rowHeights, setRowHeights] = useState(new Map())
   const layout = useMemo(() => layoutOak(model, folded, rowHeights), [model, folded, rowHeights])
-  const [list, setList] = useState(() => !startExpanded && window.matchMedia('(max-width: 760px)').matches)
+  const [list, setList] = useState(false)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(null)
   const [failed, setFailed] = useState(null)
@@ -334,7 +334,7 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
     </div>}
     <div className="oak-footer">
       {!list && person.is_card && <button type="button" onClick={()=>show(person)}>{t('Открыть карточку','Open card')} · {person.name}</button>}
-      {onClassic && <button type="button" onClick={onClassic}>{t('Схема и расстановка', 'Diagram and layout')}</button>}
+      {onClassic && <button type="button" onClick={onClassic}>{t('Ручная расстановка', 'Manual layout')}</button>}
       {!list && onAdd && <button type="button" className="oak-primary" onClick={onAdd}>{t('Добавить родственника', 'Add a relative')} · {memorialName(person)}</button>}
     </div>
     <dialog ref={dialog} aria-label={memorialName(person)} onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
