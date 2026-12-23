@@ -358,3 +358,19 @@ test("the first setup step selects the uploaded portrait only on the newly creat
   });
   assert.equal((await api.setCover(23, 48)).cover_photo_id, 48);
 });
+
+test("add-only sharing does not reuse expired, ambiguous or broader invitations", async () => {
+  const {api} = harness((url, init) => {
+    const permissions = {add_memories: true, chat: false, view_media: false};
+    if (url.endsWith("/list")) return json([
+      {token:"unknown", permissions:{add_memories:true}},
+      {token:"chat", permissions:{...permissions,chat:true}},
+      {token:"media", permissions:{...permissions,view_media:true}},
+      {token:"old", permissions, expires_at:"2001-02-03T00:00:00Z"},
+    ]);
+    assert.ok(url.endsWith("/create"));
+    assert.deepEqual(JSON.parse(String(init.body)), {expires_days:30, permissions});
+    return json({token:"restricted", permissions});
+  });
+  assert.equal((await api.invite(4)).token, "restricted");
+});

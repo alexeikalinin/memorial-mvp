@@ -1,7 +1,7 @@
 import React from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import type { Memorial, MobileApi } from "../api/client";
-import { serif, styles as s } from "../theme";
+import { colors, serif, styles as s } from "../theme";
 import { memorialCover } from "../utils/memorialCover";
 import { fullLifeDates } from "../utils/personDates";
 import { SceneFlames } from "./SceneFlames";
@@ -33,6 +33,22 @@ function Ornament({ cell, flowers = false }: { cell: number; flowers?: boolean }
   );
 }
 
+function SceneArtwork({ scene, background }: { scene: string; background: string }) {
+  const [loaded, setLoaded] = React.useState(false);
+  return (
+    <>
+      <Image accessible={false} source={sceneImages[scene]} style={styles.artwork}
+        resizeMode="cover" fadeDuration={0} onLoad={() => setLoaded(true)} />
+      {loaded && <>
+        <SceneFlames scene={scene} />
+        <View pointerEvents="none" style={[styles.fade, {
+          backgroundImage: `linear-gradient(to bottom, ${background}00 0%, ${background}33 30%, ${background}CC 75%, ${background} 100%)`,
+        }]} />
+      </>}
+    </>
+  );
+}
+
 export function MemorialCover({ person, api }: { person: Memorial; api: MobileApi }) {
   const { scene, theme, familyPhoto, quote, flowers, candle } = memorialCover(person);
   const [unavailable, setUnavailable] = React.useState<number | null>(null);
@@ -40,7 +56,8 @@ export function MemorialCover({ person, api }: { person: Memorial; api: MobileAp
   const portrait = !scene && theme === "portrait";
   const album = !!scene || theme === "album";
   const dates = fullLifeDates(person);
-  const text = { color: scene ? scene.ink : portrait ? "#FFFDF8" : album ? "#383F36" : "#213E40" };
+  const ink = { color: scene?.ink ?? colors.text };
+
   const photo = person.cover_photo_id && unavailable !== person.cover_photo_id ? (
         <PrivateImage
           accessibilityLabel={person.name}
@@ -50,15 +67,14 @@ export function MemorialCover({ person, api }: { person: Memorial; api: MobileAp
         />
       ) : (
         <View style={[styles.initial, scene ? styles.scenePortrait : styles.round]}>
-          <Text style={s.title}>{initials}</Text>
+          <Text style={[s.title, {color: "#46301C"}]}>{initials}</Text>
         </View>
       );
   return (
     <View style={[styles.cover, scene ? { backgroundColor: scene.bg } : styles[theme]]}>
       {scene ? (
         <View style={styles.art}>
-          <Image accessible={false} source={sceneImages[scene.id]} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-          <SceneFlames scene={scene.id} />
+          <SceneArtwork key={scene.id} scene={scene.id} background={scene.bg} />
           <View style={styles.frame}>
             {/* The inverse transform keeps the face undistorted inside the oval mask. */}
             <View style={styles.unscaled}>{photo}</View>
@@ -66,11 +82,11 @@ export function MemorialCover({ person, api }: { person: Memorial; api: MobileAp
         </View>
       ) : photo}
       <View style={[styles.caption, portrait && styles.darkCaption]}>
-        <Text style={[styles.name, text, album && { fontFamily: serif }, portrait && styles.left]}>
+        <Text style={[styles.name, ink, album && { fontFamily: serif }, portrait && styles.left]}>
           {person.name}{person.maiden_name ? ` (${person.maiden_name})` : ""}
         </Text>
-        {!!dates && <Text style={[styles.dates, text, portrait && styles.left]}>{dates}</Text>}
-        {!!quote && <Text style={[styles.quote, text, portrait && styles.left]}>{quote}</Text>}
+        {!!dates && <Text style={[styles.dates, ink, portrait && styles.left]}>{dates}</Text>}
+        {!!quote && <Text style={[styles.quote, ink, portrait && styles.left]}>{quote}</Text>}
         {(flowers !== null || candle !== null) && (
           <View style={styles.ornaments}>
             {flowers !== null && <Ornament flowers cell={flowers} />}
@@ -90,21 +106,23 @@ export function MemorialCover({ person, api }: { person: Memorial; api: MobileAp
 }
 
 const styles = StyleSheet.create({
+  artwork: { width: "100%", height: "100%" },
+  fade: { position: "absolute", bottom: 0, left: 0, right: 0, height: "6%" },
   art: { width: "100%", aspectRatio: 1, alignItems: "center" },
   frame: { position: "absolute", top: "3%", width: "39%", aspectRatio: 1, borderRadius: 500, transform: [{ scaleX: 0.82 }],
     borderColor: "#E6CB9B", borderWidth: 3, backgroundColor: "#EEE9DE", overflow: "hidden", alignItems: "center", justifyContent: "center" },
   unscaled: { width: "100%", height: "100%", transform: [{ scaleX: 1 / 0.82 }] },
   scenePortrait: { width: "100%", height: "100%", marginTop: 0 },
   cover: { alignItems: "center", borderRadius: 20, overflow: "hidden" },
-  album: { backgroundColor: "#FFFCF5", paddingTop: 24 },
-  portrait: { backgroundColor: "#111A1A" },
-  family: { backgroundColor: "#E8EFEB", paddingTop: 24 },
+  album: { backgroundColor: colors.surface, paddingTop: 24 },
+  portrait: { backgroundColor: colors.surface },
+  family: { backgroundColor: colors.surface, paddingTop: 24 },
   full: { width: "100%", aspectRatio: 1.05, maxHeight: 420 },
   arch: { width: "62%", aspectRatio: 0.85, maxHeight: 350, borderTopLeftRadius: 300, borderTopRightRadius: 300 },
   round: { width: 108, height: 108, borderRadius: 54 },
   initial: { backgroundColor: "#EEE9DE", justifyContent: "center", alignItems: "center", marginTop: 16 },
   caption: { alignSelf: "stretch", padding: 20, gap: 10 },
-  darkCaption: { backgroundColor: "#111A1A" },
+  darkCaption: { backgroundColor: colors.surface },
   name: { fontSize: 32, textAlign: "center" },
   dates: { fontSize: 16, letterSpacing: 0.8, textAlign: "center" },
   quote: { fontFamily: serif, fontStyle: "italic", fontSize: 20, textAlign: "center" },

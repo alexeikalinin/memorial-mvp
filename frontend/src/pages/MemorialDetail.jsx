@@ -1,5 +1,5 @@
 import FirstSteps from '../components/FirstSteps'
-import PrintQR from '../components/PrintQR'
+import MemorialShare from '../components/MemorialShare'
 import MemorialActions from '../components/MemorialActions'
 import { fullMemorialDate } from '../utils/memorialDates'
 import {memorialName} from '../utils/memorialName'
@@ -59,10 +59,7 @@ function MemorialDetail() {
   const [submitting, setSubmitting] = useState(false)
   const [deleting, setDeleting] = useState(false)
 
-  // QR modal state
-  const [showQRModal, setShowQRModal] = useState(false)
-  const [qrBlobUrl, setQrBlobUrl] = useState(null)
-  const [qrLoading, setQrLoading] = useState(false)
+  const [sharing, setSharing] = useState(false)
 
   // Invite modal state
   const [showInviteModal, setShowInviteModal] = useState(false)
@@ -108,11 +105,7 @@ function MemorialDetail() {
     setComposing(false)
     setPreviousLook(undefined)
     setShowAppearance(false)
-    setQrBlobUrl((prev) => {
-      if (prev) URL.revokeObjectURL(prev)
-      return null
-    })
-    setShowQRModal(false)
+    setSharing(false)
   }, [id])
 
   useEffect(() => {
@@ -190,46 +183,6 @@ function MemorialDetail() {
       alert(err.response?.data?.detail || t('detail.delete_error'))
       setDeleting(false)
     }
-  }
-
-  const handleShowQR = async () => {
-    setShowQRModal(true)
-    if (!memorial.is_public || qrBlobUrl) return
-    setQrLoading(true)
-    try {
-      const response = await memorialsAPI.getQR(id)
-      setQrBlobUrl(URL.createObjectURL(response.data))
-    } catch (err) {
-      alert(t('detail.qr_error'))
-      setShowQRModal(false)
-    } finally {
-      setQrLoading(false)
-    }
-  }
-
-  const publicChatUrl = `${window.location.origin}${import.meta.env.BASE_URL}m/${id}#chat`
-
-  const handlePublishForQR = async () => {
-    setQrLoading(true)
-    try {
-      const response = await memorialsAPI.update(id, { is_public: true })
-      setMemorial((prev) => ({ ...prev, ...response.data }))
-      setEditFormData((prev) => ({ ...prev, is_public: true }))
-      const qr = await memorialsAPI.getQR(id)
-      setQrBlobUrl(URL.createObjectURL(qr.data))
-    } catch {
-      alert(t('detail.qr_error'))
-    } finally {
-      setQrLoading(false)
-    }
-  }
-
-  const handleDownloadQR = () => {
-    if (!qrBlobUrl) return
-    const a = document.createElement('a')
-    a.href = qrBlobUrl
-    a.download = `memorial_${id}_qr.png`
-    a.click()
   }
 
   const handleSetCover = (mediaId) => setPortraitEditor({ kind: 'cover', mediaId })
@@ -496,23 +449,30 @@ function MemorialDetail() {
         <ThemedMemorial memorial={memorial} name={memorialName(memorial)}
           dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')}
           settings={memorial.appearance_settings} lang={lang} signs={signs}
-          editPhoto={canEdit && <button type="button" className="cover-edit"
-            onClick={() => setPortraitEditor({ kind: 'cover' })}>
-            {t(memorial.cover_photo_id ? 'portraits.change_cover' : 'portraits.add_cover')}
-          </button>} />
+          editPhoto={canEdit && (
+            <div className="cover-owner">
+              <button type="button" onClick={() => setShowAppearance(true)}>
+                {lang === 'ru' ? 'Оформление' : 'Appearance'}
+              </button>
+              <button type="button" className="cover-edit" onClick={() => setPortraitEditor({ kind: 'cover' })}>
+                {t(memorial.cover_photo_id ? 'portraits.change_cover' : 'portraits.add_cover')}
+              </button>
+            </div>
+          )} />
       )}
       {showWelcome && location.state?.familyRequestPending && <p role="status">{lang==='ru'?'Связь ждёт подтверждения.':'Link awaiting confirmation.'}</p>}
       {showWelcome && <FirstSteps key={id} lang={lang} go={selectSection} portrait={()=>setPortraitEditor({kind:'cover'})}
         invite={openInviteModal} close={()=>{setShowWelcome(false);navigate(location.pathname+location.search,{replace:true,state:null})}}
         tour={()=>{setShowWelcome(false);setShowTour(true)}}/>}
-      <MemorialActions active={composing && activeTab === 'memories' ? 'add' : activeTab}
-        showFamily onSelect={selectSection} canAdd={canEdit} pending={isActualOwner ? pendingMemories.length : 0}>
+      <MemorialActions active={activeTab}
+        showFamily onSelect={selectSection}
+        onShare={memorial.is_public || isOwner ? () => setSharing(true) : undefined}
+        pending={isActualOwner ? pendingMemories.length : 0}>
         <details className="memory-more">
           <summary>{lang === 'en' ? 'More sections and settings' : 'Ещё разделы и настройки'}</summary>
           <div className="memory-tools" onClick={e => { if (e.target.closest('button')) e.currentTarget.parentElement.open = false }}>
             <button type="button" aria-pressed={activeTab === 'timeline'}
               data-tour="tab-timeline" onClick={() => selectSection('timeline')}>{t('tabs.timeline')}</button>
-            {canEdit && <button type="button" className="btn-icon" onClick={() => setShowAppearance(true)}>{lang === 'ru' ? 'Оформление' : 'Appearance'}</button>}
             {isActualOwner && <button type="button" className="btn-icon" onClick={() => setShowSignsJournal(true)}>{lang === 'ru' ? 'Знаки памяти' : 'Signs of remembrance'}</button>}
             {canEdit && (
               <button
@@ -523,13 +483,6 @@ function MemorialDetail() {
                 ✎ {t('detail.btn_edit')}
               </button>
             )}
-            <button
-              className="btn-icon"
-              onClick={handleShowQR}
-              title={t('detail.btn_qr')}
-            >
-              ⊞ {t('detail.btn_qr')}
-            </button>
             {isOwner && (
               <button
                 className="btn-icon"
@@ -715,40 +668,9 @@ function MemorialDetail() {
 
       {portraitEditor && <PhotoPortraitEditor memorial={memorial} kind={portraitEditor.kind} initialMediaId={portraitEditor.mediaId} onClose={() => { setPortraitEditor(null); loadMemorial() }} onSaved={handlePortraitSaved} />}
 
-      {showQRModal && (
-        <div className="modal-overlay" onClick={() => setShowQRModal(false)}>
-          <div className="modal-content qr-modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>{t('detail.qr_modal_title')}</h3>
-              <button className="modal-close" onClick={() => setShowQRModal(false)}>✕</button>
-            </div>
-            <div className="qr-modal-body">
-              {qrLoading ? (
-                <div className="qr-loading">{t('detail.qr_generating')}</div>
-              ) : !memorial.is_public ? (
-                <>
-                  <p>{t('detail.qr_private')}</p>
-                  <button className="btn btn-primary" onClick={handlePublishForQR}>{t('detail.qr_publish')}</button>
-                </>
-              ) : qrBlobUrl ? (
-                <>
-                  <img src={qrBlobUrl} alt="QR" className="qr-image" />
-                  <p className="qr-hint" dangerouslySetInnerHTML={{ __html: t('detail.qr_hint') }} />
-                  <div className="qr-url-row">
-                    <code className="qr-url">{publicChatUrl}</code>
-                    <button className="btn-copy" onClick={() => navigator.clipboard.writeText(publicChatUrl).then(() => alert(t('detail.link_copied')))}>
-                      {t('detail.copy')}
-                    </button>
-                  </div>
-                  <button className="btn btn-secondary" onClick={handleDownloadQR}>
-                    {t('detail.download_png')}
-                  </button>
-                  <PrintQR name={memorialName(memorial)} src={qrBlobUrl} url={publicChatUrl} lang={lang}/>
-                </>
-              ) : null}
-            </div>
-          </div>
-        </div>
+      {sharing && (memorial.is_public || isOwner) && (
+        <MemorialShare key={id} memorial={memorial} onClose={() => setSharing(false)}
+          onInvite={isOwner ? openInviteModal : undefined} onAccess={isOwner ? openAccessPanel : undefined} />
       )}
 
       {showAccessPanel && (

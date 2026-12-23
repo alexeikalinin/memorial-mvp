@@ -82,6 +82,16 @@ for (const [engine, width] of [[chromium, 1440], [webkit, 390]]) {
     await dialog.getByText('Показать в дереве').click()
     assert.equal(await oak.locator('.oak-person[aria-pressed=true] b').innerText(), nodes[97].name)
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
+    await press(oak.getByRole('button', { name: 'Список', exact: true }))
+    assert.equal(await oak.locator('.oak-generations section').count(), 5)
+    assert.equal(await oak.locator('.oak-generations .oak-person').count(), 98)
+    await press(oak.locator('.oak-generations .oak-person').first())
+    await dialog.waitFor()
+    await press(dialog.getByText('Показать в дереве'))
+    await oak.locator('.oak-unit').first().waitFor()
+    assert.equal(await oak.locator('.oak-guide').evaluate(el => el.open), false)
+    await press(oak.locator('.oak-guide summary'))
+    await oak.locator('.oak-key').waitFor()
     console.log(engine.name(), width, 'family tab passed')
   } finally { await browser.close() }
 }

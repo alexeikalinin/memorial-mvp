@@ -1,15 +1,15 @@
 import { Platform, StyleSheet } from "react-native";
 export const colors = {
-  bg: "#FAF8F5",
-  surface: "#FFFFFF",
-  warm: "#F5F0E8",
-  text: "#3D3631",
-  muted: "#796D61",
-  accent: "#C4A882",
-  primary: "#8B5E3C",
-  border: "#E8E0D4",
-  danger: "#A83730",
-  green: "#52705A",
+  bg: "#181715",
+  surface: "#24211e",
+  warm: "#362f27",
+  text: "#f7ead7",
+  muted: "#cdbda9",
+  accent: "#d3a76a",
+  primary: "#efc489",
+  border: "#5c4d3e",
+  danger: "#f7a79e",
+  green: "#a8d5af",
 };
 export const serif = Platform.select({
   ios: "Georgia",

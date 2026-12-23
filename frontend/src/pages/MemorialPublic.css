@@ -463,7 +463,7 @@
 }
 
 .btn-copy-small {
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: #fff;
   border: none;
   border-radius: var(--radius-xs);

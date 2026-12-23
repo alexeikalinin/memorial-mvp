@@ -6,7 +6,7 @@ const out=path.resolve('artifacts/mobile-readiness-2026-10-30');fs.mkdirSync(out
 try{
  await p.setViewportSize({width:390,height:844});await p.goto('http://localhost:8081');
  await p.getByLabel('Электронная почта').fill('mobile-qa@example.com');await p.getByLabel('Пароль',{exact:true}).fill('MobileTest123!');await p.getByRole('button',{name:'Войти',exact:true}).click();
- await expect(p.getByText('Мои страницы',{exact:true})).toBeVisible();
+ await expect(p.getByText('Мемориалы',{exact:true})).toBeVisible();
  console.log('HOME',await p.locator('body').innerText());
  await p.getByRole('button').filter({hasText:'Соколова Александра'}).click();
  await expect(p.getByRole('button',{name:/^Воспоминания/})).toBeVisible();console.log('OVERVIEW',await p.locator('body').innerText());await p.screenshot({path:path.join(out,'overview-390.png'),fullPage:true});

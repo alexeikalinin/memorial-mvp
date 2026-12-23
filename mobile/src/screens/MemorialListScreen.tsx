@@ -126,7 +126,7 @@ export function MemorialListScreen({
         {!!items.length && (
           <View style={[s.input, styles.search]}>
             <Icon name="magnify" size={20} color={colors.primary} />
-            <TextInput accessibilityLabel="Поиск по имени, девичьей фамилии или году"
+            <TextInput keyboardAppearance="dark" accessibilityLabel="Поиск по имени, девичьей фамилии или году"
               style={[s.grow, styles.query]} placeholderTextColor={colors.muted}
               placeholder="Имя, фамилия или год" value={search}
               autoCorrect={false} returnKeyType="search" onChangeText={setSearch} />
@@ -232,20 +232,20 @@ export function MemorialListScreen({
 
 const styles = StyleSheet.create({
   controls: { gap: 10 },
-  count: { backgroundColor: "#F1E8DA", borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, color: colors.primary, overflow: "hidden" },
+  count: { backgroundColor: colors.warm, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 5, color: colors.primary, overflow: "hidden" },
   album: { marginHorizontal: -10, gap: 8 },
   albumRow: { flexDirection: "row", gap: 8 },
-  card: { ...s.grow, borderWidth: 1, borderColor: "#E8D8C1", borderRadius: 16, backgroundColor: "#FFFDF8", overflow: "hidden" },
+  card: { ...s.grow, borderWidth: 1, borderColor: colors.border, borderRadius: 16, backgroundColor: colors.surface, overflow: "hidden" },
   cardBody: { flex: 1, paddingHorizontal: 7, paddingVertical: 12, alignItems: "center", gap: 5 },
-  frame: { width: 76, height: 76, borderRadius: 38, borderWidth: 1, borderColor: "#C39151", padding: 3, backgroundColor: "#FFF9F0", marginBottom: 3 },
-  albumPortrait: { backgroundColor: "#F3E4CD", borderRadius: 34, overflow: "hidden", transform: [] },
+  frame: { width: 76, height: 76, borderRadius: 38, borderWidth: 1, borderColor: colors.accent, padding: 3, backgroundColor: colors.bg, marginBottom: 3 },
+  albumPortrait: { backgroundColor: colors.warm, borderRadius: 34, overflow: "hidden", transform: [] },
   albumPhoto: { width: 68, height: 68, transform: [{scaleX: 1.25}] },
   albumInitials: { ...s.h2, color: colors.primary, fontSize: 20, fontWeight: "400", transform: [{scaleX: 1.25}] },
   albumName: { ...s.h2, fontSize: 17, lineHeight: 21, textAlign: "center" },
   metadata: { flexDirection: "row", justifyContent: "center", flexWrap: "wrap", columnGap: 6 },
-  years: { color: "#884916", fontSize: 14, lineHeight: 19, textAlign: "center" },
-  files: { color: "#685C52", fontSize: 14, lineHeight: 19 },
-  role: { color: "#685C52", fontSize: 14, textAlign: "center" },
+  years: { color: colors.primary, fontSize: 14, lineHeight: 19, textAlign: "center" },
+  files: { color: colors.muted, fontSize: 14, lineHeight: 19 },
+  role: { color: colors.muted, fontSize: 14, textAlign: "center" },
   book: { position: "absolute", right: 0, top: 0, minWidth: 44, minHeight: 44, paddingTop: 7, alignItems: "center", borderRadius: 12 },
   heading: { ...s.h2, fontSize: 24 },
   create: { minHeight: 44, paddingHorizontal: 10, borderRadius: 12, justifyContent: "center" },
@@ -263,6 +263,6 @@ const styles = StyleSheet.create({
   photo: { width: 52, height: 52 },
   initials: { fontSize: 16, fontWeight: "600", color: colors.primary },
   name: { ...s.h2, fontSize: 19, lineHeight: 24 },
-  dates: { fontSize: 15, lineHeight: 21, color: "#685C52" },
+  dates: { fontSize: 15, lineHeight: 21, color: colors.muted },
   arrow: { fontSize: 24, color: colors.primary },
 });

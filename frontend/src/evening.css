@@ -1,0 +1,82 @@
+/* Service palette. A memorial's own scene and print artwork keep their colours. */
+:root {
+  color-scheme:dark;
+  --bg:#181715;
+  --surface:#24211e;
+  --surface-warm:#312a24;
+  --surface-dark:#151311;
+  --text:#fff2de;
+  --text-muted:#c9bbaa;
+  --text-faint:#b5a693;
+  --accent:#dfb678;
+  --accent-dark:#efc489;
+  --border:#504336;
+  --border-focus:#e7bd82;
+  --color-surface-hero:#302820;
+  --color-accent-light:#443528;
+  --color-border-strong:#876b48;
+  --danger:#ffaea1;
+  --danger-bg:#462822;
+  --success:#c6dfa7;
+  --success-bg:#243424;
+  --action-fill:#82502d;
+}
+.layout .header,.layout .header.scrolled {background:#171614f5}
+.layout .header .nav a,.layout .account-menu summary,.layout .memory-more summary,
+.layout .account-menu .nav-user,.layout .memorial-signs-actions>span,
+.layout :is(.public-memory-text,.memory-card .memory-content,.public-description,.memorial-description,.mem-form-hint,.public-memory-invitation,.anon-chat-hint) {color:var(--text)}
+.layout .header .account-menu .nav-auth,.layout .memory-management[open],.layout .demo-banner,
+.layout .memory-more .memory-tools,.layout .home .directory-views,.layout .home .section-count {
+  color:var(--text-muted);background:var(--surface-warm);border-color:var(--border)
+}
+.layout .header .nav a.nav-cta,.layout .btn.btn-primary,.layout .btn.btn-memorial,
+.layout .memorial-shortcuts-grid button[aria-pressed=true],.layout .home .directory-views [aria-pressed=true] {
+  background: var(--accent-dark);border-color:transparent;color:#281d13
+}
+.layout:has(.memorial-detail,.memorial-public) .header .nav a.nav-cta {
+  color:var(--text);background:var(--surface);border:1px solid var(--border)
+}
+.layout:has(.demo-banner) .header .nav a.nav-cta {display:none}
+.layout .memorial-shortcuts-grid button,.layout .memory-more .memory-tools button,
+.layout .decor-panel,.layout .decor-panel :is(.cover-themes,.scene-choices,.cover-photos) button,
+.layout .directory-search,.layout .home .memorials-grid:not([data-view=evening]) .memorial-card {
+  background:var(--surface);color:var(--text);border-color:var(--border)
+}
+.layout .memorial-shortcuts-grid button {font-size:1rem;min-height:74px;padding:10px 6px;gap:6px}
+.layout .memorial-shortcuts-grid svg,.layout .home :is(.directory-book,.directory-meta,.directory-pricing a,.home-demo-explore-link a),
+.layout .decor-panel summary,.layout .demo-banner a,.layout .anon-hint-link {color:var(--accent-dark)}
+.layout .memorial-shortcuts-grid button[aria-pressed=true] svg {color:inherit}
+.layout .memory-more .memory-tools .btn-danger {color:var(--danger)}
+.layout .memorial-shortcuts-grid button:hover,.layout .memory-tools button:hover,
+.layout .decor-panel :is(.scene-choices,.cover-themes,.cover-photos) button[aria-pressed=true] {
+  border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)
+}
+.layout .home :is(.directory-info h3,.directory-search input,.directory-views button) {color:var(--text)}
+.layout .home .directory-files {color:var(--text-muted)}
+.layout .directory-search input::placeholder {color:var(--text-muted)}
+.layout .home .memorials-grid[data-view=album] .memorial-card {background:linear-gradient(165deg,#332b22,var(--surface) 70%)}
+.layout .home .memorials-grid .memorial-card:hover {border-color:var(--accent)}
+.layout .home .directory-book:hover {background:var(--surface-warm)}
+.layout .decor-panel .cover-quote-input {background:var(--bg);color:var(--text);border-color:var(--border)}
+.layout .memorial-shortcuts :focus-visible,.layout .account-menu :focus-visible {outline-color:var(--accent)}
+
+.auth-card {--card-bg:var(--surface);--text-primary:var(--text);--text-secondary:var(--text-muted);--border-color:var(--border)}
+.auth-card :is(.btn-auth-primary,.auth-btn) {color:#261b10;background:var(--accent-dark)}
+.auth-card .auth-demo-divider {color:var(--text-muted)}
+.layout .memorial-create-header p,.layout .memorial-form .creation-privacy p,
+.layout :is(.memorial-form,.ft-link-form,.memory-form) .form-group label,
+.layout .memorial-form .checkbox-label,.layout .memorial-form .checkbox-label span,
+.layout .ft-link-form :is(label,.form-hint,.ft-link-sentence,.ft-search-result button),
+.layout .memory-form .story-upload {color:var(--text)}
+.layout .creation-privacy,.layout .story-recorder {background:var(--surface-warm);color:var(--text)}
+.layout :is(.story-options,.create-optional,.kin-help) summary {color:var(--accent)}
+.layout .memorial-form .gender-choice label:not(:has(:checked)),
+.layout .kin-shortcuts button:not([aria-pressed=true]) {background:var(--surface);border-color:var(--border);color:var(--text)}
+.layout .memorial-signs-actions>span {color:var(--text-muted)}
+.layout .memorial-signs-actions button {color:var(--text)}
+@media(max-width:600px){
+  .layout .memorial-signs .memorial-signs-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;flex:1}
+  .layout .memorial-signs-actions>span {grid-column:1/-1;text-align:center;font-size:13px}
+  .layout .memorial-signs .memorial-signs-actions button {padding:4px;min-height:56px;gap:3px;font-size:15px}
+  .memorial-signs .memorial-signs-actions button :is(.appearance-candle-sprite,.appearance-flower-sprite) {width:42px;height:42px}
+}

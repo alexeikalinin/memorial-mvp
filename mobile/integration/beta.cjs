@@ -18,6 +18,7 @@ const {chromium,expect}=require('../../e2e/node_modules/@playwright/test');
    await pass.fill('MobileTest123!');
    await button(p,'Войти').click();
    await p.getByRole('button').filter({hasText:'Соколова Александра'}).click();
+   await p.getByRole('button',{name:/^Воспоминания/}).click();
    await button(p,'+ Добавить воспоминание').click();
    return p;
  }

@@ -183,7 +183,7 @@ p { line-height: 1.7; }
 }
 
 .btn-primary {
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: #FAF8F5;
   box-shadow: var(--shadow-accent);
 }
@@ -195,7 +195,7 @@ p { line-height: 1.7; }
 
 /* btn-memorial → alias for btn-primary (larger variant) */
 .btn-memorial {
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: #FAF8F5;
   padding: 0.8rem 2rem;
   border-radius: var(--radius-md);

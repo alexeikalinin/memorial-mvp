@@ -91,7 +91,7 @@
 }
 
 .onboarding-next {
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: var(--text-on-dark);
   border: none;
   border-radius: var(--radius-sm);
@@ -138,7 +138,7 @@
 .onboarding-tooltip { width: min(340px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow-y: auto; box-sizing: border-box; }
 .onboarding-progress { display: flex; gap: 5px; margin: 0 0 16px; }
 .onboarding-progress span { height: 3px; flex: 1; border-radius: 3px; background: var(--border); }
-.onboarding-progress .active { background: var(--accent-dark); }
+.onboarding-progress .active { background: var(--action-fill, #82502d); }
 .onboarding-nav { display: flex; align-items: center; gap: 8px; }
 .onboarding-back { background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); min-height: 40px; padding: 8px 10px; cursor: pointer; }
 .onboarding-next, .onboarding-skip { min-height: 40px; }

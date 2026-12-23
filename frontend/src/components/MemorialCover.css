@@ -89,7 +89,6 @@
 .cover-scene .cover-content{padding:0;gap:0}
 .cover-scene .cover-photo{width:37cqw;height:43cqw;border-radius:var(--scene-frame);margin:6cqw 5cqw;box-shadow:0 0 0 .4cqw var(--scene-bg),0 0 0 .55cqw #c8a772,0 1.2cqw 3cqw #240f0742}
 .cover-scene .cover-identity{position:relative;isolation:isolate;align-self:stretch;display:flex;flex-direction:column;justify-content:center;align-items:center;margin:0;padding:3cqw 2cqw 31cqw;min-height:53cqw}
-.cover-scene .cover-identity:before{content:'';position:absolute;inset:auto 0 0;aspect-ratio:1;background:var(--scene-image) center/cover;z-index:-1;mask-image:linear-gradient(transparent,#000 36%)}
 .cover-scene .cover-identity h1{font-size:calc(4.2cqw * var(--name-scale))}
 .cover-scene .cover-identity p{font-size:calc(max(13px,1.45cqw) * var(--date-scale))}
 .cover-scene .cover-identity blockquote{font-size:calc(max(17px,2.1cqw) * var(--quote-scale));white-space:normal;margin-top:1.25cqw}
@@ -111,8 +110,7 @@
 @container(max-width:599px){
  .memory-cover.cover-portrait .cover-photo{width:53cqw;height:62cqw;margin:4cqw 0 6cqw}
 }
-.cover-scene .cover-identity:before { content:none }
-.still-life { position:absolute; inset:auto 0 0; aspect-ratio:1; background:var(--scene-image) center/cover; z-index:-1; mask-image:linear-gradient(transparent,#000 36%); pointer-events:none }
+.still-life { position:absolute; inset:auto 0 0; aspect-ratio:1; background:var(--scene-image) center/cover; z-index:-1; pointer-events:none }
 .wick { position:absolute; width:1.55%; border-radius:60% 40% 55% 45% / 80% 75% 25% 20%; transform-origin:50% 95%; background:linear-gradient(#fff4a8cc,#fffef0 60%,#ffb34e88); animation:wick-dance 3.27s ease-in-out infinite }
 .wick:after {content:'';position:absolute;inset:-170% -650%;background:radial-gradient(closest-side,#fff3b388,#ffac402e 48%,transparent);mix-blend-mode:screen;animation:light-pulse 2.4s ease-in-out infinite alternate}
 .wick.diffuse { background:transparent }
@@ -138,3 +136,69 @@ body:has(.cover-viewer[open]){overflow:hidden}
 .memory-cover.cover-portrait[data-tone="purple"]{background:radial-gradient(ellipse at 70% 65%,#47374e,#1b1721)}
 .memory-cover.cover-portrait[data-tone="yellow"]{background:radial-gradient(ellipse at 70% 65%,#543922,#201a15)}
 .memory-cover > .cover-expand{left:10px;right:auto;top:10px}
+
+/* Keep the chosen still life below the inscription, including long names. */
+.memory-cover.cover-album,.memory-cover.cover-portrait,.memory-cover.cover-family {
+  background:radial-gradient(ellipse at 68% 80%,#493629,#221d18 72%);
+  color:#fff0d9;
+}
+.memory-cover .cover-photo { box-shadow:0 0 0 4px #271e17,0 0 0 5px #d8b27b,0 12px 32px #0003 }
+.cover-owner { position:absolute; z-index:2; top:10px; right:10px; display:flex; gap:5px }
+.cover-owner button { position:static; color:#fff3dd; background:#201b17e8; border:1px solid #e3c9a555;
+  padding:9px 13px; border-radius:20px; font:500 14px/1.3 var(--font-sans);cursor:pointer }
+.cover-owner button:hover { border-color:#efc489 }
+@container (min-width:600px) {
+  .memory-cover.cover-scene .cover-photo {width:29cqw;height:34cqw;margin:6cqw 6cqw}
+  .memory-cover.cover-scene .cover-identity {padding:4cqw 2cqw 26cqw;min-height:44cqw}
+  .memory-cover.cover-scene .cover-identity h1 {font-size:calc(3.75cqw * var(--name-scale))}
+  .memory-cover:has(.cover-owner) .cover-identity {padding-top:max(56px,4cqw)}
+}
+@container(max-width:599px){
+  .memory-cover .cover-content:has(.cover-owner) {padding-top:60px}
+  .cover-owner button {font-size:12px;padding:10px 8px}
+  .memory-cover.cover-scene .cover-photo {width:39cqw;height:46cqw;margin:4cqw auto}
+  .memory-cover.cover-scene .cover-identity {min-height:0;padding:3cqw 3cqw 58cqw}
+
+}
+@container(max-width:325px){
+  .cover-owner {max-width:calc(100% - 65px);flex-wrap:wrap;justify-content:end}
+  .cover-owner button {font-size:11px;padding:10px 5px}
+  .memory-cover .cover-content:has(.cover-owner) {padding-top:95px}
+}
+
+/* One fade for the whole wall, including the join above the bouquet.
+   The candle coordinates stay relative to the original square photograph. */
+.cover-scene .still-life {
+  mask-image:linear-gradient(transparent 27%,#0001 33%,#0006 41%,#000e 49%,#000 54%);
+}
+.scene-wicks {position:absolute;inset:0}
+@container (min-width:600px) {
+  .memory-cover.cover-scene .still-life {
+    width:100cqw;
+    aspect-ratio:100/49;
+    left:auto;
+    right:0;
+    background:none;
+    mask-image:linear-gradient(transparent 19%,#0001 27%,#0005 36%,#000d 45%,#000 51%);
+  }
+  .cover-scene .scene-wicks {left:51%}
+  .cover-scene .still-life::before,
+  .cover-scene .still-life::after {
+    content:"";
+    position:absolute;
+    inset:0 0 0 51%;
+    background:var(--scene-image) center/cover no-repeat;
+    z-index:-1;
+    mask-image:linear-gradient(90deg,transparent,#0006 2%,#000 5%);
+  }
+  /* Extend the outermost 1.5% of the wall and tabletop. Avoid copying any flowers. */
+  .cover-scene .still-life::before {
+    left:27%;
+    right:41%;
+    background-size:6667% 100%;
+    background-position:left bottom;
+    filter:blur(2.2cqw);
+    mask-image:linear-gradient(90deg,transparent 16%,#0001 33%,#000a 58%,#000 75%);
+  }
+  .memory-cover.cover-scene .cover-photo {position:relative;z-index:1}
+}

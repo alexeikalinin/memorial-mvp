@@ -459,7 +459,7 @@
 
 .btn-retry {
   padding: 0.5rem 1.2rem;
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: white;
   border: none;
   border-radius: var(--radius-sm);

@@ -49,6 +49,14 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
   const [folded, setFolded] = useState(() => startExpanded ? new Set() : initialOakFolds(model))
   const [rowHeights, setRowHeights] = useState(new Map())
   const layout = useMemo(() => layoutOak(model, folded, rowHeights), [model, folded, rowHeights])
+  const generations = useMemo(() => {
+    const rows = new Map()
+    for (const group of model.ordered) {
+      if (!rows.has(group.level)) rows.set(group.level, [])
+      rows.get(group.level).push(...group.members)
+    }
+    return Array.from(rows)
+  }, [model])
   const [list, setList] = useState(false)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(null)
@@ -197,7 +205,7 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
     if (!details) {
       dialog.current.close()
       setList(false)
-    } else if (!list) {
+    } else {
       if (!dialog.current.open) dialog.current.showModal()
       dialog.current.scrollTop = 0
     }
@@ -228,7 +236,7 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
         setHistory(ids => ids.slice(0, -1))
         show(previous, true, false)
       }}>← {t('Назад', 'Back')}</button>
-      {!list && <button type="button" onClick={() => dialog.current.close()} aria-label={t('Закрыть', 'Close')}>×</button>}
+      <button type="button" onClick={() => dialog.current.close()} aria-label={t('Закрыть', 'Close')}>×</button>
     </div>
     <div className="oak-heading"><Portrait person={person} /><div><h3>{memorialName(person)}</h3>{lifeYears(person)}</div></div>
     <div className="oak-actions">
@@ -255,9 +263,9 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
   </div>
 
   return <section className="oak">
-    {graph.nodes.some(n => n.has_more) && <div className="oak-hint" role="status">{failed
+    {(failed || graph.nodes.some(n => n.has_more)) && <div className="oak-hint" role="status">{failed
       ? t('Ветвь не загрузилась. Нажмите ↻ для повтора.', 'Could not load branch. Press ↻ to retry.')
-      : t('Кнопка «+» под карточкой загружает следующую ветвь семьи.', 'Use + below a card to load the next branch.')}</div>}
+      : list ? t('Откройте карточку, чтобы загрузить родных.', 'Open a card to load relatives.') : t('Кнопка «+» под карточкой загружает следующую ветвь семьи.', 'Use + below a card to load the next branch.')}</div>}
     <div className="oak-bar">
       <div className="oak-search" ref={search}>
         <input type="search" maxLength={255} value={query} onChange={e => setQuery(e.target.value)}
@@ -275,22 +283,32 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
         <button type="button" onClick={() => { setFolded(new Set()); setZoom(null) }}>{t('Раскрыть все', 'Expand all')}</button>
       </>}
       <div className="oak-modes">
-        <button type="button" aria-pressed={!list} onClick={() => show(person, false)}>{t('Дерево', 'Tree')}</button>
+        <button type="button" aria-pressed={!list} onClick={() => show(person, false)}>{t('Дуб', 'Oak')}</button>
         <button type="button" aria-pressed={list} onClick={() => setList(true)}>{t('Список', 'List')}</button>
       </div>
       <button type="button" onClick={onFullscreen} title={fullscreen ? t('Свернуть экран', 'Exit fullscreen') : t('Во весь экран', 'Fullscreen')}>{fullscreen ? '⤡' : '⤢'}</button>
     </div>
-    {!list && <div className="oak-key">
+    <details className="oak-guide">
+      <summary>{t('Обозначения', 'Legend')}</summary>
+      <div className="oak-key">
       <span>◇ {t('Личная карточка без мемориала','Private card without a memorial')}</span>
       <span><Heart/>{t('Супруги или партнёры','Spouses or partners')}</span>
       <span><Heart former/>{t('Бывшие супруги','Former spouses')}</span>
       <span><i aria-hidden="true"/>{t('Приглушённый портрет — указан год ухода','Muted portrait — year of death recorded')}</span>
-    </div>}
-    {!list && <div className="oak-reference">
+      </div>
+      {!list && <p>{t('Нажмите на человека ещё раз, чтобы увидеть его близких.', 'Select the same person again to see their family.')}</p>}
+    </details>
+    <div className="oak-reference">
       <strong aria-live="polite">{t('Родство относительно', 'Relationships relative to')} · {memorialName(person)}</strong>
-      <span>{t('Нажмите на человека ещё раз, чтобы увидеть его близких.', 'Select the same person again to see their family.')}</span>
-    </div>}
-    {list ? profile : <div className="oak-stage">
+    </div>
+    {list ? <div className="oak-generations">
+      {generations.map(([level, members]) => <section key={level}>
+        <h3>{t('Поколение', 'Generation')} {level + 1} <small>· {members.length}</small></h3>
+        <div>{members.map(node => <Person key={node.memorial_id} person={node}
+          label={node === person ? t('Выбрано', 'Selected') : labels[node.memorial_id]}
+          onClick={() => show(node)} />)}</div>
+      </section>)}
+    </div> : <div className="oak-stage">
       <div className="oak-view" ref={view} onPointerDown={e => {
         if (e.pointerType !== 'mouse' || e.target.closest('button')) return
         const el = e.currentTarget
@@ -338,7 +356,7 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
       {!list && onAdd && <button type="button" className="oak-primary" onClick={onAdd}>{t('Добавить родственника', 'Add a relative')} · {memorialName(person)}</button>}
     </div>
     <dialog ref={dialog} aria-label={memorialName(person)} onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
-      {!list && profile}
+      {profile}
     </dialog>
   </section>
 }

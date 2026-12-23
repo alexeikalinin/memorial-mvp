@@ -71,3 +71,15 @@ test("one-hop card branches respect edge direction, remove duplicates and exclud
   assert.deepEqual(branchLinks(-2, nodes, edges).map(link => [link.related_memorial_id, link.relationship_type]),
     [[1, "child"], [-3, "parent"]]);
 });
+
+test("oak and list keep the same generations without inferring a generation for custom links", async () => {
+  const { familyGenerations } = await import("../src/utils/relatives");
+  const links = ["child", "grandparent", "sibling", "ex_spouse", "step_parent", "custom", "grandchild"].map((relationship_type, i) => ({
+    id: i + 1, related_memorial_id: i + 1, related_memorial_name: "Родной " + i, relationship_type,
+  }));
+  const rows = familyGenerations(links, [{ memorial_id: -1, is_card: true }, { memorial_id: 22 }], { id: -1, name: "Ольга" });
+  assert.deepEqual(rows.map(row => row.people.map(member => member.id)), [[2], [5], [-1, 4, 3], [1], [7], [6]]);
+  assert.equal(rows[2].people[0].isCard, true);
+  assert.equal(rows[2].people[1].heart, "heart-broken");
+  assert.equal(rows.at(-1)?.title, "Другие близкие");
+});

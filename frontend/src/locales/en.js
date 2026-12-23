@@ -896,7 +896,7 @@ export default {
     steps: {
       memories_tab: {
         title: 'Go to memories',
-        text: 'Choose “Read memories” to open the family stories.',
+        text: 'Choose “Memories” to open the family stories.',
       },
       chat_tab: {
         title: 'Now open the chat',

@@ -59,7 +59,7 @@
   position: relative;
   left: -3.85rem;
   display: inline-block;
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: #FAF8F5;
   font-size: 0.72rem;
   font-weight: 600;
@@ -97,7 +97,7 @@
 
 .timeline-entry:hover .timeline-dot {
   transform: scale(1.5);
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   box-shadow: 0 0 0 2px var(--accent-dark);
 }
 

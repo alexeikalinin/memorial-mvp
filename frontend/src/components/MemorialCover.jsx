@@ -15,9 +15,18 @@ const lights = {
 }
 
 function SceneLight({id}) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const image = new Image()
+    image.onload = () => setReady(true)
+    image.src = sceneUrl(id)
+    return () => { image.onload = null }
+  }, [id])
   return <div className="still-life" aria-hidden="true">
-    {lights[id]?.map(([x,y,h],i)=><i key={x} className={h ? 'wick' : 'wick diffuse'}
+    <div className="scene-wicks">
+      {ready && lights[id]?.map(([x,y,h],i)=><i key={x} className={h ? 'wick' : 'wick diffuse'}
       style={{left:x+'%',top:y+'%',height:(h || 5)+'%',animationDelay:(-.37*i)+'s'}}/>)}
+    </div>
   </div>
 }
 const titles = ['Light of memory','Eternal light','Garden of memories','Family heirloom','Cornflowers','Velvet roses','Sun at home','Blue porcelain','Lavender','Amber autumn','Quiet winter','At dawn']
@@ -103,7 +112,7 @@ export default function MemorialCover({ memorial, name, dates, settings, editPho
       </div>
       {editPhoto}
       <div className="cover-identity">
-        {scene && <SceneLight id={scene.id}/>}
+        {scene && <SceneLight key={scene.id} id={scene.id}/>}
         <h1 className={`appearance-font-${font_name}`}>{name}</h1>
         {dates && <p className={`appearance-font-${font_dates}`}>{dates.split('\n').join(' — ')}</p>}
         {quote && <blockquote className={`appearance-font-${font}`}>{quote}</blockquote>}

@@ -102,7 +102,7 @@
 }
 
 .tutorial-dot--active {
-  background: var(--accent-dark, #8b5e3c);
+  background: var(--action-fill, #82502d);
   transform: scale(1.3);
 }
 

@@ -846,7 +846,7 @@
 
 /* User bubble — dark amber */
 .message.user .message-content {
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: #FAF8F5;
   border-radius: var(--radius-md) var(--radius-md) var(--radius-xs) var(--radius-md);
 }
@@ -1177,7 +1177,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   opacity: 0.5;
   animation: typingBounce 1.4s infinite;
 }
@@ -1245,7 +1245,7 @@
 
 .send-btn {
   padding: 0.7rem 1.4rem;
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: #FAF8F5;
   border: none;
   border-radius: var(--radius-full);

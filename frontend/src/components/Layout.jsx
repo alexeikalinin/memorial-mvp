@@ -74,7 +74,7 @@ function Layout({ children }) {
       <header className={`header${scrolled ? ' scrolled' : ''}`}>
         <div className="container">
           <Link to="/" className="logo" aria-label="vspomin.ai">
-            <BrandVisual className="header-brand" tone="light" />
+            <BrandVisual className="header-brand" tone="dark" />
           </Link>
           <nav className="nav">
             <Link to="/">{t('nav.home')}</Link>

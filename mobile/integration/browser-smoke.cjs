@@ -36,7 +36,7 @@ fs.mkdirSync(out, { recursive: true });
     await mobile.getByLabel("Пароль", { exact: true }).fill("MobileTest123!");
     await mobile.getByRole("button", { name: "Войти", exact: true }).click();
     await expect(
-      mobile.getByText("Мои страницы", { exact: true }),
+      mobile.getByText("Мемориалы", { exact: true }),
     ).toBeVisible();
     console.log("mobile login ready");
     await mobile.screenshot({
@@ -52,11 +52,10 @@ fs.mkdirSync(out, { recursive: true });
       .getByRole("button", { name: "Создать страницу", exact: true })
       .click();
     await expect(
-      mobile.getByRole("button", {
-        name: "+ Добавить воспоминание",
-        exact: true,
-      }),
+      mobile.getByRole("button", { name: /^Воспоминания/ }),
     ).toBeVisible();
+    await expect(mobile.getByRole("button", { name: "+ Добавить воспоминание", exact: true })).toHaveCount(0);
+    await mobile.getByRole("button", { name: /^Воспоминания/ }).click();
     console.log("page created");
     const mid = Number(new URL(mobile.url()).pathname.split("/").at(-1));
     if (!Number.isSafeInteger(mid))
@@ -108,14 +107,11 @@ fs.mkdirSync(out, { recursive: true });
     await mobile.getByRole("button", { name: "Назад", exact: true }).click();
     await mobile.getByRole("button", { name: "Назад", exact: true }).click();
     await expect(
-      mobile.getByText("Мои страницы", { exact: true }),
+      mobile.getByText("Мемориалы", { exact: true }),
     ).toBeVisible();
     await mobile.getByRole("button").filter({ hasText: name }).click();
     await expect(
-      mobile.getByRole("button", {
-        name: "+ Добавить воспоминание",
-        exact: true,
-      }),
+      mobile.getByRole("button", { name: /^Воспоминания/ }),
     ).toBeVisible();
     await mobile
       .getByRole("button", { name: /^Воспоминания/ })
@@ -149,7 +145,7 @@ fs.mkdirSync(out, { recursive: true });
     await expect(mobile.getByText(/Тест связи: мобильный чат|Проверка: история найдена/)).toBeVisible();
     await mobile.getByRole('button',{name:'Назад',exact:true}).click();
     await mobile.getByRole('button',{name:'Назад',exact:true}).click();
-    await expect(mobile.getByText('Мои страницы',{exact:true})).toBeVisible();
+    await expect(mobile.getByText('Мемориалы',{exact:true})).toBeVisible();
     await mobile.setViewportSize({width:320,height:780});
     if(await mobile.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth))throw new Error('320px overflow');
     await mobile.setViewportSize({width:390,height:844});

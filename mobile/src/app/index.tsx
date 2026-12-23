@@ -1,5 +1,7 @@
+import { styles as s, colors } from "../theme";
+import { Button } from "../components/UI";
 import { router } from "expo-router";
-import { ActivityIndicator, Text, View, Button } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 import { useSession } from "../auth/session";
 import { AuthScreen } from "../screens/AuthScreen";
 import { MemorialListScreen } from "../screens/MemorialListScreen";
@@ -9,15 +11,15 @@ export default function Home() {
   if (!session.ready)
     return (
       <View style={{ flex: 1, justifyContent: "center" }}>
-        <ActivityIndicator accessibilityLabel="Загрузка аккаунта" />
+        <ActivityIndicator color={colors.primary} accessibilityLabel="Загрузка аккаунта" />
       </View>
     );
   if (session.error && session.api.hasSession())
     return (
       <View style={{ flex: 1, justifyContent: "center", padding: 24 }}>
-        <Text>{session.error}</Text>
-        <Button title="Повторить" onPress={session.retry} />
-        <Button title="Войти заново" onPress={() => void session.logout()} />
+        <Text style={s.text}>{session.error}</Text>
+        <Button label="Повторить" onPress={session.retry} />
+        <Button label="Войти заново" onPress={() => void session.logout()} />
       </View>
     );
   if (!session.user)

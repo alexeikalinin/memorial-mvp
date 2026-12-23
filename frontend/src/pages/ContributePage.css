@@ -283,7 +283,7 @@
 .btn-save {
   flex: 1;
   padding: 0.75rem 1.25rem;
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: #FAF8F5;
   border: none;
   border-radius: var(--radius-sm);
@@ -364,7 +364,7 @@
 }
 
 .btn-viral-share {
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: #FAF8F5;
   border: none;
   border-radius: var(--radius-sm);

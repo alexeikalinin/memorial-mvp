@@ -514,7 +514,7 @@
 .btn-copy {
   white-space: nowrap;
   padding: 0.4rem 0.9rem;
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: white;
   border: none;
   border-radius: var(--radius-xs);

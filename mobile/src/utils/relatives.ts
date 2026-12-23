@@ -64,6 +64,7 @@ export function groupRelatives(links: Relationship[], profiles: RelativeProfile[
       : type === "spouse" || type === "partner" ? "heart" as const : null;
     return {
       key: link.id,
+      type,
       heart,
       deceased: typeof death === "number" && Number.isInteger(death) && death > 0,
       id: link.related_memorial_id,
@@ -85,4 +86,30 @@ export function groupRelatives(links: Relationship[], profiles: RelativeProfile[
     groups[index < 0 ? groups.length - 1 : index].people.push(relative(link));
   }
   return groups.filter(group => group.people.length);
+}
+
+// A one-hop graph does not establish a generation for arbitrary custom links.
+const generations = [
+  ["Бабушки и дедушки", "grandparent"],
+  ["Родители", "parent", "step_parent", "adoptive_parent"],
+  ["Одно поколение", "spouse", "partner", "ex_spouse", "sibling", "half_sibling"],
+  ["Дети", "child", "step_child", "adoptive_child"],
+  ["Внуки", "grandchild"],
+  ["Другие близкие"],
+];
+
+export function familyGenerations(links: Relationship[], profiles: RelativeProfile[], focus: { id: number; name: string }) {
+  const members = groupRelatives(links, profiles).flatMap(group => group.people);
+  const center = groupRelatives([{
+    id: focus.id, related_memorial_id: focus.id, related_memorial_name: focus.name,
+    relationship_type: "focus", custom_label: "В центре дерева",
+  }], profiles)[0].people[0];
+  const rows = generations.map(([title]) => ({ title, people: [] as typeof members }));
+  rows[2].people.push(center);
+  for (const person of members) {
+    if (person.id === focus.id) continue;
+    const index = generations.findIndex(([, ...types]) => types.includes(person.type));
+    rows[index < 0 ? rows.length - 1 : index].people.push(person);
+  }
+  return rows.filter(row => row.people.length);
 }

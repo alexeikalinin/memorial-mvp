@@ -29,7 +29,8 @@ async function open(engine,width) {
     return r.continue()
   })
   await p.goto(base+'memorials/'+id)
-  await p.locator('[data-tour=tab-add]').click()
+  await p.locator('[data-tour=tab-memories]').click()
+  await p.locator('[data-tour=memories-add]').click()
   await p.locator('#content:enabled').waitFor()
   return p
 }

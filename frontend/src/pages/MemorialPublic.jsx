@@ -1,4 +1,4 @@
-import PrintQR from '../components/PrintQR'
+import MemorialShare from '../components/MemorialShare'
 import MemorialActions from '../components/MemorialActions'
 import { fullMemorialDate } from '../utils/memorialDates'
 import {memorialName} from '../utils/memorialName'
@@ -41,12 +41,7 @@ function PublicPage() {
   const [error, setError] = useState(null)
   const [accessDenied,setAccessDenied] = useState(false)
   const [activeSection, setActiveSection] = useState('chat')
-  const [showQR, setShowQR] = useState(false)
-  const [qrBlobUrl, setQrBlobUrl] = useState(null)
-  const [qrLoading, setQrLoading] = useState(false)
-  useEffect(() => () => {
-    if (qrBlobUrl) URL.revokeObjectURL(qrBlobUrl)
-  }, [qrBlobUrl])
+  const [sharing, setSharing] = useState(false)
   const [requestSent, setRequestSent] = useState(false)
   const [requestRole, setRequestRole] = useState('editor')
   const [requestMessage, setRequestMessage] = useState('')
@@ -146,21 +141,6 @@ function PublicPage() {
     if (next >= ANON_CHAT_LIMIT) setShowAuthPrompt(true)
   }
 
-  const handleShowQR = async () => {
-    setShowQR(true)
-    if (qrBlobUrl) return
-    setQrLoading(true)
-    try {
-      const response = await memorialsAPI.getQR(id)
-      setQrBlobUrl(URL.createObjectURL(response.data))
-    } catch {
-      alert(t('public.qr_error'))
-      setShowQR(false)
-    } finally {
-      setQrLoading(false)
-    }
-  }
-
   const handleRequestAccess = async () => {
     setRequestLoading(true)
     setRequestError(null)
@@ -177,14 +157,6 @@ function PublicPage() {
     } finally {
       setRequestLoading(false)
     }
-  }
-
-  const handleDownloadQR = () => {
-    if (!qrBlobUrl) return
-    const a = document.createElement('a')
-    a.href = qrBlobUrl
-    a.download = `memorial_${id}_qr.png`
-    a.click()
   }
 
   const handleMemSubmit = async (e) => {
@@ -213,8 +185,6 @@ function PublicPage() {
   if (accessDenied) return <PrivateMemorialAccess key={id} memorialId={id}/>
   if (error || !memorial) return <div className="error-message">{error || t('public.not_found')}</div>
 
-  const publicChatUrl = `${window.location.origin}${import.meta.env.BASE_URL}m/${id}#chat`
-
   const birthDateLabel = fullMemorialDate(memorial.birth_date)
   const deathDateLabel = fullMemorialDate(memorial.death_date)
 
@@ -239,8 +209,8 @@ function PublicPage() {
           dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')}
           settings={memorial.appearance_settings} lang={lang} signs={signs} />
 
-      <MemorialActions active={activeSection === 'photos' ? 'media' : activeSection}
-        canAdd={memorial.is_public} hasPhotos={photos.length > 0} onSelect={selectSection} />
+      <MemorialActions active={activeSection === 'photos' ? 'media' : activeSection === 'add' ? 'memories' : activeSection}
+        onShare={memorial.is_public ? () => setSharing(true) : undefined} hasPhotos={photos.length > 0} onSelect={selectSection} />
       <MemorialSigns memorialId={id} lang={lang} onChange={setSigns} />
 
       {memorial.description && (
@@ -297,6 +267,7 @@ function PublicPage() {
 
         {activeSection === 'memories' && (
           <div className="public-memories">
+            {memorial.is_public && <button className="btn-share-memory" onClick={() => selectSection('add')}>+ {t('memoryList.add_memory')}</button>}
             {(tutorialStep === 4 || tutorialStep === 5) && (
               <DemoTutorial step={tutorialStep} type="hint" onNext={advanceTutorial} onSkip={skipTutorial} />
             )}
@@ -327,8 +298,6 @@ function PublicPage() {
               ))
             )}
 
-            {/* Share a memory section */}
-            {memorial.is_public && <button className="btn-share-memory" onClick={() => selectSection('add')}>+ {t('public.share_memory')}</button>}
           </div>
         )}
 
@@ -404,40 +373,7 @@ function PublicPage() {
         )}
       </div>
 
-      {/* ── Share / QR ── */}
-      <div className="public-share-section">
-        <button className="btn-share-qr" onClick={handleShowQR}>
-          ⊞ {t('public.share_qr')}
-        </button>
-        {showQR && (
-          <div className="public-qr-panel">
-            {qrLoading ? (
-              <p className="qr-panel-loading">{t('public.qr_generating')}</p>
-            ) : qrBlobUrl ? (
-              <>
-                <img src={qrBlobUrl} alt="QR Code" className="public-qr-image" />
-                <p className="public-qr-hint">
-                  {t('public.qr_hint_1')}<br />
-                  {t('public.qr_hint_2')}
-                </p>
-                <div className="public-qr-url-row">
-                  <code className="public-qr-url">{publicChatUrl}</code>
-                  <button
-                    className="btn-copy-small"
-                    onClick={() => navigator.clipboard.writeText(publicChatUrl).then(() => alert(t('public.link_copied')))}
-                  >
-                    {t('public.copy')}
-                  </button>
-                </div>
-                <button className="btn-download-qr" onClick={handleDownloadQR}>
-                  {t('public.download_png')}
-                </button>
-                  <PrintQR name={memorialName(memorial)} src={qrBlobUrl} url={publicChatUrl} lang={lang}/>
-              </>
-            ) : null}
-          </div>
-        )}
-      </div>
+      {sharing && memorial.is_public && <MemorialShare memorial={memorial} onClose={() => setSharing(false)} />}
 
       {/* ── Request Access (для авторизованных без доступа) ── */}
       {user && (!memorial.current_user_role || memorial.current_user_role === 'viewer') && (

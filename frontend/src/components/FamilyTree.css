@@ -119,7 +119,7 @@ p.tree-controls-hint.ft-gen-hint {
 
 /* ─── Primary button ──────────────────────────────────────────────  */
 .btn.btn-primary {
-  background: var(--accent-dark);
+  background: var(--action-fill, #82502d);
   color: #FAF8F5;
   border: none;
   padding: 0.6rem 1.4rem;

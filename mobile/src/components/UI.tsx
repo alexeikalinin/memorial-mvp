@@ -118,13 +118,13 @@ export function Button({
       })}
     >
       {busy ? (
-        <ActivityIndicator color={secondary ? colors.primary : "#fff"} />
+        <ActivityIndicator color={secondary ? colors.primary : colors.bg} />
       ) : (
         <Text
           style={{
             fontSize: 16,
             fontWeight: "600",
-            color: secondary ? colors.primary : "#fff",
+            color: secondary ? colors.primary : colors.bg,
             textAlign: "center",
           }}
         >
@@ -139,6 +139,7 @@ export function Field({ label, inputRef, ...props }: TextInputProps & { label: s
     <View>
       <Text style={s.label}>{label}</Text>
       <TextInput
+        keyboardAppearance="dark"
         ref={inputRef}
         accessibilityLabel={label}
         placeholderTextColor={colors.muted}
@@ -189,7 +190,7 @@ export function Logo() {
   return (
     <Image
       accessibilityLabel="vspomin.ai — ВСПОМИНАЙ"
-      source={require("../../assets/logo-light.png")}
+      source={require("../../assets/logo-dark.png")}
       resizeMode="contain"
       style={{ width: 230, height: 55, alignSelf: "flex-start", flexShrink:1 }}
     />

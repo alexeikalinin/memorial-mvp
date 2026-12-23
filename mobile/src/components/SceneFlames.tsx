@@ -55,6 +55,9 @@ export function SceneFlames({ scene }: { scene: string }) {
 
 const styles = StyleSheet.create({
   light: { width: "12%", aspectRatio: 1, position: "absolute", justifyContent: "center", alignItems: "center" },
-  glow: { ...StyleSheet.absoluteFill, backgroundColor: "#FFC05A", borderRadius: 500 },
+  glow: {
+    ...StyleSheet.absoluteFill,
+    backgroundImage: "radial-gradient(circle closest-side, #FFD88D 0%, #FFC05A80 42%, #FFC05A00 100%)",
+  },
   wick: { width: "10%", height: "25%", backgroundColor: "#FFF9D1", borderRadius: 100 },
 });

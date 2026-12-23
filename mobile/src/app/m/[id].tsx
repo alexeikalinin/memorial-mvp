@@ -1,5 +1,7 @@
+import { styles as s } from "../../theme";
+import { Button } from "../../components/UI";
 import { useLocalSearchParams, router } from "expo-router";
-import { Text, View, Button } from "react-native";
+import { Text, View } from "react-native";
 import { useSession } from "../../auth/session";
 import { MemorialScreen } from "../../screens/MemorialScreen";
 import { AuthScreen } from "../../screens/AuthScreen";
@@ -12,8 +14,8 @@ export default function Person() {
   if (!Number.isSafeInteger(parsed) || parsed < 1)
     return (
       <View>
-        <Text>Некорректная ссылка на страницу</Text>
-        <Button title="На главную" onPress={() => router.replace("/")} />
+        <Text style={s.text}>Некорректная ссылка на страницу</Text>
+        <Button label="На главную" onPress={() => router.replace("/")} />
       </View>
     );
   if (signin === "1" && !user)

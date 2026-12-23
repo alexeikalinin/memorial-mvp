@@ -591,7 +591,11 @@ export class MobileApi {
   async invite(id: number, chat = false) {
     type Invite = {invite_url: string; token: string; expires_at?: string | null; permissions: {add_memories?: boolean; chat?: boolean; view_media?: boolean}};
     const current = await this.request<Invite[]>(`/invites/memorials/${id}/list`);
-    const existing = current.find(item => (!item.expires_at || new Date(item.expires_at) > new Date()) && item.permissions.add_memories === true && Boolean(item.permissions.chat) === chat && !item.permissions.view_media);
+    const existing = current.find(item =>
+      (!item.expires_at || new Date(item.expires_at) > new Date()) &&
+      item.permissions?.add_memories === true &&
+      item.permissions.chat === chat && item.permissions.view_media === false
+    );
     return existing || this.request<Invite>(`/invites/memorials/${id}/create`, {method: "POST", body: JSON.stringify({expires_days: 30, permissions: {add_memories: true, chat, view_media: false}})});
   }
   chat(id: number, question: string, includeAudio = false, includeFamily = false) {

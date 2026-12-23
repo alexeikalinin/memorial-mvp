@@ -28,7 +28,8 @@ test.describe("Создание и управление мемориалами",
     };
     await openTimeline();
     await expect(page.locator('.timeline-empty')).toBeVisible();
-    await page.locator('[data-tour="tab-add"]').click();
+    await page.locator('[data-tour="tab-memories"]').click();
+    await page.locator('[data-tour="memories-add"]').click();
     await page.fill('#content', "Он был замечательным человеком с добрым сердцем.");
     await page.locator('details:has(#title) summary').click();
     await page.fill('#title', "Тестовое воспоминание");

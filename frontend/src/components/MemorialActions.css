@@ -104,3 +104,20 @@
 .layout .memory-form > button { margin: 4px 8px 4px 0; }
 .layout .memory-form .btn-upload-audio { font-size: 1rem; white-space: normal; }
 .layout .memory-content-start { min-width: 0; }
+
+.memorial-share {
+  position:fixed; inset:0; margin:auto; padding:0;
+  width:min(440px,94vw); max-height:88dvh; overflow:auto;
+  border:1px solid var(--border); border-radius:20px; background:var(--surface);
+  color:var(--text); text-align:center; overflow-wrap:anywhere;
+}
+.memorial-share::backdrop {background:#100d0abc}
+.memorial-share>div {padding:26px 20px}
+.memorial-share h2 {font:normal 30px Georgia,serif;padding-inline:24px}
+.memorial-share p {color:var(--text-muted);margin:12px 0}
+.memorial-share .share-close {position:absolute;right:6px;top:6px;width:44px;height:44px;border:0;background:none;color:inherit;font-size:26px;cursor:pointer}
+.memorial-share .share-actions {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:16px 0 0}
+.memorial-share .btn {justify-content:center;min-height:44px;white-space:normal}
+.memorial-share .share-qr {display:block;width:min(180px,100%);height:auto;margin:18px auto 0;border-radius:10px}
+.memorial-share .share-url,.memorial-share [role=status] {color:var(--accent-dark);user-select:all}
+.memorial-share [role=status]:not(:empty) {margin-top:10px}

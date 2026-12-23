@@ -1,3 +1,4 @@
+import { memorialActions } from "../utils/memorialActions";
 import { personDates } from "../utils/personDates";
 import { GenderSelect } from "../components/GenderSelect";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -11,6 +12,7 @@ import {
   BackHandler,
   Alert,
   ActivityIndicator,
+  useWindowDimensions,
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
@@ -44,6 +46,7 @@ import { ChatPanel } from "../components/ChatPanel";
 import { styles as s, colors } from "../theme";
 type Section =
   | "overview"
+  | "share"
   | "memories"
   | "materials"
   | "chat"
@@ -52,6 +55,7 @@ type Section =
   | "manage";
 const labels: Record<Section, string> = {
   overview: "Страница близкого",
+  share: "Поделиться",
   memories: "Воспоминания",
   materials: "Материалы",
   chat: "Разговор",
@@ -84,6 +88,7 @@ function MemorialContent({
     [deleteMemoryId, setDeleteMemoryId] = useState<number|null>(null),
     [sectionLoading, setSectionLoading] = useState(false),
     [uploading, setUploading] = useState(false),
+    [familyList, setFamilyList] = useState(false),
     [familyRevision, setFamilyRevision] = useState(0),
     [branches, setBranches] = useState<Pick<Memorial, "id" | "name">[]>([]),
     [timeline, setTimeline] = useState<TimelineItem[]>([]),
@@ -223,10 +228,11 @@ function MemorialContent({
       setUploading(false);
     }
   };
+  const { width, fontScale } = useWindowDimensions();
+  const compactHeader = width < 360 || fontScale > 1.15;
   const canRead = !!person?.current_user_role;
-  const canEdit =
-    person?.current_user_role === "owner" ||
-    person?.current_user_role === "editor";
+  const actions = memorialActions(person);
+  const canEdit = actions.edit;
   const save = async () => {
     setSaving(true);
     setError("");
@@ -259,7 +265,21 @@ function MemorialContent({
       setSaving(false);
     }
   };
+  const sharePage = async () => {
+    if (!actions.publicLink || saving) return;
+    try {
+      setSaving(true);
+      setError("");
+      await Share.share({ message: api.publicPageUrl(id) });
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setSaving(false);
+    }
+  };
   const invite = async () => {
+    if (!actions.invite || saving) return;
+    setError("");
     try {
       setSaving(true);
       const result = await api.invite(id, inviteChat);
@@ -272,12 +292,16 @@ function MemorialContent({
       setSaving(false);
     }
   };
+  const shareButton = section === "overview" && actions.share
+    ? <Button secondary label="Поделиться" onPress={() => void open("share")} />
+    : undefined;
   return (
     <Screen
       title={
         section === "overview" ? person?.name || "Страница" : labels[section]
       }
       onBack={back}
+      right={compactHeader ? undefined : shareButton}
       refreshing={loading}
       onRefresh={() => void load().then(()=>open(section))}
     >
@@ -294,6 +318,7 @@ function MemorialContent({
         <>
           {section === "overview" && (
             <>
+              {compactHeader && shareButton}
               {person.current_user_role === "owner" && step > 0 && (
                 <FirstSteps api={api} person={person} step={step} onStep={setStep}
                   onPhoto={() => { setStep(2); void load(); }}
@@ -319,23 +344,13 @@ function MemorialContent({
                   {person.description}
                 </Text>
               )}
-              {(canEdit || person.is_public) && (
-                <Button
-                  label="+ Добавить воспоминание"
-                  onPress={() => {
-                    setEditingMemory(null);
-                    setCompose(true);
-                    setSection("memories");
-                  }}
-                />
+              {actions.memories && (
+                <Row title="Воспоминания"
+                  body={canRead ? `${person.memories?.length || 0} сохранённых историй` : "Оставить историю для семьи"}
+                  onPress={() => void open("memories")} />
               )}
               {canRead && (
                 <>
-                  <Row
-                    title="Воспоминания"
-                    body={`${person.memories?.length || 0} сохранённых историй`}
-                    onPress={() => void open("memories")}
-                  />
                   <Row
                     title="Фото и записи"
                     body={`${person.media?.length || 0} материалов`}
@@ -363,15 +378,6 @@ function MemorialContent({
                   />
                 </>
               )}
-              {person.is_public && (
-                <Button
-                  secondary
-                  label="Поделиться страницей"
-                  onPress={() =>
-                    void Share.share({ message: api.publicPageUrl(id) })
-                  }
-                />
-              )}
               {canEdit && (
                 <Button
                   secondary
@@ -381,20 +387,46 @@ function MemorialContent({
               )}
             </>
           )}
-          {section === "memories" && (
+          {section === "share" && (
             <>
+              {actions.publicLink && <View style={s.card}>
+                <Text style={s.h2}>Ссылка на страницу</Text>
+                <Text style={s.text}>Страницу смогут открыть все, кому передадут ссылку.</Text>
+                <Text selectable style={s.small}>{api.publicPageUrl(id)}</Text>
+                <Button label="Поделиться ссылкой" busy={saving} onPress={() => void sharePage()} />
+              </View>}
+              {actions.invite && <View style={s.card}>
+                <Text style={s.h2}>Пригласить оставить воспоминание</Text>
+                {!actions.publicLink && <Text style={s.text}>Страница останется закрытой. Приглашение не открывает семейный архив.</Text>}
+                <Text style={s.text}>По ссылке можно прислать историю без регистрации. Она появится после вашего одобрения.</Text>
+                <View style={s.row}>
+                  <Text style={[s.text, s.grow]}>Разрешить также 5 вопросов в чате</Text>
+                  <Switch value={inviteChat} disabled={saving} onValueChange={value => { setInviteChat(value); setLastInvite(null); }} accessibilityLabel="Чат по приглашению" />
+                </View>
+                <Button label="Поделиться приглашением" busy={saving} onPress={() => void invite()} />
+                {lastInvite && <>
+                  <Text selectable style={s.small}>{lastInvite.url}</Text>
+                  <Button secondary label="Отключить эту ссылку" disabled={saving} onPress={() => {
+                    setSaving(true);
+                    void api.revokeInvite(lastInvite.token).then(() => setLastInvite(null))
+                      .catch(e => setError(message(e))).finally(() => setSaving(false));
+                  }} />
+                </>}
+              </View>}
+              {!actions.share && <Text style={s.text}>Поделиться этой страницей может только владелец.</Text>}
+            </>
+          )}
+          {section === "memories" && actions.memories && (
+            <>
+              {!compose && actions.addMemory && (
+                <Button label="+ Добавить воспоминание"
+                  onPress={() => { setEditingMemory(null); setCompose(true); }} />
+              )}
               {!compose && person.current_user_role === "owner" ? <>
-                <View style={[s.card, s.row]}><Text style={[s.text, s.grow]}>Пригласить также в чат · 5 вопросов</Text><Switch value={inviteChat} onValueChange={setInviteChat} accessibilityLabel="Чат по приглашению" /></View>
-                <Button secondary label="Пригласить поделиться воспоминаниями" busy={saving} onPress={() => void invite()} />
-                <Text style={s.small}>По ссылке можно добавлять истории без регистрации. Новые воспоминания требуют одобрения.</Text>
-                {lastInvite ? <View style={s.card}><Text selectable style={s.small}>{lastInvite.url}</Text><Button secondary label="Отключить эту ссылку" disabled={saving} onPress={() => {
-                  setSaving(true); void api.revokeInvite(lastInvite.token).then(() => setLastInvite(null)).catch(e => setError(message(e))).finally(() => setSaving(false));
-                }} /></View> : null}
                 <Button secondary label={`На рассмотрении · ${pending.length}`} onPress={() => void open("manage")} />
                 <FeaturedAnswers api={api} id={id} owner onLoaded={setSavedAnswers} />
               </> : null}
-              <Text style={s.title}>Воспоминания</Text>
-              {compose ? (
+              {compose && actions.addMemory && (
                 canEdit ? (
                   <MemoryComposer
                     leave={leaveStory}
@@ -429,13 +461,6 @@ function MemorialContent({
                       );
                     }}
                     onCancel={() => setCompose(false)}
-                  />
-                )
-              ) : (
-                (canEdit || person.is_public) && (
-                  <Button
-                    label="+ Сохранить историю"
-                    onPress={() => {setEditingMemory(null);setCompose(true)}}
                   />
                 )
               )}
@@ -505,6 +530,8 @@ function MemorialContent({
               key={`${familyRevision}:${branches.at(-1)?.id ?? id}`}
               api={api}
               rootId={id}
+              listing={familyList}
+              onChangeView={setFamilyList}
               person={branches.at(-1) ?? person}
               onConverted={next => {
                 setBranches([]);
@@ -596,12 +623,6 @@ function MemorialContent({
                       }}
                     />
                   </View>
-                  <Button
-                    secondary
-                    label="Пригласить поделиться историей"
-                    busy={saving}
-                    onPress={() => void invite()}
-                  />
                   <ChatRelations key={id} api={api} id={id} ownerId={person.owner_id} />
                   <Text style={s.h2}>На рассмотрении · {pending.length}</Text>
                   {pending.map((memory) => (
