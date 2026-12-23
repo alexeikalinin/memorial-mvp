@@ -9,9 +9,9 @@ export function MemorialSigns({ memorialId, lang, onChange }) {
   const [choice, setChoice] = useState(null)
   const [name, setName] = useState('')
   const [comment, setComment] = useState('')
-  const [flowerType, setFlowerType] = useState('carnations')
-  const [flowerColor, setFlowerColor] = useState('red')
-  const [candle, setCandle] = useState('classic')
+  const [flowerType, setFlowerType] = useState('lilies')
+  const [flowerColor, setFlowerColor] = useState('white')
+  const [candle, setCandle] = useState('lantern')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
@@ -82,8 +82,8 @@ export function MemorialSigns({ memorialId, lang, onChange }) {
   const visibleItems = [...items.filter(item => item.kind === 'candle').slice(0, 3), ...items.filter(item => item.kind === 'flowers').slice(0, 3)]
   return <section className="memorial-signs">
     <div className="memorial-signs-actions">
-      <button type="button" onClick={() => open('candle')}>{ru ? 'Зажечь свечу' : 'Light a candle'}</button>
-      <button type="button" onClick={() => open('flowers')}>{ru ? 'Оставить цветы' : 'Leave flowers'}</button>
+      <button type="button" onClick={() => open('candle')}><MemorialCandle variant="lantern"/>{ru ? 'Зажечь свечу' : 'Light a candle'}</button>
+      <button type="button" onClick={() => open('flowers')}><FlowerArtwork type="lilies" color="white"/>{ru ? 'Оставить цветы' : 'Leave flowers'}</button>
       <span>{ru ? 'На 24 часа' : 'For 24 hours'}</span>
     </div>
     {confirmation && <p role="status" className="signs-confirmation">{confirmation}</p>}
@@ -100,8 +100,17 @@ export function MemorialSigns({ memorialId, lang, onChange }) {
         <header className="signs-dialog-header"><h2 id="signs-title">{choice === 'candle' ? (ru ? 'Зажечь свечу' : 'Light a candle') : (ru ? 'Оставить цветы' : 'Leave flowers')}</h2><button type="button" disabled={busy} onClick={close} aria-label={ru ? 'Закрыть' : 'Close'}>×</button></header>
         <div className="signs-dialog-body">
           <p>{ru ? 'Знак будет виден 24 часа. Вы можете изменить выбор, не продлевая этот срок. Имя и комментарий увидят другие посетители.' : 'Your sign stays visible for 24 hours. You can change your choice without extending this period. Your name and comment are public.'}</p>
-          {choice === 'flowers' ? <div className="signs-variant-grid" role="group" aria-label={ru ? 'Все виды цветов' : 'All flowers'}>
-            {FLOWER_TYPES.flatMap(([type, label]) => FLOWER_COLORS.map(([color, colorLabel]) => <button type="button" key={`${type}-${color}`} className="signs-variant-tile" aria-pressed={flowerType === type && flowerColor === color} disabled={busy} onClick={() => { setFlowerType(type); setFlowerColor(color) }}><FlowerArtwork type={type} color={color} /><span>{ru ? `${colorLabel} ${label.toLowerCase()}` : `${color} ${type}`}</span></button>))}
+          {choice === 'flowers' ? <div>
+            <div className="gift-colors" role="group" aria-label={ru ? 'Оттенок' : 'Colour'}>
+              {FLOWER_COLORS.map(([color,title],i)=><button type="button" key={color} title={ru?title:color}
+                aria-label={ru?title:color} aria-pressed={color===flowerColor} disabled={busy}
+                style={{'--petal':['#b72741','#fffdf1','#f0c458','#f7a6bb','#ab87cc','#8cb2e0'][i]}}
+                onClick={()=>setFlowerColor(color)}/>)}
+            </div>
+            <div className="signs-variant-grid" role="group" aria-label={ru ? 'Вид цветов' : 'Flowers'}>
+            {FLOWER_TYPES.map(([type,label])=><button type="button" key={type} className="signs-variant-tile"
+              aria-pressed={flowerType===type} disabled={busy} onClick={()=>setFlowerType(type)}>
+              <FlowerArtwork type={type} color={flowerColor}/><span>{ru?label:type}</span></button>)}</div>
           </div> : <div className="signs-variant-grid" role="group" aria-label={ru ? 'Все свечи' : 'All candles'}>{CANDLE_TYPES.map(([variant, label]) => <button type="button" key={variant} className="signs-variant-tile" aria-pressed={candle === variant} disabled={busy} onClick={() => setCandle(variant)}><MemorialCandle variant={variant} /><span>{ru ? label : variant.replaceAll('_', ' ')}</span></button>)}</div>}
           <div className={`signs-choice-preview signs-choice-preview-${choice}`}>{choice === 'flowers' ? <FlowerArtwork type={flowerType} color={flowerColor} /> : <MemorialCandle variant={candle} />}</div>
           <label htmlFor="sign-name">{ru ? 'Ваше имя (необязательно)' : 'Your name (optional)'}</label><input id="sign-name" maxLength={80} value={name} onChange={event => setName(event.target.value)} disabled={busy} />

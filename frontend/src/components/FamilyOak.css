@@ -47,7 +47,7 @@
 .oak-profile .oak-person,.oak-results .oak-person { display:grid; grid-template-columns:auto 1fr; gap:2px 12px; border-bottom:1px solid var(--border,#eae3d8); border-radius:0; }
 .oak-profile .oak-person:hover,.oak-results .oak-person:hover { background:var(--surface-warm); }
 .oak-person .oak-photo { grid-row:1 / 3; }
-.oak-unit .oak-photo { grid-row:auto; width:50px; height:50px; }
+.oak-unit .oak-photo { grid-row:auto; width:55px; height:55px; }
 .oak-reference { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 14px; margin:0 0 10px; font-size:14px; }
 .oak-reference span { color:var(--text-muted); }
 .oak-kinship { font:500 13px/15px system-ui; color:#ffe2a7; text-wrap:balance; overflow-wrap:anywhere; max-width:135px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
@@ -92,3 +92,10 @@
 .oak .oak-zoom { position:static; justify-content:center; flex-wrap:wrap; border-radius:0; }
 .oak .oak-count { top:6px; bottom:auto; left:6px; padding:6px 10px; }
 .oak-view { min-height:0; }
+.oak-card-mark { color:#e7bf83; font-size:.8em }
+.relative-card { margin-block:14px; padding:16px; background:#ac813417; border-radius:16px; }
+.relative-card label { display:grid; gap:4px; margin-block:8px }
+.relative-card label:has([type=checkbox]) { display:flex; align-items:center }
+.relative-card input { width:100%; min-width:0; box-sizing:border-box }
+.relative-card input[type=checkbox] { width:18px }
+.oak-results { max-height:min(420px,55dvh); overflow:auto }

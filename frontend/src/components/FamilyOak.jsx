@@ -1,3 +1,5 @@
+import RelativeCard from './RelativeCard'
+import { familyAPI } from '../api/client'
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { buildOak, compactName, initialOakFolds, layoutOak, lifeYears, revealOak } from '../utils/familyOak'
 import { memorialName, matchesMemorial } from '../utils/memorialName'
@@ -33,14 +35,14 @@ function Person({ person, active, onClick, label }) {
   return <button type="button" className="oak-person" data-deceased={person.death_year ? "true" : undefined} onClick={onClick} aria-pressed={active}
     title={[memorialName(person), label].filter(Boolean).join(' · ')} aria-label={[memorialName(person), lifeYears(person), label].filter(Boolean).join(', ')}>
     <Portrait person={person} />
-    <b>{memorialName(person)}</b>
+    <b>{memorialName(person)}{person.is_card && <span className="oak-card-mark" aria-hidden="true"> ◇</span>}</b>
     {active === undefined
       ? <small>{[label, lifeYears(person)].filter(Boolean).join(' · ')}</small>
       : <><small>{lifeYears(person)}</small><span className="oak-kinship">{label}</span></>}
   </button>
 }
 
-export default function FamilyOak({ graph, onExpand, selected, labels, onSelect, onOpen, onAdd, fullscreen, onFullscreen, onClassic, startExpanded = false }) {
+export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConvert, selected, labels, onSelect, onOpen, onAdd, fullscreen, onFullscreen, onClassic, startExpanded = false }) {
   const { lang } = useLanguage()
   const t = (ru, en) => lang === 'en' ? en : ru
   const model = useMemo(() => buildOak(graph), [graph])
@@ -86,9 +88,37 @@ export default function FamilyOak({ graph, onExpand, selected, labels, onSelect,
   const relations = getSelectedFamilyRelations(graph, selected)
   const fit = Math.min(1.15, size.width / layout.width, size.height / layout.height)
   const scale = zoom ?? Math.max(.8, fit)
-  const results = query.trim() ? graph.nodes.filter(p => matchesMemorial(p, query) ||
+  const localResults = query.trim() ? graph.nodes.filter(p => matchesMemorial(p, query) ||
     compactName(p.name).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()) ||
     lifeYears(p).includes(query.trim())) : []
+  const [remote, setRemote] = useState(null)
+  const [lookupError, setLookupError] = useState(false)
+  const pendingPath = useRef(null)
+  const results = Array.from(new Map([...(remote?.term === query ? remote.rows : []), ...localResults].map(n => [n.memorial_id, n])).values())
+  useEffect(() => {
+    setLookupError(false)
+    if (!query.trim() || !onPath) return
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      try {
+        const {data} = await familyAPI.treeSearch(graph.root_id, query.trim())
+        if (!cancelled && Array.isArray(data)) setRemote({term:query,rows:data})
+      } catch { if (!cancelled) setLookupError(true) }
+    }, 240)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [query, graph.root_id, !!onPath])
+  async function chooseResult(node) {
+    if (model.byPerson.has(String(node.memorial_id))) return show(node)
+    pendingPath.current = node.memorial_id
+    try { await onPath(node.memorial_id) }
+    catch { pendingPath.current = null; setLookupError(true) }
+  }
+  useLayoutEffect(() => {
+    if (pendingPath.current == null || !model.byPerson.has(String(pendingPath.current))) return
+    const found = graph.nodes.find(n => n.memorial_id === pendingPath.current)
+    pendingPath.current = null
+    show(found)
+  }, [model])
   useEffect(() => {
     if (!query) return
     // WebKit can blur an input without focusing the tapped result button.
@@ -204,9 +234,11 @@ export default function FamilyOak({ graph, onExpand, selected, labels, onSelect,
     <div className="oak-actions">
       <button type="button" onClick={() => show(person, false)}>{t('Показать в дереве', 'Show in tree')}</button>
       {more(person)}
-      {onOpen && <button type="button" onClick={onOpen}>{t('Открыть мемориал', 'Open memorial')}</button>}
+      {!person.is_card && onOpen && <button type="button" onClick={onOpen}>{t('Открыть мемориал', 'Open memorial')}</button>}
       {onAdd && <button type="button" className="oak-primary" onClick={() => { dialog.current.close(); onAdd() }}>{t('Добавить родственника', 'Add a relative')}</button>}
     </div>
+    {person.is_card && <RelativeCard key={person.memorial_id} person={person} open={onConvert}
+      refresh={id => { if (!id) dialog.current.close(); return onRefresh(id) }}/>}
     {[
       [t('Родители', 'Parents'), ['parent', 'step_parent', 'adoptive_parent']],
       [t('Супруги и партнёры', 'Spouses and partners'), ['spouse', 'partner', 'ex_spouse']],
@@ -228,12 +260,12 @@ export default function FamilyOak({ graph, onExpand, selected, labels, onSelect,
       : t('Кнопка «+» под карточкой загружает следующую ветвь семьи.', 'Use + below a card to load the next branch.')}</div>}
     <div className="oak-bar">
       <div className="oak-search" ref={search}>
-        <input type="search" value={query} onChange={e => setQuery(e.target.value)}
-          placeholder={t('Найти в семье', 'Search family')} aria-label={t('Найти в семье', 'Search family')}
+        <input type="search" maxLength={255} value={query} onChange={e => setQuery(e.target.value)}
+          placeholder={t('Поиск по всему дереву', 'Search entire tree')} aria-label={t('Найти в семье', 'Search family')}
           onKeyDown={e => { if (e.key === 'Escape') setQuery('') }} />
         {query.trim() && <div className="oak-results">{results.length
-          ? results.map(p => <Person key={p.memorial_id} person={p} onClick={() => show(p)} />)
-          : graph.nodes.some(n => n.has_more) ? t('Среди загруженных родных совпадений нет. Раскройте ветвь кнопкой +.', 'No match in loaded branches. Use + to load relatives.') : t('Совпадений нет', 'No matches')}</div>}
+          ? results.map(p => <Person key={p.memorial_id} person={p} onClick={() => chooseResult(p)} />)
+          : lookupError ? t('Поиск недоступен. Повторите запрос.', 'Search unavailable. Try again.') : onPath && remote?.term !== query ? t('Ищем…','Searching…') : t('Совпадений нет', 'No matches')}</div>}
       </div>
       {!list && model.ordered.some(g => g.children.size) && <>
         <button type="button" onClick={() => {
@@ -249,6 +281,7 @@ export default function FamilyOak({ graph, onExpand, selected, labels, onSelect,
       <button type="button" onClick={onFullscreen} title={fullscreen ? t('Свернуть экран', 'Exit fullscreen') : t('Во весь экран', 'Fullscreen')}>{fullscreen ? '⤡' : '⤢'}</button>
     </div>
     {!list && <div className="oak-key">
+      <span>◇ {t('Личная карточка без мемориала','Private card without a memorial')}</span>
       <span><Heart/>{t('Супруги или партнёры','Spouses or partners')}</span>
       <span><Heart former/>{t('Бывшие супруги','Former spouses')}</span>
       <span><i aria-hidden="true"/>{t('Приглушённый портрет — указан год ухода','Muted portrait — year of death recorded')}</span>
@@ -300,6 +333,7 @@ export default function FamilyOak({ graph, onExpand, selected, labels, onSelect,
       </div>
     </div>}
     <div className="oak-footer">
+      {!list && person.is_card && <button type="button" onClick={()=>show(person)}>{t('Открыть карточку','Open card')} · {person.name}</button>}
       {onClassic && <button type="button" onClick={onClassic}>{t('Схема и расстановка', 'Diagram and layout')}</button>}
       {!list && onAdd && <button type="button" className="oak-primary" onClick={onAdd}>{t('Добавить родственника', 'Add a relative')} · {memorialName(person)}</button>}
     </div>

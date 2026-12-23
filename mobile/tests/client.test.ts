@@ -237,7 +237,7 @@ test("owner can set and clear a chat relationship without changing permissions",
 test("relative details use one generation and authenticated portraits keep tokens out of URLs", async () => {
   const { api } = harness((url, init) => {
     if (url.endsWith("/auth/login")) return json({ access_token: "example-test", user: { id: 1 } });
-    assert.equal(url, "https://api.example/api/v1/family/memorials/8/full-tree?max_depth=1&branch=true");
+    assert.equal(url, "https://api.example/api/v1/family/memorials/8/full-tree?branch=true&max_depth=1&cards=true");
     assert.equal(new Headers(init.headers).get("Authorization"), "Bearer example-test");
     return Response.json({ nodes: [] });
   });
@@ -264,4 +264,35 @@ test("scene changes patch only the selected scene and reset with null", async ()
   assert.equal((await api.setScene(7, "garden")).appearance_settings?.quote, "Память");
   await api.setScene(7, null);
   assert.deepEqual(bodies, [{ scene: "garden" }, { scene: null }]);
+});
+
+test("private card branches preserve negative IDs, conversions and edits use positive IDs", async () => {
+  const requests: {url: string; method?: string; body: unknown}[] = [];
+  const { api } = harness((url, init) => {
+    requests.push({url: url.split("/api/v1")[1], method: init.method, body: init.body && JSON.parse(String(init.body))});
+    return json({});
+  });
+  const data = {name: "Тест", relationship_type: "child", is_living: true, consent: true};
+  await api.createFamilyCard(-5, data);
+  await api.getRelativeProfiles(-5);
+  await api.updateFamilyCard(-9, {name: "Тест 2"});
+  await api.searchTree(3, "  ёлка & дед  ");
+  await api.convertFamilyCard(-5);
+  assert.deepEqual(requests.map(call => call.url), [
+    "/family/memorials/-5/cards", "/family/memorials/-5/full-tree?branch=true&max_depth=1&cards=true",
+    "/family/cards/9", "/family/memorials/3/tree-search?q=" + encodeURIComponent("ёлка & дед"), "/family/cards/5/convert",
+  ]);
+  assert.deepEqual(requests.map(item => item.method ?? "GET"), ["POST", "GET", "PATCH", "GET", "POST"]);
+  assert.deepEqual(requests[0].body, data);
+  assert.deepEqual(requests[2].body, {name: "Тест 2"});
+});
+
+test("the first setup step selects the uploaded portrait only on the newly created memorial", async () => {
+  const { api } = harness((url, init) => {
+    assert.equal(url, "https://api.example/api/v1/memorials/23/cover");
+    assert.equal(init.method, "PATCH");
+    assert.deepEqual(JSON.parse(String(init.body)), {media_id: 48});
+    return json({id: 23, cover_photo_id: 48});
+  });
+  assert.equal((await api.setCover(23, 48)).cover_photo_id, 48);
 });

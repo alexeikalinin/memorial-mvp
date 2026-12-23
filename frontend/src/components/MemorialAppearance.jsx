@@ -115,7 +115,7 @@ export function ThemedMemorial({ memorial, name, dates, settings, lang, signs, e
    ? candles.map(item => [signDescription(item, lang), item.comment, new Date(item.created_at).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')].filter(Boolean).join(' · ')).join('\n')
    : candleLabel(candle, lang)
  const flowers = flowerLabel(v.flower_type, v.flower_color, lang)
- return <MemorialCover {...{memorial, name, dates, settings:v, editPhoto}}>
+ return <MemorialCover {...{memorial, name, dates, settings:v, editPhoto, lang}}>
    {v.flowers !== 'none' && <button type="button" className="appearance-art-button" aria-label={flowers}>
      <FlowerArtwork type={v.flower_type} color={v.flower_color}/>
      <span className="appearance-tooltip">{flowers}</span>

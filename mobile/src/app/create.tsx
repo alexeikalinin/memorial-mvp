@@ -9,7 +9,7 @@ export default function Create() {
     <CreateMemorialScreen
       api={api}
       onBack={() => router.back()}
-      onCreated={(id) => router.replace(`/m/${id}`)}
+      onCreated={(id) => router.replace(`/m/${id}?welcome=1`)}
     />
   );
 }

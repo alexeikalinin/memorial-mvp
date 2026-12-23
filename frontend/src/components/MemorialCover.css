@@ -98,3 +98,43 @@
  .cover-scene .cover-identity h1{font-size:calc(8cqw * var(--name-scale))}
  .cover-scene .cover-identity blockquote{font-size:calc(4.65cqw * var(--quote-scale))}
 }
+
+.memory-cover .cover-photo { border-radius:50%; overflow:hidden; }
+.memory-cover.cover-portrait .cover-content { min-height:0; align-items:center; text-align:center; }
+.memory-cover.cover-portrait .cover-photo { position:relative; inset:auto; z-index:auto; width:38cqw; height:44cqw; box-shadow:0 0 0 4px #182222,0 0 0 5px #d8bf8c }
+.memory-cover.cover-portrait .cover-photo>* { width:100%; align-items:center; padding:0 }
+.memory-cover.cover-portrait .cover-photo:after { display:none }
+.memory-cover.cover-portrait .cover-identity { margin:0 }
+.memory-cover.cover-portrait blockquote { margin:16px auto; padding:0; border:0 }
+.memory-cover.cover-portrait .cover-tributes { justify-content:center }
+.memory-cover.cover-family .cover-photo { height:clamp(135px,20cqw,208px);width:clamp(116px,17cqw,176px) }
+@container(max-width:599px){
+ .memory-cover.cover-portrait .cover-photo{width:53cqw;height:62cqw;margin:4cqw 0 6cqw}
+}
+.cover-scene .cover-identity:before { content:none }
+.still-life { position:absolute; inset:auto 0 0; aspect-ratio:1; background:var(--scene-image) center/cover; z-index:-1; mask-image:linear-gradient(transparent,#000 36%); pointer-events:none }
+.wick { position:absolute; width:1.55%; border-radius:60% 40% 55% 45% / 80% 75% 25% 20%; transform-origin:50% 95%; background:linear-gradient(#fff4a8cc,#fffef0 60%,#ffb34e88); animation:wick-dance 3.27s ease-in-out infinite }
+.wick:after {content:'';position:absolute;inset:-170% -650%;background:radial-gradient(closest-side,#fff3b388,#ffac402e 48%,transparent);mix-blend-mode:screen;animation:light-pulse 2.4s ease-in-out infinite alternate}
+.wick.diffuse { background:transparent }
+@keyframes wick-dance {
+ 0%,100% {transform:translate(-50%,-50%) rotate(-3deg) scaleY(.93);opacity:.78}
+ 19%,67% {transform:translate(-50%,-50%) rotate(5deg) scaleY(1.09);opacity:1}
+ 33%,81% {transform:translate(-50%,-50%) rotate(-6deg) scaleY(.87);opacity:.69}
+ 46% {transform:translate(-50%,-50%) rotate(1deg) scaleY(1.04);opacity:.94}
+}
+@keyframes light-pulse {from{opacity:.48;scale:.86}to{opacity:1;scale:1.15}}
+@media(prefers-reduced-motion:reduce){.wick,.wick:after{animation:none}.wick{transform:translate(-50%,-50%)}}
+.cover-tributes:not(:empty) {margin:14px auto 0;max-width:390px;align-items:flex-end; padding:0 12px 4px;background:linear-gradient(transparent 76%,#ac805529 76%,#b58a6355 87%,#5f43231a 89%,transparent 98%);border-radius:8px}
+.cover-tributes:not(:empty):before {bottom:8%;width:92%;height:17%;background:radial-gradient(ellipse,#38200c62,transparent 70%)}
+.cover-tributes .appearance-art-button {margin-bottom:-2%;filter:drop-shadow(1px 5px 3px #24130538)}
+.cover-tributes .appearance-flower-sprite {rotate:19deg}
+.cover-expand{position:absolute;z-index:3;right:12px;top:12px;display:grid;place-items:center;border:1px solid #f5dfb780;background:#211b16a6;color:#ffefcf;border-radius:50%;width:40px;height:40px;font-size:26px;cursor:pointer}
+.cover-viewer[open]{box-sizing:border-box;display:grid;align-items:safe center;justify-items:center;position:fixed;inset:0;background:#100e0c;border:0;margin:0;padding:55px 1vw 10px;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:auto;overscroll-behavior:contain}
+.cover-viewer .memory-cover{width:min(98vw,158dvh);margin:0}
+body:has(.cover-viewer[open]){overflow:hidden}
+.memory-cover.cover-album[data-tone="pink"]{background:linear-gradient(125deg,#fffaf4,#f3dfda);color:#542f2f}
+.memory-cover.cover-album[data-tone="purple"]{background:linear-gradient(125deg,#fffcfa,#e3ddeb);color:#40374e}
+.memory-cover.cover-album[data-tone="blue"]{background:linear-gradient(125deg,#faf9f3,#dce7eb);color:#283f4a}
+.memory-cover.cover-portrait[data-tone="purple"]{background:radial-gradient(ellipse at 70% 65%,#47374e,#1b1721)}
+.memory-cover.cover-portrait[data-tone="yellow"]{background:radial-gradient(ellipse at 70% 65%,#543922,#201a15)}
+.memory-cover > .cover-expand{left:10px;right:auto;top:10px}

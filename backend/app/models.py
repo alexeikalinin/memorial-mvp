@@ -502,3 +502,27 @@ class StoryRecording(Base):
     user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
     file_name = Column(String(64), nullable=False)
     recording = Column(LargeBinary, nullable=False)
+
+
+class RelativeCard(Base):
+    """Owner-private genealogy record, without memorial features or billing."""
+    __tablename__ = "relative_cards"
+    __table_args__ = {"sqlite_autoincrement": True}
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    name = Column(String(255), nullable=False)
+    gender = Column(String(20))
+    birth_date = Column(DateTime)
+    death_date = Column(DateTime)
+    is_living = Column(Boolean, nullable=False, default=False)
+
+
+class CardLink(Base):
+    """Signed endpoints. Positive IDs are memorials, negative IDs are cards."""
+    __tablename__ = "relative_card_links"
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    source = Column(Integer, nullable=False, index=True)
+    target = Column(Integer, nullable=False, index=True)
+    kind = Column(String(32), nullable=False)
+    label = Column(String(100))

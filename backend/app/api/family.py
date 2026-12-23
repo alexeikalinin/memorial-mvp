@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from typing import List, Dict, Set, Optional, Tuple
 from collections import defaultdict
 from sqlalchemy import and_, or_, func
-from app.models import Media, MediaType
+from app.models import Media, MediaType, RelativeCard
+from app.api import relative_cards
 
 from app.auth import get_current_user, get_optional_user, require_memorial_access
 from app.db import get_db
@@ -35,6 +36,7 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/family", tags=["family"])
+router.include_router(relative_cards.router)
 
 
 def _norm_rel_type(rel_type) -> str:
@@ -629,6 +631,8 @@ async def get_family_tree(
 async def get_full_family_tree(
     memorial_id: int,
     branch: bool = False,
+    cards: bool = False,
+    target: Optional[int] = None,
     max_depth: int = Query(6, ge=1, le=10),
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
@@ -637,20 +641,31 @@ async def get_full_family_tree(
     Полный граф семьи: предки (generation < 0), потомки (generation > 0),
     выбранный человек (generation = 0). BFS по всему графу связей.
     """
-    memorial = require_memorial_access(memorial_id, current_user, db, min_role=UserRole.VIEWER, allow_public=True)
-    if not memorial:
-        raise HTTPException(status_code=404, detail="Memorial not found")
+    if memorial_id < 0 and cards and branch:
+        relative_cards.own_card(db, current_user, -memorial_id)
+    else:
+        require_memorial_access(memorial_id, current_user, db, min_role=UserRole.VIEWER, allow_public=True)
 
     # In branch mode count hops (including spouses). Read one extra frontier
     # for expansion hints, applying the same ACL before every traversal.
     included = {memorial_id}
-    if branch:
+    if target is not None and cards and branch and current_user:
+        prev, all_rels = relative_cards.index(db, current_user, memorial_id)
+        if target not in prev:
+            raise HTTPException(404)
+        while target is not None:
+            included.add(target)
+            target = prev[target]
+        max_depth = len(included)
+    elif branch:
         frontier = included.copy()
         collected = {}
         for step in range(max_depth + 1):
             if not frontier:
                 break
             rows = visible_relationships(db, current_user, origins=frontier)
+            if cards:
+                rows += relative_cards.card_edges(db, current_user, frontier)
             collected.update((r.id, r) for r in rows)
             if step < max_depth:
                 frontier = {i for r in rows for i in (r.memorial_id, r.related_memorial_id)} - included
@@ -685,6 +700,12 @@ async def get_full_family_tree(
         Media.memorial_id.in_(node_ids), Media.media_type == MediaType.PHOTO
     ).group_by(Media.memorial_id).all())
     nodes = []
+    if cards and current_user:
+        for card in db.query(RelativeCard).filter(RelativeCard.owner_id == current_user.id,
+                RelativeCard.id.in_([-i for i in node_ids if i < 0])):
+            links = neighbors.get(-card.id, set())
+            nodes.append(relative_cards.card_node(card, generation[-card.id],
+                         has_more=bool(links - node_ids), neighbor_count=len(links)))
     for mid in node_ids:
         m = memorials_map.get(mid)
         if not m:
@@ -696,6 +717,7 @@ async def get_full_family_tree(
             death_year=m.death_date.year if m.death_date else None,
             cover_photo_id=m.cover_photo_id,
             avatar_photo_id=((m.portrait_settings or {}).get("avatar") or {}).get("media_id") or m.cover_photo_id or photos.get(mid),
+            can_add_card=bool(current_user and current_user.id == m.owner_id),
             has_more=bool(neighbors.get(mid, set()) - node_ids),
             neighbor_count=len(neighbors.get(mid, set())),
             portrait_settings=m.portrait_settings,

@@ -1,0 +1,7 @@
+.first-steps {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding:22px clamp(16px,3vw,34px);border-radius:18px;margin:12px auto 20px;background:linear-gradient(110deg,#26231e,#453628);color:#fff7eb}
+.first-steps small {color:#ebc797;letter-spacing:.1em;text-transform:uppercase}
+.first-steps h3 {font:400 27px/1.2 Georgia,serif;margin:6px 0;color:inherit}
+.first-steps p {margin:0;color:#e3dbcf;max-width:48ch}
+.step-buttons {display:flex;flex-wrap:wrap;gap:6px}
+.step-buttons button {background:none;border:0;color:#ffe4bf;padding:10px;cursor:pointer;min-height:44px}
+.step-buttons .step-primary {background:#efd2aa;color:#372416;border-radius:20px;padding-inline:20px}

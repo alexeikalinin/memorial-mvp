@@ -15,7 +15,7 @@ const { chromium, expect } = require("../../e2e/node_modules/@playwright/test");
     const button = name => page.getByRole("button", { name });
     await button(/^Войти$/).click();
     await page.getByRole("button").filter({ hasText: "Соколова Александра" }).click();
-    await page.route("**/family/memorials/1/relationships", route => route.fulfill({ status: 503 }), { times: 1 });
+    await page.route("**/family/memorials/1/full-tree?**", route => route.fulfill({ status: 503 }), { times: 1 });
     await button(/^Родные/).click();
     await expect(page.getByText("Здесь пока нет родных")).toHaveCount(0);
     await button(/^Повторить загрузку$/).click();

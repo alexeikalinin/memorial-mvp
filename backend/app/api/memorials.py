@@ -298,6 +298,11 @@ async def delete_memorial(
     """
     memorial = require_memorial_access(memorial_id, current_user, db, min_role=UserRole.OWNER)
 
+    # Do not strand private branches or bind them to a future reused ID.
+    from app.models import CardLink
+    if db.query(CardLink.id).filter((CardLink.source == memorial_id) | (CardLink.target == memorial_id)).first():
+        raise HTTPException(409, "В дереве есть связанные личные карточки. Сначала преобразуйте их в мемориалы или удалите карточки.")
+
     # Удаляем медиафайлы с диска
     for media in memorial.media:
         try:

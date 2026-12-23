@@ -81,6 +81,7 @@ function ScopedChat({ storageKey, memorialId, coverPhotoId, memorialName, onMess
   const avatarPhotoId = portraitSettings?.avatar?.media_id || coverPhotoId
   const portraitVersion = JSON.stringify(portraitSettings || {})
   const [messages, setMessages] = useState([])
+  const conversationSources = [...new Set(messages.flatMap(message => Array.isArray(message.sources) ? message.sources : []))]
   const [speechStyle, setSpeechStyle] = useState('natural')
   const [revoiceBusy, setRevoiceBusy] = useState(false)
   const questionField = useRef(null)
@@ -869,6 +870,10 @@ function ScopedChat({ storageKey, memorialId, coverPhotoId, memorialName, onMess
         </dialog>, document.body
       )}
 
+      {conversationSources.length > 0 && <details className="chat-sources-details" style={{maxHeight:'24vh', overflow:'auto'}}>
+        <summary className="chat-sources-summary">{localText('Источники беседы', 'Conversation sources')} · {conversationSources.length}</summary>
+        <ul className="chat-sources-list">{conversationSources.map(source => <li key={source}>{source}</li>)}</ul>
+      </details>}
       <div className="chat-messages">
         {messages.length === 0 && (
           <div className="welcome-message">

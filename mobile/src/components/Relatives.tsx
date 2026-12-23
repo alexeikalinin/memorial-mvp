@@ -4,7 +4,8 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useFocusEffect } from "expo-router";
 import type { Memorial, MobileApi, RelativeProfile, Relationship } from "../api/client";
 import { colors, styles as s } from "../theme";
-import { groupRelatives } from "../utils/relatives";
+import { CardForm, ConvertCard, FamilySearch } from "./FamilyCards";
+import { branchLinks, groupRelatives } from "../utils/relatives";
 import { PrivateImage } from "./MediaPlayers";
 import { Button, Empty, ErrorText, message } from "./UI";
 
@@ -24,8 +25,10 @@ function Portrait({ api, person }: { api: MobileApi; person: Person }) {
   ) : fallback;
 }
 
-export function Relatives({ api, person, onOpen, onBranch, onRetry }: {
+export function Relatives({ api, rootId, person, onOpen, onBranch, onRetry, onConverted }: {
   api: MobileApi;
+  rootId: number;
+  onConverted: (id: number) => void;
   person: Pick<Memorial, "id" | "name">;
   onBranch: (id: number, name: string) => void;
   onOpen: (id: number) => void;
@@ -35,8 +38,11 @@ export function Relatives({ api, person, onOpen, onBranch, onRetry }: {
   const [profiles, setProfiles] = useState<RelativeProfile[]>([]);
   const [error, setError] = useState("");
   const [webError, setWebError] = useState("");
+  const [form, setForm] = useState<"create" | "edit" | null>(null);
   const id = person.id;
+  const node = profiles.find(profile => profile.memorial_id === id);
   useFocusEffect(useCallback(() => {
+    if (form) return;
     let generation = 0;
     async function refresh() {
       const current = ++generation;
@@ -44,13 +50,17 @@ export function Relatives({ api, person, onOpen, onBranch, onRetry }: {
       setProfiles([]);
       setError("");
       try {
-        const data = await api.getRelationships(id);
+        // Cards have no memorial route. Fetch the visible one-hop graph, even on an empty page.
+        const tree = await api.getRelativeProfiles(id).catch(reason => {
+          if (id < 0 || reason?.status !== 404) throw reason;
+          return null;
+        });
         if (generation !== current) return;
+        const data = tree?.edges ? branchLinks(id, tree.nodes, tree.edges)
+          : id > 0 ? await api.getRelationships(id) : [];
+        if (generation !== current) return;
+        setProfiles(tree?.nodes ?? []);
         setLinks(data);
-        if (!data.length) return;
-        // An older server may provide only names. Keep the list usable in that case.
-        const tree = await api.getRelativeProfiles(id).catch(() => null);
-        if (generation === current && tree?.nodes) setProfiles(tree.nodes);
       } catch (reason) {
         if (generation === current) setError(message(reason));
       }
@@ -60,17 +70,37 @@ export function Relatives({ api, person, onOpen, onBranch, onRetry }: {
       if (state === "active") void refresh();
     });
     return () => { generation++; sub.remove(); };
-  }, [api, id]));
+  }, [api, id, form]));
+
+  if (form && node?.can_add_card) {
+    return <CardForm api={api} node={node} editing={form === "edit"} onCancel={() => setForm(null)}
+      onSaved={() => setForm(null)} />;
+  }
 
   return (
     <>
-      <Text style={s.h2}>{person.name}</Text>
+      <Text style={s.h2}>{node?.name || person.name}</Text>
+      {node?.is_card && <>
+        <Text style={s.text}>{node.is_living ? "Личная карточка живого родственника" : "Личная карточка"}
+          {[node.birth_year, node.death_year].filter(Boolean).length
+            ? " · " + [node.birth_year, node.death_year].filter(Boolean).join(" – ") : ""}
+        </Text>
+        {node.can_add_card && <Button secondary label="Изменить карточку" onPress={() => setForm("edit")} />}
+        <ConvertCard api={api} node={node} onOpen={onConverted} />
+      </>}
+      {node && id > 0 && id !== rootId &&
+        <Button secondary label="Открыть страницу" onPress={() => onOpen(id)} />}
+      {node?.can_add_card && <>
+        <Text style={s.text}>Карточку видите только вы. Она бесплатна и не занимает место для мемориала.</Text>
+        <Button label="Добавить родственника" onPress={() => setForm("create")} />
+      </>}
+      {node?.can_add_card !== undefined && <FamilySearch api={api} root={rootId} onSelect={onBranch} />}
       {!!error && <>
         <ErrorText error={error} />
         <Button label="Повторить загрузку" onPress={onRetry} />
       </>}
       {!error && !links && <ActivityIndicator accessibilityLabel="Загрузка родных" color={colors.primary} />}
-      {links?.length === 0 && <Empty title="Здесь пока нет родных" body="После добавления связи на сайте здесь появится карточка человека." />}
+      {links?.length === 0 && <Empty title="Здесь пока нет родных" body={node?.can_add_card ? "Начните с одного человека. Достаточно указать родство и имя." : "Здесь появятся доступные вам родственники."} />}
       {groupRelatives(links ?? [], profiles).map(group => (
         <View key={group.title} style={styles.section}>
           <Text accessibilityRole="header" style={styles.heading}>{group.title}</Text>
@@ -79,8 +109,8 @@ export function Relatives({ api, person, onOpen, onBranch, onRetry }: {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={[relative.fullName, relative.label, relative.years].filter(Boolean).join(", ")}
-              accessibilityHint="Открыть страницу человека"
-              onPress={() => onOpen(relative.id)}
+              accessibilityHint={relative.isCard ? "Открыть личную карточку" : "Открыть страницу человека"}
+              onPress={() => relative.isCard ? onBranch(relative.id, relative.fullName) : onOpen(relative.id)}
               style={({ pressed }) => [s.row, s.card, styles.row, pressed && styles.pressed]}
             >
               <Portrait api={api} person={relative} />
@@ -93,12 +123,12 @@ export function Relatives({ api, person, onOpen, onBranch, onRetry }: {
                         color={relative.heart === "heart" ? "#F0BC72" : "#E4B7A3"} />
                     </View>
                   )}
-                  <Text style={styles.detail}>{[relative.label, relative.years].filter(Boolean).join(" · ")}</Text>
+                  <Text style={styles.detail}>{[relative.label, relative.years, relative.isCard && "Карточка"].filter(Boolean).join(" · ")}</Text>
                 </View>
               </View>
               <Text style={styles.arrow}>›</Text>
             </Pressable>
-            {relative.hasMore && (
+            {relative.hasMore && !relative.isCard && (
               <Button secondary label={`Родные · ${relative.fullName}`}
                 onPress={() => onBranch(relative.id, relative.fullName)} />
             )}
@@ -108,11 +138,11 @@ export function Relatives({ api, person, onOpen, onBranch, onRetry }: {
       ))}
       <Button secondary label="Открыть семейное дерево на сайте" onPress={() => {
         setWebError("");
-        void Linking.openURL(api.websiteUrl(`/memorials/${id}?tab=family`))
+        void Linking.openURL(api.websiteUrl(`/memorials/${rootId}?tab=family`))
           .catch(() => setWebError("Не удалось открыть сайт. Повторите попытку."));
       }} />
       <ErrorText error={webError} />
-      <Text style={s.small}>Полная схема и редактирование доступны на сайте. Может потребоваться вход. Родство не даёт доступа к закрытым материалам.</Text>
+      <Text style={s.small}>Полная схема дерева доступна на сайте. Может потребоваться вход. Родство не даёт доступа к закрытым материалам.</Text>
     </>
   );
 }

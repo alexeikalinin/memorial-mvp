@@ -29,3 +29,25 @@
 .signs-dialog-footer button[type=submit] { background:#88613f; color:white; }
 .signs-dialog-footer p { margin:0 0 8px; color:#a93626; }
 @media(max-width:768px){.signs-picker input,.signs-picker textarea{font-size:16px}.signs-dialog-body{padding-inline:14px}.signs-dialog-header,.signs-dialog-footer{padding-inline:14px}.signs-dialog-footer button[type=submit]{flex:1}.visitor-tooltip{right:0;max-width:calc(100vw - 32px)}}
+
+.memorial-signs {margin:20px auto; flex-wrap:wrap}
+.memorial-signs .memorial-signs-actions {display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.memorial-signs .memorial-signs-actions button {display:flex;gap:8px;align-items:center;justify-content:center;min-height:74px;padding:4px 18px 4px 6px;border:1px solid #ae8959;border-radius:16px;background:radial-gradient(ellipse at 18% 80%,#654428,#2c211b 69%);color:#fff2d6;font:500 17px Georgia,serif}
+.memorial-signs-actions button :is(.appearance-candle-sprite,.appearance-flower-sprite) {position:relative!important;display:block;width:66px;height:66px;flex:none}
+.signs-picker .signs-variant-tile,.memorial-visitor-signs:not(:empty),.signs-form .signs-choice-preview,.ornament-options button>span:first-child {
+ background:radial-gradient(ellipse at 50% 74%,#ba875135,transparent 68%),linear-gradient(#231d19,#463629 68%,#705139 69%,#443024 90%,#2d2119); color:#ffedce
+}
+.memorial-signs .memorial-visitor-signs:not(:empty){border-radius:16px;padding:5px 16px;justify-content:center;gap:4px}
+.memorial-visitor-signs button.visitor-sign {width:78px;height:82px}
+.memorial-visitor-signs .visitor-sign :is(.appearance-real-flowers,.appearance-candle) {width:100%;height:100%;filter:drop-shadow(0 5px 3px #150b08aa)}
+.gift-colors {display:flex;justify-content:center;gap:clamp(4px,2vw,14px);margin:18px auto}
+.gift-colors button {width:38px;aspect-ratio:1;border-radius:50%;background:var(--petal);border:3px solid #fff9ef;box-shadow:0 0 0 1px #976d4344;cursor:pointer}
+.gift-colors button[aria-pressed=true]{box-shadow:0 0 0 2px #8e632b,0 3px 8px #603c1c44}
+.signs-picker .signs-variant-tile{border-radius:14px;min-height:132px}
+.signs-picker .signs-variant-tile[aria-pressed=true]{box-shadow:0 0 0 2px #b78443,inset 0 0 24px #f4c27835}
+.signs-picker .signs-choice-preview {border-radius:16px}
+@media(max-width:560px){
+ .memorial-signs .memorial-signs-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;text-align:center}
+ .memorial-signs .memorial-signs-actions button {flex-direction:column;gap:0;padding:4px 3px 10px;font-size:15px}
+ .memorial-signs-actions>span {grid-column:1/-1}
+}

@@ -59,3 +59,15 @@ test("visible branches expand on demand and an automatic portrait never override
   assert.deepEqual(people.map(p => p.automaticPhoto), [7, undefined, undefined, undefined]);
   assert.deepEqual(people.map(p => p.photo), [7, 8, 9, undefined]);
 });
+
+test("one-hop card branches respect edge direction, remove duplicates and exclude hidden nodes", async () => {
+  const { branchLinks } = await import("../src/utils/relatives");
+  const nodes = [{ memorial_id: 1, name: "Кира" }, { memorial_id: -2, is_card: true, name: "Ольга" },
+    { memorial_id: -3, is_card: true, name: "Инна" }];
+  const edges = [{ source: 1, target: -2, type: "parent" }, { source: -2, target: 1, type: "child" },
+    { source: -3, target: -2, type: "child" }, { source: 1, target: 55, type: "spouse" }];
+  const direct = groupRelatives(branchLinks(1, nodes, edges), nodes);
+  assert.deepEqual(direct.flatMap(group => group.people).map(p => [p.id, p.isCard]), [[-2, true]]);
+  assert.deepEqual(branchLinks(-2, nodes, edges).map(link => [link.related_memorial_id, link.relationship_type]),
+    [[1, "child"], [-3, "parent"]]);
+});

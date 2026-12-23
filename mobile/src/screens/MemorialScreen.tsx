@@ -34,6 +34,7 @@ import {
 import { MemoryComposer } from "../components/MemoryComposer";
 import { PublicMemoryComposer } from "../components/PublicMemoryComposer";
 import { Relatives } from "../components/Relatives";
+import { FirstSteps } from "../components/FirstSteps";
 import { SceneGallery } from "../components/SceneGallery";
 import { MemorialCover } from "../components/MemorialCover";
 import { MediaItem } from "../components/MediaPlayers";
@@ -63,7 +64,9 @@ function MemorialContent({
   id,
   onBack,
   onOpen,
+  welcome = false,
 }: {
+  welcome?: boolean;
   api: MobileApi;
   id: number;
   onBack: () => void;
@@ -71,6 +74,7 @@ function MemorialContent({
 }) {
   const [person, setPerson] = useState<Memorial | null>(null),
     [section, setSection] = useState<Section>("overview"),
+    [step, setStep] = useState(welcome ? 1 : 0),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [compose, setCompose] = useState(false),
@@ -274,6 +278,16 @@ function MemorialContent({
         <>
           {section === "overview" && (
             <>
+              {person.current_user_role === "owner" && step > 0 && (
+                <FirstSteps api={api} person={person} step={step} onStep={setStep}
+                  onPhoto={() => { setStep(2); void load(); }}
+                  onStory={() => {
+                    setEditingMemory(null);
+                    setCompose(true);
+                    setSection("memories");
+                  }}
+                  onFamily={() => { setStep(0); void open("relatives"); }} />
+              )}
               {canEdit ? (
                 <SceneGallery key={person.id} person={person} api={api}
                   onSaved={appearance => setPerson(current => current?.id === person.id
@@ -353,7 +367,7 @@ function MemorialContent({
           )}
           {section === "memories" && (
             <>
-              {person.current_user_role === "owner" ? <>
+              {!compose && person.current_user_role === "owner" ? <>
                 <View style={[s.card, s.row]}><Text style={[s.text, s.grow]}>Пригласить также в чат · 5 вопросов</Text><Switch value={inviteChat} onValueChange={setInviteChat} accessibilityLabel="Чат по приглашению" /></View>
                 <Button secondary label="Пригласить поделиться воспоминаниями" busy={saving} onPress={() => void invite()} />
                 <Text style={s.small}>По ссылке можно добавлять истории без регистрации. Новые воспоминания требуют одобрения.</Text>
@@ -372,11 +386,19 @@ function MemorialContent({
                     id={id}
                     initialMemory={editingMemory || undefined}
                     onSaved={() => {
+                      if (step === 2 && !editingMemory) {
+                        setStep(3);
+                        setSection("overview");
+                      }
                       setEditingMemory(null);
                       setCompose(false);
                       void load();
                     }}
-                    onCancel={() => {setCompose(false);setEditingMemory(null)}}
+                    onCancel={() => {
+                      if (step === 2 && !editingMemory) setSection("overview");
+                      setCompose(false);
+                      setEditingMemory(null);
+                    }}
                   />
                 ) : (
                   <PublicMemoryComposer
@@ -464,7 +486,13 @@ function MemorialContent({
             <Relatives
               key={`${familyRevision}:${branches.at(-1)?.id ?? id}`}
               api={api}
+              rootId={id}
               person={branches.at(-1) ?? person}
+              onConverted={next => {
+                setBranches([]);
+                setFamilyRevision(value => value + 1);
+                onOpen(next);
+              }}
               onOpen={onOpen}
               onBranch={(next, name) => setBranches(path => {
                 if (next === id) return [];

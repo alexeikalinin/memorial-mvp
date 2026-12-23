@@ -22,7 +22,7 @@ with engine.begin() as connection:
     Base.metadata.create_all(bind=connection)
     if connection.dialect.name == "postgresql":
         from sqlalchemy import text as ddl
-        for table in ("story_drafts", "story_recordings"):
+        for table in ("story_drafts", "story_recordings", "relative_cards", "relative_card_links"):
             connection.execute(ddl(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
             connection.execute(ddl(f"REVOKE ALL ON TABLE {table} FROM PUBLIC"))
 from app.yandex_auth_models import protect_yandex_tables

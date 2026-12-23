@@ -181,11 +181,16 @@ function Home() {
             <div className="hero-brand" aria-label="vspomin.ai">
               <BrandVisual className="hero-brand-lockup" />
             </div>
+            {nonDemoMemorials.length ? <>
+              <h1 className="hero-tagline">{ru ? 'Ваш семейный архив' : 'Your family archive'}</h1>
+              <p className="hero-subtitle"><Link style={{color:'inherit'}} to={'/memorials/'+nonDemoMemorials[0].id}>
+                {ru ? 'Открыть' : 'Open'} · {memorialName(nonDemoMemorials[0])} →</Link></p>
+            </> : <>
             <h1 className="hero-tagline">
               <span>{t('home.tagline_plain')}</span><br />
               <em>{t('home.tagline_em')}</em>
             </h1>
-            <p className="hero-subtitle">{t('home.subtitle')}</p>
+            <p className="hero-subtitle">{t('home.subtitle')}</p></>}
             <div className="hero-cta">
               <CreateMemorialHeroButton
                 label={t('home.cta')}

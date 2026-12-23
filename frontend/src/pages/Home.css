@@ -1020,3 +1020,11 @@
   .hero-album-lantern { width: 34%; right: -8px; top: 32%; }
   .hero-album-caption { margin-top: 14px; }
 }
+
+.home .hero {border-radius:24px;background:radial-gradient(ellipse at 74% 40%,#503722 0%,#221b16 44%,#151312 86%);color:#fff6e8}
+.home .hero .hero-tagline {color:#fff4e3}
+.home .hero .hero-tagline em {color:#e2b87f}
+.home .hero .hero-subtitle {color:#e4d7c6}
+.home .memorial-card {border-radius:20px;border:1px solid #d5bd966e;box-shadow:0 6px 22px #4f39240c}
+.home .memorial-card:hover {box-shadow:0 8px 26px #54361624;border-color:#bb935c}
+.home .section-header .section-title {font-family:Georgia,serif;font-weight:400}

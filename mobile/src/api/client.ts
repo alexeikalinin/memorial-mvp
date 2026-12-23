@@ -82,7 +82,28 @@ export interface Relationship {
   relationship_type: string;
   custom_label?: string | null;
 }
+export interface FamilyCardData {
+  name: string;
+  gender?: "male" | "female" | null;
+  birth_date?: string | null;
+  death_date?: string | null;
+  is_living: boolean;
+  consent: boolean;
+}
+export interface FamilyEdge {
+  source: number;
+  target: number;
+  type: string;
+  label?: string | null;
+}
 export interface RelativeProfile {
+  name?: string;
+  birth_date?: string | null;
+  death_date?: string | null;
+  is_card?: boolean;
+  can_add_card?: boolean;
+  can_convert?: boolean;
+  is_living?: boolean;
   has_more?: boolean;
   portrait_settings?: { avatar?: { media_id?: number | null } | null } | null;
   memorial_id: number;
@@ -364,6 +385,11 @@ export class MobileApi {
       body: JSON.stringify({ ...data, language: "ru" }),
     });
   }
+  setCover(id: number, mediaId: number) {
+    return this.request<Memorial>(`/memorials/${id}/cover`, {
+      method: "PATCH", body: JSON.stringify({ media_id: mediaId }),
+    });
+  }
   setScene(id: number, scene: string | null) {
     return this.request<Memorial>(`/memorials/${id}/scene`, {
       method: "PATCH",
@@ -434,9 +460,29 @@ export class MobileApi {
     );
   }
   getRelativeProfiles(id: number) {
-    return this.request<{ nodes: RelativeProfile[] }>(
-      `/family/memorials/${id}/full-tree?max_depth=1&branch=true`,
+    return this.request<{ nodes: RelativeProfile[]; edges?: FamilyEdge[] }>(
+      `/family/memorials/${id}/full-tree?branch=true&max_depth=1&cards=true`,
     );
+  }
+  searchTree(id: number, query: string) {
+    return this.request<RelativeProfile[]>(
+      `/family/memorials/${id}/tree-search?q=${encodeURIComponent(query.trim())}`,
+    );
+  }
+  createFamilyCard(id: number, data: FamilyCardData & { relationship_type: string }) {
+    return this.request<RelativeProfile>(`/family/memorials/${id}/cards`, {
+      method: "POST", body: JSON.stringify(data),
+    });
+  }
+  updateFamilyCard(id: number, data: Partial<FamilyCardData>) {
+    return this.request<RelativeProfile>(`/family/cards/${Math.abs(id)}`, {
+      method: "PATCH", body: JSON.stringify(data),
+    });
+  }
+  convertFamilyCard(id: number) {
+    return this.request<{ memorial_id: number }>(`/family/cards/${Math.abs(id)}/convert`, {
+      method: "POST",
+    });
   }
   relativePortraitSource(id: number, automaticPhoto?: number) {
     return {

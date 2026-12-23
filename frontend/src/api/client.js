@@ -218,6 +218,12 @@ export const accessAPI = {
 }
 
 export const familyAPI = {
+  addCard: (mid, data) => apiClient.post(`/family/memorials/${mid}/cards`, data),
+  updateCard: (id, data) => apiClient.patch(`/family/cards/${id}`, data),
+  deleteCard: id => apiClient.delete(`/family/cards/${id}`),
+  convertCard: id => apiClient.post(`/family/cards/${id}/convert`),
+  treeSearch: (mid, q) => apiClient.get(`/family/memorials/${mid}/tree-search`, { params: { q } }),
+  treePath: (mid, target) => apiClient.get(`/family/memorials/${mid}/full-tree`, { params: { target, branch:true, cards:true } }),
   searchMemorials: (q) => apiClient.get(`/family/search`, { params: { q } }),
   getRequests: () => apiClient.get(`/family/requests`),
   respondRequest: (id, data) => apiClient.post(`/family/requests/${id}/respond`, data),
@@ -235,7 +241,7 @@ export const familyAPI = {
   getFamilyTree: (memorialId, maxDepth = 3) =>
     apiClient.get(`/family/memorials/${memorialId}/tree`, { params: { max_depth: maxDepth } }),
   getFullTree: (memorialId, maxDepth = 6, branch = false) =>
-    apiClient.get(`/family/memorials/${memorialId}/full-tree`, { params: { max_depth: maxDepth, branch } }),
+    apiClient.get(`/family/memorials/${memorialId}/full-tree`, { params: { max_depth: maxDepth, branch, cards: branch } }),
   getHiddenConnections: (memorialId, maxDepth = 6) =>
     apiClient.get(`/family/memorials/${memorialId}/hidden-connections`, { params: { max_depth: maxDepth } }),
   getNetworkClusters: (memorialId) =>

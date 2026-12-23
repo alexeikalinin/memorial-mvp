@@ -1,0 +1,13 @@
+.qr-paper {display:none}
+.qr-print-options {margin:12px 0;text-align:center}
+.qr-print-options summary {padding:10px;cursor:pointer}
+.qr-keepsake {margin:14px auto;padding:24px 12px;width:min(100%,94mm);box-sizing:border-box;text-align:center;background:#fffcf4;color:#442f1c;border:4px double #b49567;overflow-wrap:anywhere;print-color-adjust:exact}
+.qr-keepsake.night {background:#29211a;color:#ffe4b2}
+.qr-keepsake h2 {font:400 24px/1.12 Georgia,serif;color:inherit;margin:14px 0}
+.qr-keepsake img {width:46mm;max-width:100%;height:auto}
+.qr-keepsake small {font-size:12px}
+@media print {
+ body:has(>.qr-paper)>:not(.qr-paper){display:none!important}
+ body:has(>.qr-paper){overflow:visible!important}
+ .qr-paper {display:block}
+}

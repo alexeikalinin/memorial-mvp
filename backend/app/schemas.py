@@ -4,7 +4,7 @@ Pydantic схемы для валидации и сериализации дан
 from __future__ import annotations
 from pydantic import BaseModel, EmailStr, Field, model_validator, field_validator
 from typing import Optional, List, Dict, Any, Literal
-from datetime import datetime
+from datetime import datetime, date
 from app.models import MediaType, RelationshipType
 
 
@@ -503,6 +503,12 @@ class HiddenConnectionsResponse(BaseModel):
 
 # Full bidirectional graph (ancestors + descendants + cross-family connections)
 class FullTreeNode(BaseModel):
+    is_card: bool = False
+    is_living: bool = False
+    can_convert: bool = False
+    can_add_card: bool = False
+    birth_date: Optional[date] = None
+    death_date: Optional[date] = None
     has_more: bool = False
     neighbor_count: int = 0
     memorial_id: int

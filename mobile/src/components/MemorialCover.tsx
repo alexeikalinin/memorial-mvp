@@ -4,6 +4,7 @@ import type { Memorial, MobileApi } from "../api/client";
 import { serif, styles as s } from "../theme";
 import { memorialCover } from "../utils/memorialCover";
 import { fullLifeDates } from "../utils/personDates";
+import { SceneFlames } from "./SceneFlames";
 import { sceneImages } from "./sceneImages";
 import { PrivateImage } from "./MediaPlayers";
 
@@ -57,7 +58,11 @@ export function MemorialCover({ person, api }: { person: Memorial; api: MobileAp
       {scene ? (
         <View style={styles.art}>
           <Image accessible={false} source={sceneImages[scene.id]} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
-          <View style={styles.frame}>{photo}</View>
+          <SceneFlames scene={scene.id} />
+          <View style={styles.frame}>
+            {/* The inverse transform keeps the face undistorted inside the oval mask. */}
+            <View style={styles.unscaled}>{photo}</View>
+          </View>
         </View>
       ) : photo}
       <View style={[styles.caption, portrait && styles.darkCaption]}>
@@ -73,7 +78,7 @@ export function MemorialCover({ person, api }: { person: Memorial; api: MobileAp
           </View>
         )}
       </View>
-      {!!familyPhoto && (
+      {!scene && !!familyPhoto && (
         <PrivateImage
           accessibilityLabel="Семейный кадр"
           source={api.mediaSource(familyPhoto)}
@@ -86,8 +91,9 @@ export function MemorialCover({ person, api }: { person: Memorial; api: MobileAp
 
 const styles = StyleSheet.create({
   art: { width: "100%", aspectRatio: 1, alignItems: "center" },
-  frame: { position: "absolute", top: "4%", width: "36%", aspectRatio: 1, borderRadius: 500,
+  frame: { position: "absolute", top: "3%", width: "39%", aspectRatio: 1, borderRadius: 500, transform: [{ scaleX: 0.82 }],
     borderColor: "#E6CB9B", borderWidth: 3, backgroundColor: "#EEE9DE", overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  unscaled: { width: "100%", height: "100%", transform: [{ scaleX: 1 / 0.82 }] },
   scenePortrait: { width: "100%", height: "100%", marginTop: 0 },
   cover: { alignItems: "center", borderRadius: 20, overflow: "hidden" },
   album: { backgroundColor: "#FFFCF5", paddingTop: 24 },

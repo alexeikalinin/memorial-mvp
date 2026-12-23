@@ -1,3 +1,5 @@
+import FirstSteps from '../components/FirstSteps'
+import PrintQR from '../components/PrintQR'
 import MemorialActions from '../components/MemorialActions'
 import { fullMemorialDate } from '../utils/memorialDates'
 import {memorialName} from '../utils/memorialName'
@@ -499,12 +501,10 @@ function MemorialDetail() {
             {t(memorial.cover_photo_id ? 'portraits.change_cover' : 'portraits.add_cover')}
           </button>} />
       )}
-      {showWelcome && <div className="story-saved">
-        <span>{location.state?.familyRequestPending ? (lang === 'en' ? 'Page created. Relationship awaiting approval.' : 'Страница создана. Родственная связь ждёт подтверждения.') :
-          (lang === 'en' ? 'Page created. Start with a photo or tell a story.' : 'Страница создана. Добавьте фото или расскажите первую историю.')}</span>
-        <button type="button" className="btn btn-secondary" onClick={() => { setShowWelcome(false); setShowTour(true) }}>{lang === 'en' ? 'Show me how' : 'Показать, как пользоваться'}</button>
-        <button type="button" className="btn" onClick={() => setShowWelcome(false)}>{lang === 'en' ? 'Close' : 'Закрыть'}</button>
-      </div>}
+      {showWelcome && location.state?.familyRequestPending && <p role="status">{lang==='ru'?'Связь ждёт подтверждения.':'Link awaiting confirmation.'}</p>}
+      {showWelcome && <FirstSteps key={id} lang={lang} go={selectSection} portrait={()=>setPortraitEditor({kind:'cover'})}
+        invite={openInviteModal} close={()=>{setShowWelcome(false);navigate(location.pathname+location.search,{replace:true,state:null})}}
+        tour={()=>{setShowWelcome(false);setShowTour(true)}}/>}
       <MemorialActions active={composing && activeTab === 'memories' ? 'add' : activeTab}
         showFamily onSelect={selectSection} canAdd={canEdit} pending={isActualOwner ? pendingMemories.length : 0}>
         <details className="memory-more">
@@ -743,6 +743,7 @@ function MemorialDetail() {
                   <button className="btn btn-secondary" onClick={handleDownloadQR}>
                     {t('detail.download_png')}
                   </button>
+                  <PrintQR name={memorialName(memorial)} src={qrBlobUrl} url={publicChatUrl} lang={lang}/>
                 </>
               ) : null}
             </div>

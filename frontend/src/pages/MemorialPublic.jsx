@@ -1,3 +1,4 @@
+import PrintQR from '../components/PrintQR'
 import MemorialActions from '../components/MemorialActions'
 import { fullMemorialDate } from '../utils/memorialDates'
 import {memorialName} from '../utils/memorialName'
@@ -431,6 +432,7 @@ function PublicPage() {
                 <button className="btn-download-qr" onClick={handleDownloadQR}>
                   {t('public.download_png')}
                 </button>
+                  <PrintQR name={memorialName(memorial)} src={qrBlobUrl} url={publicChatUrl} lang={lang}/>
               </>
             ) : null}
           </div>

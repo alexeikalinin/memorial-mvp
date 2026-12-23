@@ -1,11 +1,25 @@
 import { applyTheme } from '../utils/decorationSets'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { memorialsAPI } from '../api/client'
 import ApiMediaImage from './ApiMediaImage'
 import './MemorialCover.css'
 import scenes from '../assets/scenes/scenes.json'
 
 const sceneUrl = id => new URL(`../assets/scenes/${id}.webp`, import.meta.url).href
+// Flame centres in percent of each square photograph (x, y, height).
+const lights = {
+  autumn:[[51.5,70.7,5]], cornflowers:[[82.3,81.6,3]], dawn:[[81,61,5]],
+  eternal:[[49.4,76.6,4]], garden:[[39,83,0],[52,79,0],[66,83,0]],
+  heritage:[[19.4,51,4]], lavender:[[76.8,63,6]], light:[[74.2,69,5]],
+  porcelain:[[74,78.5,3],[84,81,2]], sun:[[75.5,64,5]], velvet:[[79,79,4]], winter:[[73.7,62,4]]
+}
+
+function SceneLight({id}) {
+  return <div className="still-life" aria-hidden="true">
+    {lights[id]?.map(([x,y,h],i)=><i key={x} className={h ? 'wick' : 'wick diffuse'}
+      style={{left:x+'%',top:y+'%',height:(h || 5)+'%',animationDelay:(-.37*i)+'s'}}/>)}
+  </div>
+}
 const titles = ['Light of memory','Eternal light','Garden of memories','Family heirloom','Cornflowers','Velvet roses','Sun at home','Blue porcelain','Lavender','Amber autumn','Quiet winter','At dawn']
 
 
@@ -41,6 +55,7 @@ export function ThemePicker({ memorial, draft, preview, ru, busy }) {
       </section>)}
     </div>
     <h3>{ru ? 'Своя композиция' : 'Custom cover'}</h3>
+    <p>{ru ? 'Выберите основу ниже, чтобы составить свой букет и подобрать свечу. В готовых сценах цветы и свечи сняты вместе.' : 'Choose a base below to pair flowers with a candle. Preset scenes have fixed arrangements.'}</p>
     <div className="cover-themes" role="group" aria-label={ru ? 'Стиль обложки' : 'Cover style'}>
       {themes.map(([theme, title, english]) =>
         <button type="button" key={theme} disabled={busy} aria-pressed={!draft.scene && draft.theme === theme}
@@ -63,16 +78,18 @@ export function ThemePicker({ memorial, draft, preview, ru, busy }) {
   </>
 }
 
-export default function MemorialCover({ memorial, name, dates, settings, editPhoto, children }) {
+export default function MemorialCover({ memorial, name, dates, settings, editPhoto, children, lang, expanded=false }) {
+  const dialog = useRef(null)
+  const [open, setOpen] = useState(false)
+  const label = lang === 'en' ? 'View cover fullscreen' : 'Обложка во весь экран'
   const { theme, quote, font, font_name, font_dates, font_size, font_size_name, font_size_dates, family_photo_id } = settings
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('')
   const scene = scenes.find(item => item.id === settings.scene)
   const familyPhoto = !scene && theme === 'family' && family_photo_id
   const placeholder = <span className="cover-initials">{initials}</span>
-  return <section className={`memory-cover cover-${scene ? 'scene' : theme}`} style={{
+  return <section data-tone={!scene && settings.flowers !== "none" ? settings.flower_color : undefined} className={`memory-cover cover-${scene ? 'scene' : theme}`} style={{
     ...(scene && {'--scene-image':`url("${sceneUrl(scene.id)}")`, '--scene-bg':scene.bg, '--scene-ink':scene.ink,
-      '--scene-frame': ['eternal','cornflowers','porcelain','lavender'].includes(scene.id) ? '50%' :
-        ['heritage','sun','autumn'].includes(scene.id) ? '4%' : '48% 48% 3% 3%'}),
+      '--scene-frame':'50%'}),
     '--name-scale': font_size_name / 48, '--date-scale': font_size_dates / 16, '--quote-scale': font_size / 28,
   }}>
     <div className="cover-content">
@@ -86,6 +103,7 @@ export default function MemorialCover({ memorial, name, dates, settings, editPho
       </div>
       {editPhoto}
       <div className="cover-identity">
+        {scene && <SceneLight id={scene.id}/>}
         <h1 className={`appearance-font-${font_name}`}>{name}</h1>
         {dates && <p className={`appearance-font-${font_dates}`}>{dates.split('\n').join(' — ')}</p>}
         {quote && <blockquote className={`appearance-font-${font}`}>{quote}</blockquote>}
@@ -94,5 +112,14 @@ export default function MemorialCover({ memorial, name, dates, settings, editPho
       {familyPhoto && <ApiMediaImage key={family_photo_id} mediaId={family_photo_id}
         className="cover-memory" eager loading="eager" thumbnail="large" />}
     </div>
+    {!expanded && <>
+      <button type="button" className="cover-expand" title={label} aria-label={label} onClick={()=>{setOpen(true);dialog.current.showModal()}}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
+      </button>
+      <dialog className="cover-viewer" aria-label={name} ref={dialog} onClose={()=>setOpen(false)}>
+        <button type="button" className="cover-expand" aria-label={lang==='en'?'Close':'Закрыть'} onClick={()=>dialog.current.close()}>×</button>
+        {open && <MemorialCover {...{memorial,name,dates,settings,lang}} expanded>{children}</MemorialCover>}
+      </dialog>
+    </>}
   </section>
 }
