@@ -229,20 +229,12 @@ function Home() {
                     >
                       {t('home.create_first')}
                     </Link>
-                    <div className="home-demo-explore-link">
-                      <Link to="/demo">{t('home.explore_demo')}</Link>
-                    </div>
                   </div>
                 ) : (
                   visibleMemorials.map(renderMemorialCard)
                 )}
               </div>
 
-              {nonDemoMemorials.length > 0 && (
-                <div className="home-demo-explore-link">
-                  <Link to="/demo">{t('home.explore_demo')}</Link>
-                </div>
-              )}
             </>
           )}
         <div className="directory-pricing"><Link to="/pricing">{ru ? 'Тарифы и возможности' : 'Plans and features'}</Link></div>

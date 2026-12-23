@@ -32,7 +32,7 @@ function ListPortrait({ api, item, album = false }: { api: MobileApi; item: Memo
     <View style={[styles.oval, album && styles.frame]}>
       <View style={[styles.portrait, album && styles.albumPortrait]}>
         {(item.cover_photo_id || item.cover_photo_url) && !failed ? (
-          <PrivateImage accessible={false} source={api.coverPortraitSource(item.id)}
+          <PrivateImage accessible={false} source={api.coverPortraitSource(item.id, [item.cover_photo_id, item.updated_at].join("-"))}
             onError={() => setFailed(true)} fallback={fallback} style={album ? styles.albumPhoto : styles.photo} />
         ) : fallback}
       </View>
@@ -47,6 +47,7 @@ export function MemorialListScreen({
   onMemories,
   onCreate,
   onProfile,
+  onFirstLoad,
 }: {
   api: MobileApi;
   user: User;
@@ -54,6 +55,7 @@ export function MemorialListScreen({
   onMemories: (id: number) => void;
   onCreate: () => void;
   onProfile: () => void;
+  onFirstLoad?: (empty: boolean) => void;
 }) {
   const [items, setItems] = useState<Memorial[]>([]),
     [loading, setLoading] = useState(true),
@@ -64,16 +66,17 @@ export function MemorialListScreen({
     const request = ++generation.current;
     setLoading(true);
     try {
-      const items = await api.listMemorials();
+      const items = await api.listMemorials(user);
       if (request !== generation.current) return;
       setItems(items);
+      onFirstLoad?.(items.length === 0);
       setError("");
     } catch (e) {
       if (request === generation.current) setError(message(e));
     } finally {
       if (request === generation.current) setLoading(false);
     }
-  }, [api]);
+  }, [api, user, onFirstLoad]);
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -91,7 +94,7 @@ export function MemorialListScreen({
   const columns = albumColumns(width, fontScale);
   const album = items.length > 1;
   return (
-    <Screen refreshing={loading} onRefresh={() => void load()}>
+    <Screen refreshing={loading && items.length > 0} onRefresh={() => void load()}>
       <View style={[s.row, { justifyContent: "space-between" }]}>
         <Logo />
         <Pressable
@@ -140,7 +143,10 @@ export function MemorialListScreen({
         )}
       </View>
       <ErrorText error={error} />
-      {loading && !items.length ? <ActivityIndicator accessibilityLabel="Загрузка страниц" color={colors.primary} /> : null}
+      {loading && !items.length ? <View style={[s.row, {gap: 10}]}>
+        <ActivityIndicator accessibilityLabel="Загрузка страниц" color={colors.primary} />
+        <Text style={s.small}>Загружаем семейный альбом…</Text>
+      </View> : null}
       {Boolean(error) && (
         <Button
           secondary
@@ -175,7 +181,7 @@ export function MemorialListScreen({
                       accessibilityLabel={[name, listDates(item), role, files ? `Файлы: ${files}` : ""].filter(Boolean).join(", ")}
                       onPress={() => onOpen(item.id)}
                       style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}>
-                      <ListPortrait key={item.cover_photo_id ?? "initials"} api={api} item={item} album />
+                      <ListPortrait key={`${item.cover_photo_id}:${item.updated_at}`} api={api} item={item} album />
                       <Text style={styles.albumName}>{name}</Text>
                       {(!!years || files > 0) && (
                         <View style={styles.metadata}>
@@ -213,7 +219,7 @@ export function MemorialListScreen({
                 accessibilityLabel={[name, dates, role].filter(Boolean).join(", ")}
                 onPress={() => onOpen(item.id)}
                 style={({ pressed }) => [s.row, styles.entry, index > 0 && styles.divider, pressed && styles.pressed]}>
-                <ListPortrait key={item.cover_photo_id ?? "initials"} api={api} item={item} />
+                <ListPortrait key={`${item.cover_photo_id}:${item.updated_at}`} api={api} item={item} />
                 <View style={s.grow}>
                   <Text style={styles.name}>{name}</Text>
                   {!!dates && <Text style={styles.dates}>{dates}</Text>}

@@ -2,9 +2,9 @@ import scenes from "../scenes.json";
 import type { Memorial } from "../api/client";
 
 // The bundled sprite sheets use the same cell order as the web editor.
-const species = ["carnations", "roses", "chrysanthemums", "lilies", "asters", "gerberas"];
-const shades = ["red", "white", "yellow", "pink", "purple", "blue"];
-const candles = ["classic", "taper", "votive", "lantern", "lampada", "pillar", "beeswax", "tea_light", "memorial_glass", "oil_lamp"];
+export const species = ["carnations", "roses", "chrysanthemums", "lilies", "asters", "gerberas"];
+export const shades = ["red", "white", "yellow", "pink", "purple", "blue"];
+export const candles = ["classic", "taper", "votive", "lantern", "lampada", "pillar", "beeswax", "tea_light", "memorial_glass", "oil_lamp"];
 
 export function memorialCover(person: Memorial) {
   const look = person.appearance_settings;

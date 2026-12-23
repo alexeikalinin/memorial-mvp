@@ -2,10 +2,10 @@ import { Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
-import { MobileApi, ApiError } from "../api/client";
+import { MobileApi, ApiError, type User } from "../api/client";
 import { GOOGLE_RETURN_URI, googleResult } from "./googleResult";
 
-export async function signInWithGoogle(api: MobileApi): Promise<boolean> {
+export async function signInWithGoogle(api: MobileApi): Promise<User | false> {
   if (Platform.OS === "web" || Constants.executionEnvironment === "storeClient")
     throw new Error(
       "Вход через Google с возвратом в приложение доступен в собственной тестовой сборке. Expo Go и браузерный предпросмотр этот способ входа не поддерживают.",
@@ -50,6 +50,5 @@ export async function signInWithGoogle(api: MobileApi): Promise<boolean> {
   if (api.getBaseUrl() !== base)
     throw new Error("Сервер изменился во время входа. Повторите вход.");
   const code = googleResult(result.url, start.attempt_id);
-  await api.completeGoogle(start.attempt_id, verifier, code);
-  return true;
+  return api.completeGoogle(start.attempt_id, verifier, code);
 }

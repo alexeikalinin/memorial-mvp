@@ -168,3 +168,36 @@ def test_wrong_address_is_repaired_even_with_verified_facts(monkeypatch, mode, w
         listener_relation='daughter', listener_mode=mode))
     assert result == (right, ['memory_3'])
     assert create.await_count == 4
+
+
+def test_identity_answer_uses_consent_not_owner_role(auth_client, public_memorial, db_session):
+    from app.models import Memorial
+    page = db_session.get(Memorial, public_memorial["id"])
+    user = db_session.get(User, page.owner_id)
+    user.email_verified = True
+    db_session.commit()
+    url = f"/api/v1/memorials/{page.id}"
+    relation = f"{url}/access/{user.id}/chat-relation"
+
+    def ask(text="Ты узнаешь кто я?", headers=None, **options):
+        res = auth_client.post("/api/v1/ai/avatar/chat?guest_id=synthetic-guest-identity",
+            headers=headers or {}, json=dict(question=text, memorial_id=page.id, **options))
+        assert res.status_code == 200
+        return res.json()
+
+    neutral = ask()
+    assert "Не хочу ошибиться" in neutral["answer"] and not neutral["sources"]
+    assert auth_client.put(relation, json={"relation": "daughter"}).status_code == 200
+    assert ask()["answer"] == neutral["answer"]
+    for mode, name, expected in [("informal", "Соня", "Соня, ты моя дочь."),
+                                  ("formal", "Софья", "Софья, вы моя дочь.")]:
+        assert auth_client.put(f"{url}/chat-preferences", json=dict(mode=mode, nickname=name)).status_code == 200
+        result = ask("Ты узнаёшь, кто я?")
+        assert result["answer"] == expected and result["sources"] == ["Ваши настройки обращения"]
+        assert ask(neutral_address=True)["answer"] == neutral["answer"]
+        assert ask(headers={"Authorization": ""})["answer"] == neutral["answer"]
+    assert not db_session.query(AvatarAnswerCache).filter_by(memorial_id=page.id).count()
+    assert auth_client.put(relation, json={"relation": None}).status_code == 200
+    assert ask()["answer"] == neutral["answer"]
+    from app.services.profile_facts import listener_answer
+    assert listener_answer("Ты помнишь, кто я на фотографии?", "ru", None) is None

@@ -1,7 +1,7 @@
 import OAuthCallback from './pages/OAuthCallback'
 import GoogleWebAuthStart from './pages/GoogleWebAuthStart'
 import YandexAuthCallback from './pages/YandexAuthCallback'
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { LanguageProvider } from './contexts/LanguageContext'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -13,7 +13,6 @@ import MemorialCreate from './pages/MemorialCreate'
 import MemorialDetail from './pages/MemorialDetail'
 import MemorialPublic from './pages/MemorialPublic'
 import ContributePage from './pages/ContributePage'
-import DemoPage from './pages/DemoPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import GoogleAuthCallback from './pages/GoogleAuthCallback'
@@ -49,7 +48,7 @@ function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/m/:id" element={<MemorialPublic />} />
-            <Route path="/demo" element={<DemoPage />} />
+            <Route path="/demo" element={<Navigate replace to="/" />} />
             <Route path="/contribute/:token" element={<ContributePage />} />
 
             {/* Защищённые маршруты */}

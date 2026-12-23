@@ -127,11 +127,22 @@ async def list_memorials(
         .outerjoin(memories_count_sq, Memorial.id == memories_count_sq.c.memorial_id)
         .outerjoin(media_count_sq, Memorial.id == media_count_sq.c.memorial_id)
     )
-    if not has_site_wide_memorial_owner(current_user):
+    elevated = has_site_wide_memorial_owner(current_user)
+    # Hide archived demo owners from the directory, including for administrators.
+    q = q.filter(~(
+        (Memorial.language == "en") & Memorial.name.in_(EXPECTED_EN_NAMES)
+        & Memorial.owner_id.in_(select(User.id).where(User.is_demo.is_(True)))
+    ))
+    if not elevated:
         q = q.filter(or_(Memorial.is_public == True, access_via_acl.exists()))
     if language:
         q = q.filter(Memorial.language == language)
     rows = q.order_by(Memorial.created_at.desc()).all()
+    # Return the same role as the detail view without loading each person's media and memories.
+    roles = {} if elevated or not rows else {
+        mid: role.value for mid, role in db.query(MemorialAccess.memorial_id, MemorialAccess.role)
+        .filter(MemorialAccess.user_id == current_user.id).all()
+    }
     # Подтягиваем file_url для обложек одним запросом
     cover_ids = [m.cover_photo_id for m, _, _ in rows if m.cover_photo_id]
     cover_urls: dict[int, str] = {}
@@ -141,6 +152,7 @@ async def list_memorials(
 
     return [
         MemorialListItem(
+            current_user_role=UserRole.OWNER.value if elevated else roles.get(m.id),
             id=m.id,
             name=m.name,
             gender=m.gender,
@@ -156,9 +168,7 @@ async def list_memorials(
             language=getattr(m, "language", "ru"),
             created_at=m.created_at,
             updated_at=m.updated_at,
-            is_demo_seed=(
-                getattr(m, "language", "ru") == "en" and m.name in EXPECTED_EN_NAMES
-            ),
+            is_demo_seed=False,  # Demo owners were filtered above. Names alone are not unique.
         )
         for m, mc, mc2 in rows
     ]

@@ -32,6 +32,14 @@ const reverse: Record<string, string> = {
   grandparent: "grandchild", grandchild: "grandparent",
 };
 
+export function roleLabel(type: string, gender?: RelativeProfile["gender"]) {
+  return roles[type]?.[gender === "male" ? 1 : gender === "female" ? 2 : 0];
+}
+
+export function reverseRole(type: string) {
+  return reverse[type] ?? type;
+}
+
 // Both directions can occur in full-tree. Never display second-degree edges or hidden nodes.
 export function branchLinks(id: number, nodes: RelativeProfile[], edges: FamilyEdge[]): Relationship[] {
   const visible = new Map(nodes.map(node => [node.memorial_id, node]));
@@ -44,7 +52,7 @@ export function branchLinks(id: number, nodes: RelativeProfile[], edges: FamilyE
     if (!node || other === id || (!forward && direct.has(other))) continue;
     direct.set(other, {
       id: other, related_memorial_id: other, related_memorial_name: node.name,
-      relationship_type: forward ? edge.type : reverse[edge.type] ?? edge.type,
+      relationship_type: forward ? edge.type : reverseRole(edge.type),
       custom_label: edge.label,
     });
   }
@@ -57,7 +65,7 @@ export function groupRelatives(links: Relationship[], profiles: RelativeProfile[
   function relative(link: Relationship) {
     const profile = byId.get(link.related_memorial_id);
     const { birth_year: birth, death_year: death, gender } = profile ?? {};
-    const role = roles[link.relationship_type]?.[gender === "male" ? 1 : gender === "female" ? 2 : 0];
+    const role = roleLabel(link.relationship_type, gender);
     const fullName = link.related_memorial_name?.trim();
     const type = link.relationship_type;
     const heart = type === "ex_spouse" ? "heart-broken" as const
@@ -74,6 +82,7 @@ export function groupRelatives(links: Relationship[], profiles: RelativeProfile[
       years: birth && death ? `${birth} – ${death}` : birth ? `Род. ${birth}` : death ? `Ум. ${death}` : "",
       isCard: profile?.is_card === true || link.related_memorial_id < 0,
       hasMore: profile?.has_more === true,
+      portraitVersion: JSON.stringify([profile?.avatar_photo_id, profile?.cover_photo_id, profile?.portrait_settings]),
       photo: profile?.avatar_photo_id || profile?.cover_photo_id,
       // Preserve the saved crop. Only an automatically chosen photo needs the media-specific URL.
       automaticPhoto: !profile?.cover_photo_id && !profile?.portrait_settings?.avatar?.media_id

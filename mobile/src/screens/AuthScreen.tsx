@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Text, View, Linking, type TextInput } from "react-native";
-import type { MobileApi } from "../api/client";
+import type { MobileApi, User } from "../api/client";
 import {
   Screen,
   Logo,
@@ -17,7 +17,7 @@ export function AuthScreen({
   onRegistered,
 }: {
   api: MobileApi;
-  onAuthenticated: () => void | Promise<void>;
+  onAuthenticated: (account: User, google?: boolean) => void | Promise<void>;
   onRegistered?: () => void;
 }) {
   const [register, setRegister] = useState(false),
@@ -30,10 +30,10 @@ export function AuthScreen({
     [server, setServer] = useState(api.getBaseUrl()),
     [config, setConfig] = useState(false);
   const passwordInput = React.useRef<React.ComponentRef<typeof TextInput>>(null);
-  const finish = async () => {
-    await onAuthenticated();
+  const finish = async (account: User, created = false, google = false) => {
+    await onAuthenticated(account, google);
     // Only the home route opts in. A memorial sign-in keeps its own destination.
-    if (register) onRegistered?.();
+    if (created) onRegistered?.();
   };
   const submit = async () => {
     if (busy || !email.trim() || !password || (register && !username.trim())) return;
@@ -47,8 +47,7 @@ export function AuthScreen({
           password,
           name.trim(),
         );
-      await api.login(email.trim(), password);
-      await finish();
+      await finish(await api.login(email.trim(), password), register);
     } catch (e) {
       setError(message(e));
     } finally {
@@ -73,7 +72,8 @@ export function AuthScreen({
             setBusy(true);
             setError("");
             try {
-              if (await signInWithGoogle(api)) await finish();
+              const account = await signInWithGoogle(api);
+              if (account) await finish(account, false, true);
             } catch (e) {
               setError(message(e));
             } finally {

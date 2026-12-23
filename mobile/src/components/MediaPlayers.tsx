@@ -1,3 +1,4 @@
+import { readPortrait } from "../api/portraitCache";
 import React from "react";
 import {
   Image,
@@ -18,6 +19,7 @@ import { styles as s } from "../theme";
 import type { MobileApi, Media } from "../api/client";
 type Source = { uri: string; headers?: Record<string, string> };
 
+const isPortrait = (uri: string) => /\/media\/portrait\/\d+\/(cover|avatar)\.jpg\?v=/.test(uri);
 // HTML media elements cannot set bearer headers. Never embed credentials in URLs.
 function ProtectedMedia({
   source,
@@ -37,7 +39,16 @@ function ProtectedMedia({
   }>();
   const [retry, setRetry] = React.useState(0);
   React.useEffect(() => {
-    if (Platform.OS !== "web" || !token) return;
+    if (!token) return;
+    if (isPortrait(uri)) {
+      let active = true;
+      void readPortrait(uri + "&oval=true", token).then(
+        url => { if (active) setResult({ uri, token, url }); },
+        () => { if (active) setResult({ uri, token }); },
+      );
+      return () => { active = false; };
+    }
+    if (Platform.OS !== "web") return;
     const controller = new AbortController();
     let url: string | undefined;
     void fetch(uri, {
@@ -62,9 +73,10 @@ function ProtectedMedia({
       if (url) URL.revokeObjectURL(url);
     };
   }, [uri, token, retry]);
-  if (Platform.OS !== "web" || !token) return <>{children(source)}</>;
+  if (!token || (Platform.OS !== "web" && !isPortrait(uri))) return <>{children(source)}</>;
   if (result?.uri !== uri || result.token !== token)
     return fallback ?? <Text style={s.small}>Загрузка…</Text>;
+  if (!result.url && Platform.OS !== "web") return <>{children(source)}</>;
   if (!result.url && fallback != null) return fallback;
   if (!result.url)
     return (

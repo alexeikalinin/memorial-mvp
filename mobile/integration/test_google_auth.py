@@ -154,3 +154,34 @@ def test_start_rejects_unconfigured_google_and_invalid_challenge(client,monkeypa
     monkeypatch.setattr(settings,'GOOGLE_CLIENT_ID','')
     assert client.post('/api/v1/auth/mobile/google/start',json={'challenge':CHALLENGE}).status_code==501
     assert client.post('/api/v1/auth/mobile/google/start',json={'challenge':'bad'}).status_code==422
+
+
+def test_google_registration_after_account_removal_starts_with_empty_album(client, google, db_session):
+    """Removing a test identity must let the same provider start onboarding again."""
+    from app.models import User
+
+    def sign_in():
+        attempt, state = begin(client)
+        callback = finish(client, state)
+        response = client.post('/api/v1/auth/mobile/google/exchange', json={
+            'attempt_id': attempt, 'verifier': VERIFIER, 'code': callback['code'][0],
+        })
+        assert response.status_code == 200
+        return response.json()
+
+    first = sign_in()
+    db_session.delete(db_session.get(User, first['user']['id']))
+    db_session.commit()
+    fresh = sign_in()
+    assert fresh['user']['email'] == google[0]['email']
+    headers = {'Authorization': 'Bearer ' + fresh['access_token']}
+    album = client.get('/api/v1/memorials/', headers=headers)
+    assert album.status_code == 200
+    assert album.json() == []
+    page = client.post('/api/v1/memorials/', headers=headers,
+                       json={'name': 'Тестовая страница', 'is_public': False})
+    assert page.status_code in (200, 201)
+    again = sign_in()
+    assert again['user']['id'] == fresh['user']['id']
+    album = client.get('/api/v1/memorials/', headers={'Authorization': 'Bearer ' + again['access_token']})
+    assert [(item['id'], item['current_user_role']) for item in album.json()] == [(page.json()['id'], 'owner')]

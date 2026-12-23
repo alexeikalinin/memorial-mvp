@@ -42,7 +42,7 @@ interface Session {
   user: User | null;
   ready: boolean;
   error: string | null;
-  authenticated: () => Promise<void>;
+  authenticated: (account?: User) => Promise<void>;
   logout: () => Promise<void>;
   retry: () => void;
 }
@@ -89,8 +89,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       api.onUnauthorized = undefined;
     };
   }, [attempt]);
-  async function authenticated() {
-    setUser(await api.me());
+  async function authenticated(account?: User) {
+    setUser(account ?? await api.me());
     setError(null);
   }
   async function logout() {

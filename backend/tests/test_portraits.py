@@ -84,3 +84,33 @@ def test_family_tree_uses_selected_avatar_and_crop(auth_client, memorial, db_ses
     assert auth_client.patch(endpoint+'/avatar', json={'media_id': None}).status_code == 200
     node = auth_client.get(f"/api/v1/family/memorials/{memorial['id']}/full-tree").json()['nodes'][0]
     assert node['avatar_photo_id'] == first.id
+
+
+def test_cached_portrait_rechecks_access_and_crop(auth_client, memorial, second_user_headers, db_session, tmp_path, monkeypatch):
+    from app.api import media
+    calls = []
+    prepare = media.prepare_avatar_reference
+    monkeypatch.setattr(media, "monotonic", lambda: 100)
+    monkeypatch.setattr(media, "prepare_avatar_reference",
+                        lambda data, crop: calls.append(crop) or prepare(data, crop))
+    mid = memorial["id"]
+    item = photo(db_session, mid, tmp_path)
+    edit = f"/api/v1/memorials/{mid}/portraits/cover"
+    url = f"/api/v1/media/portrait/{mid}/cover.jpg"
+    assert auth_client.patch(edit, json={"media_id": item.id, "crop": CROP}).status_code == 200
+    first = auth_client.get(url)
+    assert first.status_code == 200 and auth_client.get(url).content == first.content
+    assert len(calls) == 1
+    assert auth_client.get(url, headers=second_user_headers).status_code in (403, 404)
+    assert auth_client.patch(edit, json={"media_id": item.id, "crop": {**CROP, "x": 0}}).status_code == 200
+    assert auth_client.get(url).content != first.content
+    assert len(calls) == 2
+
+
+def test_oval_preview_preserves_source_ratio_without_changing_square_reference(auth_client, memorial, db_session, tmp_path):
+    mid = memorial["id"]
+    item = photo(db_session, mid, tmp_path)
+    assert auth_client.patch(f"/api/v1/memorials/{mid}/portraits/cover", json={"media_id": item.id}).status_code == 200
+    url = f"/api/v1/media/portrait/{mid}/cover.jpg"
+    for suffix, size in [("", (400, 400)), ("?oval=true", (400, 200)), ("", (400, 400))]:
+        assert Image.open(io.BytesIO(auth_client.get(url + suffix).content)).size == size

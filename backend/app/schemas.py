@@ -298,6 +298,7 @@ class MemorialDetailResponse(MemorialResponse):
 
 
 class MemorialListItem(BaseModel):
+    current_user_role: Optional[str] = None
     gender: Optional[str] = None
     maiden_name: Optional[str] = None
     """Краткая информация о мемориале для списка."""

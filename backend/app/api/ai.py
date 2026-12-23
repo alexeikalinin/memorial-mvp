@@ -299,7 +299,9 @@ async def _avatar_chat_response(
     from app.services.answer_cache import viewer_address
     address = None if invite_token or request.neutral_address else viewer_address(db, memorial, current_user)
     relation, mode, nickname = address or (None, "neutral", None)
-    if not relation and not owner and not request.include_family_memories and not request.regenerate_audio:
+    from app.services.profile_facts import listener_answer
+    identity = listener_answer(request.question, request.language, address)
+    if not identity and not relation and not owner and not request.include_family_memories and not request.regenerate_audio:
         from app.api.featured_answers import repeated_guest_answer
         saved_example = repeated_guest_answer(db, memorial, request.question, invite_token)
         if saved_example:
@@ -328,6 +330,11 @@ async def _avatar_chat_response(
                 detail="Family RAG requires a Plus account. Please sign in.",
             )
     # ─────────────────────────────────────────────────────────────────────────
+
+    if identity:
+        # Keep names out of public/recorded replies, model requests and shared audio.
+        source = "Your chat settings" if request.language == "en" else "Ваши настройки обращения"
+        return AvatarChatResponse(answer=identity, sources=[source] if address else [])
 
     # Определяем список мемориалов для RAG-поиска (основной + родственники)
     search_memorial_ids = [request.memorial_id]

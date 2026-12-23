@@ -1,3 +1,5 @@
+import { MemorialSigns } from "../components/MemorialSigns";
+import { MemorialMenu } from "../components/MemorialMenu";
 import { memorialActions } from "../utils/memorialActions";
 import { personDates } from "../utils/personDates";
 import { GenderSelect } from "../components/GenderSelect";
@@ -57,9 +59,9 @@ const labels: Record<Section, string> = {
   overview: "Страница близкого",
   share: "Поделиться",
   memories: "Воспоминания",
-  materials: "Материалы",
+  materials: "Фото и записи",
   chat: "Разговор",
-  relatives: "Родные",
+  relatives: "Семейное дерево",
   timeline: "История жизни",
   manage: "Управление",
 };
@@ -292,6 +294,10 @@ function MemorialContent({
       setSaving(false);
     }
   };
+  const menu = person && <>
+    <MemorialMenu person={person} onOpen={next => void open(next)} />
+    {(canRead || person.is_public) && <MemorialSigns key={person.id} api={api} id={person.id} />}
+  </>;
   const shareButton = section === "overview" && actions.share
     ? <Button secondary label="Поделиться" onPress={() => void open("share")} />
     : undefined;
@@ -332,8 +338,13 @@ function MemorialContent({
               {canEdit ? (
                 <SceneGallery key={person.id} person={person} api={api}
                   onSaved={appearance => setPerson(current => current?.id === person.id
-                    ? { ...current, appearance_settings: appearance } : current)} />
-              ) : <MemorialCover person={person} api={api} />}
+                    ? { ...current, appearance_settings: appearance } : current)}>
+                  {menu}
+                </SceneGallery>
+              ) : <>
+                <MemorialCover person={person} api={api} />
+                {menu}
+              </>}
               <Text style={s.small}>
                 {person.is_public
                   ? "Публичная страница"
@@ -343,40 +354,6 @@ function MemorialContent({
                 <Text selectable style={s.text}>
                   {person.description}
                 </Text>
-              )}
-              {actions.memories && (
-                <Row title="Воспоминания"
-                  body={canRead ? `${person.memories?.length || 0} сохранённых историй` : "Оставить историю для семьи"}
-                  onPress={() => void open("memories")} />
-              )}
-              {canRead && (
-                <>
-                  <Row
-                    title="Фото и записи"
-                    body={`${person.media?.length || 0} материалов`}
-                    onPress={() => void open("materials")}
-                  />
-                </>
-              )}
-              <Row
-                title="Разговор по воспоминаниям"
-                body="С источниками и голосовыми ответами"
-                onPress={() => void open("chat")}
-              />
-              <View style={{ height: 4 }} />
-              {canRead && (
-                <>
-                  <Row
-                    title="Родные"
-                    body="Близкие люди и родственные связи"
-                    onPress={() => void open("relatives")}
-                  />
-                  <Row
-                    title="История жизни"
-                    body="Воспоминания по датам событий"
-                    onPress={() => void open("timeline")}
-                  />
-                </>
               )}
               {canEdit && (
                 <Button

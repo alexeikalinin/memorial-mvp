@@ -6,6 +6,9 @@ from fastapi.responses import FileResponse, RedirectResponse
 from pathlib import Path
 from typing import Optional
 import mimetypes
+import json
+from functools import lru_cache
+from time import monotonic
 
 from app.db import get_db
 from app.auth import get_optional_user, require_memorial_access
@@ -89,8 +92,22 @@ def get_avatar_reference(media_id: int, db: Session = Depends(get_db), ticket: O
     return _portrait_response(media)
 
 
-def _portrait_response(media, crop=None):
-    source_path = _resolve_local_path(media.file_path)
+def _portrait_response(media, crop=None, *, oval=False):
+    # Called only after checking access and loading the current photo selection.
+    path = _resolve_local_path(media.file_path)
+    stamp = path.stat().st_mtime_ns if path.is_file() else None
+    reference = _render_portrait(
+        media.id, media.file_path, stamp, settings.S3_BUCKET_NAME if settings.USE_S3 else None,
+        json.dumps(crop, sort_keys=True), int(monotonic() // 300), oval,
+    )
+    return Response(reference, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+@lru_cache(maxsize=32)
+def _render_portrait(media_id, file_path, stamp, bucket, crop_json, window, oval):
+    # Uploads use unique keys. Include source revision and crop, never cache authorization.
+    source_path = _resolve_local_path(file_path)
+    crop = json.loads(crop_json)
     if source_path.is_file():
         source = source_path.read_bytes()
     elif settings.USE_S3:
@@ -99,21 +116,21 @@ def _portrait_response(media, crop=None):
             raise HTTPException(status_code=503, detail="Photo storage is unavailable")
         output = io.BytesIO()
         try:
-            client.download_fileobj(settings.S3_BUCKET_NAME, media.file_path, output)
+            client.download_fileobj(bucket, file_path, output)
         except Exception:
             raise HTTPException(status_code=502, detail="Could not load the original photo")
         source = output.getvalue()
     else:
         raise HTTPException(status_code=404, detail="Original photo not found")
     try:
-        reference = prepare_avatar_reference(source, crop)
+        reference = prepare_avatar_reference(source, crop, pad_square=False) if oval else prepare_avatar_reference(source, crop)
     except Exception:
         raise HTTPException(status_code=422, detail="Could not prepare the avatar photo; choose another image")
-    return Response(reference, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    return reference
 
 
 @router.get("/portrait/{memorial_id}/{kind}.jpg")
-def get_memorial_portrait(memorial_id: int, kind: str, db: Session = Depends(get_db), ticket: Optional[str] = None, user=Depends(get_optional_user)):
+def get_memorial_portrait(memorial_id: int, kind: str, oval: bool = False, db: Session = Depends(get_db), ticket: Optional[str] = None, user=Depends(get_optional_user)):
     if kind not in ("cover", "avatar"):
         raise HTTPException(status_code=400, detail="Unknown portrait type")
     memorial = db.query(Memorial).filter(Memorial.id == memorial_id).first()
@@ -127,7 +144,7 @@ def get_memorial_portrait(memorial_id: int, kind: str, db: Session = Depends(get
     media = db.query(Media).filter(Media.id == media_id, Media.memorial_id == memorial_id).first()
     if not media or media.media_type != MediaType.PHOTO:
         raise HTTPException(status_code=404, detail="Portrait photo not found")
-    return _portrait_response(media, crop)
+    return _portrait_response(media, crop, oval=oval and not ticket)
 
 
 @router.get("/{media_id_path}")  # Используем path для поддержки расширений

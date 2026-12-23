@@ -282,8 +282,8 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
         }}>{t('Свернуть все', 'Collapse all')}</button>
         <button type="button" onClick={() => { setFolded(new Set()); setZoom(null) }}>{t('Раскрыть все', 'Expand all')}</button>
       </>}
-      <div className="oak-modes">
-        <button type="button" aria-pressed={!list} onClick={() => show(person, false)}>{t('Дуб', 'Oak')}</button>
+      <div className="oak-modes" role="group" aria-label={t('Вид семьи', 'Family view')}>
+        <button type="button" aria-pressed={!list} onClick={() => show(person, false)}>{t('Семейное дерево', 'Family tree')}</button>
         <button type="button" aria-pressed={list} onClick={() => setList(true)}>{t('Список', 'List')}</button>
       </div>
       <button type="button" onClick={onFullscreen} title={fullscreen ? t('Свернуть экран', 'Exit fullscreen') : t('Во весь экран', 'Fullscreen')}>{fullscreen ? '⤡' : '⤢'}</button>

@@ -1,3 +1,4 @@
+import { useCallback, useRef } from "react";
 import { styles as s, colors } from "../theme";
 import { Button } from "../components/UI";
 import { router } from "expo-router";
@@ -8,6 +9,12 @@ import { MemorialListScreen } from "../screens/MemorialListScreen";
 
 export default function Home() {
   const session = useSession();
+  const googleLanding = useRef(false);
+  const firstLoad = useCallback((empty: boolean) => {
+    const fromGoogle = googleLanding.current;
+    googleLanding.current = false;
+    if (fromGoogle && empty) router.push("/create");
+  }, []);
   if (!session.ready)
     return (
       <View style={{ flex: 1, justifyContent: "center" }}>
@@ -26,7 +33,10 @@ export default function Home() {
     return (
       <AuthScreen
         api={session.api}
-        onAuthenticated={session.authenticated}
+        onAuthenticated={async (account, google) => {
+          googleLanding.current = !!google;
+          await session.authenticated(account);
+        }}
         onRegistered={() => router.push("/create")}
       />
     );
@@ -34,6 +44,7 @@ export default function Home() {
     <MemorialListScreen
       api={session.api}
       user={session.user}
+      onFirstLoad={firstLoad}
       onOpen={(id) => router.push(`/m/${id}`)}
       onMemories={(id) => router.push(`/m/${id}?tab=memories`)}
       onCreate={() => router.push("/create")}

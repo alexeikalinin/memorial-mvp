@@ -1,3 +1,4 @@
+import { portraits } from "./portraitCache";
 import { appendUpload } from "./upload";
 /** Mobile transport only. The existing FastAPI service remains the source of truth. */
 export type Role = "owner" | "editor" | "viewer";
@@ -66,6 +67,9 @@ export interface MemorialAppearance {
   candle?: string;
 }
 export interface Memorial {
+  updated_at?: string | null;
+  is_demo_seed?: boolean;
+  portrait_settings?: { cover?: { crop?: unknown } | null; avatar?: { media_id?: number | null; crop?: unknown } | null } | null;
   appearance_settings?: MemorialAppearance | null;
   id: number;
   name: string;
@@ -106,6 +110,9 @@ export interface FamilyEdge {
   label?: string | null;
 }
 export interface RelativeProfile {
+  generation?: number;
+  neighbor_count?: number;
+  maiden_name?: string | null;
   name?: string;
   birth_date?: string | null;
   death_date?: string | null;
@@ -191,7 +198,32 @@ export function normalizeBaseUrl(value: string): string {
   return url.toString().replace(/\/$/, "");
 }
 
+export type SignInput = {
+  kind: "flowers" | "candle";
+  variant: string;
+  flower_type?: string;
+  flower_color?: string;
+  display_name: string;
+  comment: string;
+};
+export type MemorialSign = SignInput & {
+  id: number;
+  expires_at: string;
+  created_at: string;
+  already_active?: boolean;
+};
+
 export class MobileApi {
+  activeSigns(id: number) {
+    return this.request<{ items: MemorialSign[]; candle_lit: boolean }>(`/memorials/${id}/signs`);
+  }
+  leaveSign(id: number, input: SignInput, visitor?: string) {
+    return this.request<MemorialSign>(`/memorials/${id}/signs`, {
+      method: "POST", body: JSON.stringify(input),
+      headers: visitor ? { "X-Memorial-Visitor": visitor } : {},
+    });
+  }
+
   private token: string | null = null;
   private baseUrl: string;
   private revision = 0;
@@ -229,6 +261,7 @@ export class MobileApi {
     }
   }
   async logout() {
+    portraits.clear();
     this.revision++;
     this.token = null;
     await this.store.clear();
@@ -254,14 +287,41 @@ export class MobileApi {
           ? 120000
           : 30000,
     );
-    let response: Response;
     try {
-      response = await this.fetcher(`${this.baseUrl}${path}`, {
+      const response = await this.fetcher(`${this.baseUrl}${path}`, {
         ...init,
         headers,
         signal: controller.signal,
       });
+      if (revision !== this.revision)
+        throw new ApiError("Сессия изменилась. Откройте страницу заново.", 401);
+      if (!response.ok) {
+        if (response.status === 401 && token) {
+          await this.logout();
+          this.onUnauthorized?.();
+        }
+        let message = response.status === 503
+          ? "Сервис временно недоступен. Попробуйте ещё раз через несколько секунд."
+          : `Ошибка запроса (${response.status})`;
+        try {
+          const data = await response.json();
+          if (typeof data.detail === "string") message = data.detail;
+          else if (Array.isArray(data.detail))
+            message = data.detail
+              .map((item: { msg?: string }) => item.msg || "")
+              .join("\n");
+        } catch {
+          /* No JSON error body. */
+        }
+        throw new ApiError(message, response.status);
+      }
+      if (response.status === 204) return undefined as T;
+      const data = await response.json() as T;
+      if (revision !== this.revision)
+        throw new ApiError("Сессия изменилась. Откройте страницу заново.", 401);
+      return data;
     } catch (error) {
+      if (error instanceof ApiError) throw error;
       if (error instanceof Error && error.name === "AbortError")
         throw new ApiError(
           "Сервер не ответил вовремя. Проверьте соединение и повторите.",
@@ -274,28 +334,6 @@ export class MobileApi {
     } finally {
       clearTimeout(timeout);
     }
-    if (revision !== this.revision)
-      throw new ApiError("Сессия изменилась. Откройте страницу заново.", 401);
-    if (!response.ok) {
-      if (response.status === 401 && token) {
-        await this.logout();
-        this.onUnauthorized?.();
-      }
-      let message = `Ошибка запроса (${response.status})`;
-      try {
-        const data = await response.json();
-        if (typeof data.detail === "string") message = data.detail;
-        else if (Array.isArray(data.detail))
-          message = data.detail
-            .map((item: { msg?: string }) => item.msg || "")
-            .join("\n");
-      } catch {
-        /* No JSON error body. */
-      }
-      throw new ApiError(message, response.status);
-    }
-    if (response.status === 204) return undefined as T;
-    return response.json() as Promise<T>;
   }
   private async acceptSession(token: string, revision: number) {
     if (!token || revision !== this.revision)
@@ -305,6 +343,7 @@ export class MobileApi {
       if (!this.token) await this.store.clear();
       throw new ApiError("Сессия изменилась. Войдите заново.", 401);
     }
+    portraits.clear();
     this.revision++;
     this.token = token;
   }
@@ -318,7 +357,22 @@ export class MobileApi {
     await this.acceptSession(result.access_token, revision);
     return result.user;
   }
+  private async retryUnavailable<T>(operation: () => Promise<T>): Promise<T> {
+    const revision = this.revision;
+    try {
+      return await operation();
+    } catch (error) {
+      if (!(error instanceof ApiError) || ![502, 503, 504].includes(error.status)) throw error;
+      await new Promise(resolve => setTimeout(resolve, 650));
+      if (revision !== this.revision) throw error;
+      return operation();
+    }
+  }
+
   startGoogle(challenge: string) {
+    return this.retryUnavailable(() => this.beginGoogle(challenge));
+  }
+  private beginGoogle(challenge: string) {
     return this.request<{
       attempt_id: string;
       authorization_url: string;
@@ -360,13 +414,36 @@ export class MobileApi {
     );
   }
   me() {
-    return this.request<User>("/auth/me");
+    return this.retryUnavailable(() => this.request<User>("/auth/me"));
   }
-  async listMemorials() {
+  private pendingAlbum?: { revision: number; key: string; promise: Promise<Memorial[]> };
+
+  listMemorials(user?: Pick<User, "id" | "is_admin" | "is_service_owner">) {
+    const revision = this.revision;
+    const elevated = !!(user?.is_admin || user?.is_service_owner);
+    const key = String(user?.id) + ":" + elevated;
+    const pending = this.pendingAlbum;
+    if (pending && pending.revision === revision && pending.key === key) return pending.promise;
+    const promise = this.fetchAlbum(elevated).finally(() => {
+      if (this.pendingAlbum?.promise === promise) this.pendingAlbum = undefined;
+    });
+    this.pendingAlbum = { revision, key, promise };
+    return promise;
+  }
+
+  private async fetchAlbum(elevated: boolean) {
+    const revision = this.revision;
     // Legacy list includes all public pages. Keep "My pages" restricted to actual ACL.
-    const pages = await this.request<Memorial[]>("/memorials/");
+    const pages = (await this.retryUnavailable(() => this.request<Memorial[]>("/memorials/")))
+      .filter(page => !page.is_demo_seed);
+    if (pages.every(page => page.current_user_role !== undefined)) {
+      return pages.filter(page => !!page.current_user_role);
+    }
+    // Older servers already grant a site administrator the owner role on all returned pages.
+    if (elevated) return pages.map(page => ({ ...page, current_user_role: "owner" as const }));
     const own: Memorial[] = [];
     for (let offset = 0; offset < pages.length; offset += 4) {
+      if (revision !== this.revision) throw new ApiError("Сессия изменилась.", 401);
       const batch = await Promise.all(
         pages.slice(offset, offset + 4).map(async (page) => {
           try {
@@ -498,9 +575,9 @@ export class MobileApi {
       `/family/memorials/${id}/relationships`,
     );
   }
-  getRelativeProfiles(id: number) {
+  getRelativeProfiles(id: number, depth = 1, target?: number) {
     return this.request<{ nodes: RelativeProfile[]; edges?: FamilyEdge[] }>(
-      `/family/memorials/${id}/full-tree?branch=true&max_depth=1&cards=true`,
+      `/family/memorials/${id}/full-tree?branch=true&max_depth=${depth}&cards=true${target == null ? "" : `&target=${target}`}`,
     );
   }
   searchTree(id: number, query: string) {
@@ -523,16 +600,16 @@ export class MobileApi {
       method: "POST",
     });
   }
-  coverPortraitSource(id: number) {
+  coverPortraitSource(id: number, version?: string) {
     return {
-      uri: `${this.baseUrl}/media/portrait/${id}/cover.jpg`,
+      uri: `${this.baseUrl}/media/portrait/${id}/cover.jpg${version ? `?v=${encodeURIComponent(version)}` : ""}`,
       headers: this.token ? { Authorization: `Bearer ${this.token}` } : undefined,
     };
   }
-  relativePortraitSource(id: number, automaticPhoto?: number) {
+  relativePortraitSource(id: number, automaticPhoto?: number, version?: string) {
     return {
       uri: automaticPhoto ? `${this.baseUrl}/media/avatar/${automaticPhoto}.jpg`
-        : `${this.baseUrl}/media/portrait/${id}/avatar.jpg`,
+        : `${this.baseUrl}/media/portrait/${id}/avatar.jpg${version ? `?v=${encodeURIComponent(version)}` : ""}`,
       headers: this.token ? { Authorization: `Bearer ${this.token}` } : undefined,
     };
   }

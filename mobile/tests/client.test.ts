@@ -374,3 +374,87 @@ test("add-only sharing does not reuse expired, ambiguous or broader invitations"
   });
   assert.equal((await api.invite(4)).token, "restricted");
 });
+
+test("owner album shares one request and excludes public demo seeds on legacy servers", async () => {
+  let calls = 0;
+  const { api } = harness(() => {
+    calls++;
+    return json(Array.from({ length: 71 }, (_, id) => ({ id, is_demo_seed: id < 43 })));
+  });
+  const user = { id: 2, is_admin: true, is_service_owner: false };
+  const [a, b] = await Promise.all([api.listMemorials(user), api.listMemorials(user)]);
+  assert.equal(calls, 1);
+  assert.equal(a.length, 28);
+  assert.deepEqual(a, b);
+  assert.ok(a.every(item => !item.is_demo_seed));
+});
+
+test("album respects server roles without requesting details", async () => {
+  const { api } = harness(url => {
+    assert.ok(url.endsWith("/memorials/"));
+    return json([{ id: 9, current_user_role: null }, { id: 8, current_user_role: "viewer" }]);
+  });
+  assert.deepEqual((await api.listMemorials()).map(m => m.id), [8]);
+  assert.match(api.coverPortraitSource(8, "one").uri, /cover\.jpg\?v=one$/);
+  assert.match(api.relativePortraitSource(8, undefined, "two").uri, /avatar\.jpg\?v=two$/);
+});
+
+test("temporary Google start error retries once and exchange never replays", async () => {
+  let starts = 0, exchanges = 0;
+  const { api } = harness(url => {
+    if (url.endsWith("/start") && ++starts === 2) return json({ attempt_id: "ok" });
+    if (url.endsWith("/exchange")) exchanges++;
+    return json({ detail: "Unavailable" }, 503);
+  });
+  assert.equal((await api.startGoogle("challenge")).attempt_id, "ok");
+  await assert.rejects(api.completeGoogle("ok", "verifier", "code"), ApiError);
+  assert.equal(exchanges, 1);
+});
+
+test("album cannot finish for a previous account while its body is being read", async () => {
+  const { api } = harness(() => {
+    const response = json([]);
+    response.json = async () => {
+      await api.logout();
+      return [{ id: 8, current_user_role: "owner" }];
+    };
+    return response;
+  });
+  await assert.rejects(api.listMemorials(), (e: unknown) => e instanceof ApiError && e.status === 401);
+});
+
+test("portrait reads coalesce and expire, never cross account or photo versions", async () => {
+  const { createPortraitCache } = await import("../src/api/portraitCache");
+  let time = 0, count = 0;
+  const cache = createPortraitCache(() => time);
+  const read = async () => String(++count);
+  const cover = () => cache.load("first", "cover?v=1", read);
+  assert.deepEqual(await Promise.all([cover(), cover()]), ["1","1"]);
+  assert.equal(await cover(), "1");
+  assert.equal(await cache.load("first", "cover?v=2", read), "2");
+  assert.equal(await cache.load("second", "cover?v=1", read), "3");
+  assert.equal(await cover(), "4");
+  time += 91000;
+  assert.equal(await cover(), "5");
+  cache.clear();
+  assert.equal(await cover(), "6");
+  await assert.rejects(cache.load("first","avatar",async () => { throw Error(); }));
+  assert.equal(await cache.load("first","avatar",read), "7");
+});
+
+test("signs use the memorial endpoint and only pass a visitor ID for guests", async () => {
+  const calls: RequestInit[] = [];
+  const { api } = harness((url, init) => {
+    assert.equal(url, "https://api.example/api/v1/memorials/7/signs");
+    calls.push(init);
+    return json(init.method === "POST" ? { id: 8 } : { items: [] });
+  });
+  const sign = { kind: "candle", variant: "lantern", display_name: "", comment: "" } as const;
+  assert.deepEqual((await api.activeSigns(7)).items, []);
+  await api.leaveSign(7, sign, "visitor-123");
+  await api.leaveSign(7, sign);
+  assert.equal(calls[1].method, "POST");
+  assert.deepEqual(JSON.parse(String(calls[1].body)), sign);
+  assert.equal(new Headers(calls[1].headers).get("X-Memorial-Visitor"), "visitor-123");
+  assert.equal(new Headers(calls[2].headers).has("X-Memorial-Visitor"), false);
+});

@@ -169,8 +169,8 @@ def is_image_file(file_path: Path) -> bool:
 AVATAR_REFERENCE_MAX_SIZE = 1024
 
 
-def prepare_avatar_reference(source: bytes, crop: Optional[dict] = None) -> bytes:
-    """Create a square sRGB JPEG without changing the source or inventing detail.
+def prepare_avatar_reference(source: bytes, crop: Optional[dict] = None, *, pad_square: bool = True) -> bytes:
+    """Create a normally square sRGB JPEG without changing the source or inventing detail.
 
     Padding keeps the whole photograph visible until a person explicitly selects
     a crop. The long edge is capped at 1024; small inputs are never enlarged.
@@ -201,10 +201,12 @@ def prepare_avatar_reference(source: bytes, crop: Optional[dict] = None) -> byte
             bottom = min(h, max(top + 1, round((crop["y"] + crop["height"]) * h)))
             image = image.crop((left, top, right, bottom))
         image.thumbnail((AVATAR_REFERENCE_MAX_SIZE, AVATAR_REFERENCE_MAX_SIZE), Image.Resampling.LANCZOS)
-        side = max(image.size)
-        square = Image.new("RGB", (side, side), "white")
-        square.paste(image, ((side - image.width) // 2, (side - image.height) // 2))
+        output = image
+        if pad_square:
+            side = max(image.size)
+            output = Image.new("RGB", (side, side), "white")
+            output.paste(image, ((side - image.width) // 2, (side - image.height) // 2))
         result = io.BytesIO()
-        square.save(result, "JPEG", quality=92, optimize=True,
+        output.save(result, "JPEG", quality=92, optimize=True,
                     icc_profile=ImageCms.ImageCmsProfile(srgb).tobytes())
         return result.getvalue()

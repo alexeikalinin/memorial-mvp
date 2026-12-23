@@ -1,3 +1,4 @@
+import { LaunchLogo } from "../components/LaunchLogo";
 import { colors } from "../theme";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -15,6 +16,7 @@ export default function Layout() {
             contentStyle: { backgroundColor: colors.bg },
           }}
         />
+        <LaunchLogo />
       </SessionProvider>
     </SafeAreaProvider>
   );
