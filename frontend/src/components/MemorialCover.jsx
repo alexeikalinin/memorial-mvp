@@ -1,5 +1,5 @@
 import { applyTheme } from '../utils/decorationSets'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { memorialsAPI } from '../api/client'
 import ApiMediaImage from './ApiMediaImage'
 import './MemorialCover.css'
@@ -88,6 +88,7 @@ export function ThemePicker({ memorial, draft, preview, ru, busy }) {
 }
 
 export default function MemorialCover({ memorial, name, dates, settings, editPhoto, children, lang, expanded=false }) {
+  const bouquetFilter = useId()
   const dialog = useRef(null)
   const [open, setOpen] = useState(false)
   const label = lang === 'en' ? 'View cover fullscreen' : 'Обложка во весь экран'
@@ -116,7 +117,17 @@ export default function MemorialCover({ memorial, name, dates, settings, editPho
         <h1 className={`appearance-font-${font_name}`}>{name}</h1>
         {dates && <p className={`appearance-font-${font_dates}`}>{dates.split('\n').join(' — ')}</p>}
         {quote && <blockquote className={`appearance-font-${font}`}>{quote}</blockquote>}
-        {!scene && <div className="cover-tributes">{children}</div>}
+        {!scene && <>
+          {/* Remove the faint matte around cutouts without clipping the petals. */}
+          <svg width="0" height="0" aria-hidden="true" style={{position:'absolute'}}>
+            <defs><filter id={bouquetFilter}>
+              <feComponentTransfer>
+                <feFuncA type="linear" slope="1.25" intercept="-0.22" />
+              </feComponentTransfer>
+            </filter></defs>
+          </svg>
+          <div className="cover-tributes" style={{'--bouquet-filter':`url("#${bouquetFilter}")`}}>{children}</div>
+        </>}
       </div>
       {familyPhoto && <ApiMediaImage key={family_photo_id} mediaId={family_photo_id}
         className="cover-memory" eager loading="eager" thumbnail="large" />}
