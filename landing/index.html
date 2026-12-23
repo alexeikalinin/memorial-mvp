@@ -974,6 +974,7 @@
 #qr .qr-phone-float img{object-fit:cover;border-radius:50%;width:74px;height:74px}
 #qr .qr-phone-content{padding:0}
 #qr .qr-phone-name{font:22px Georgia,serif;margin:0 0 6px}
+#qr .qr-years{white-space:nowrap;display:block;font:15px/1.6 system-ui;color:var(--text2)}
 #qr .qr-phone-bubble{background:none!important;padding:0;color:var(--text2);margin:0 0 4px}
 #qr .qr-phone-bubble:last-child{font:italic 18px/1.35 Georgia,serif}
 @media(min-width:961px) and (max-width:1190px){#hero .hero-cta{gap:9px}#hero .hero-cta .btn{font-size:14px;padding:14px 16px}.lake-memory{left:36%}}
@@ -1455,7 +1456,7 @@ const showSample = (() => {
         <div class="qr-phone-float">
           <img src="/images/victor-sonya.jpg" alt="" loading="lazy" width="90" height="90">
           <div class="qr-phone-content">
-            <div class="qr-phone-name"><span data-i18n="hero.photo_name">Виктор Соколов</span> · 1958 — 2015</div>
+            <div class="qr-phone-name"><span data-i18n="hero.photo_name">Виктор Соколов</span> <span class="qr-years">1958 — 2015</span></div>
             <div class="qr-phone-bubble" data-i18n="qr.phone_q">Из воспоминаний Сони</div>
             <div class="qr-phone-bubble" style="background:rgba(200,169,126,0.1);color:var(--accent2)" data-i18n="qr.phone_a">«Рыбу мы так и не поймали. Папа сказал, что мы слишком громко смеялись».</div>
           </div>
