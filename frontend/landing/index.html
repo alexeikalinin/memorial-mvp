@@ -2346,7 +2346,6 @@ document.querySelectorAll('.faq-q').forEach(q => {
     backdrop.classList.remove('open');
     toggle.setAttribute('aria-expanded', 'false');
     document.body.style.overflow = '';
-    if (lastTrigger) lastTrigger.focus();
     setToggleLabel();
     if (returnFocus) toggle.focus();
   }
