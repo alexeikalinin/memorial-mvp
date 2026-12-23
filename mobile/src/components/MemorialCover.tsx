@@ -86,7 +86,7 @@ export function MemorialCover({ person, api }: { person: Memorial; api: MobileAp
           {person.name}{person.maiden_name ? ` (${person.maiden_name})` : ""}
         </Text>
         {!!dates && <Text style={[styles.dates, ink, portrait && styles.left]}>{dates}</Text>}
-        {!!quote && <Text style={[styles.quote, ink, portrait && styles.left]}>{quote}</Text>}
+        {!!quote && <Text textBreakStrategy="balanced" style={[styles.quote, ink, portrait && styles.left]}>{quote}</Text>}
         {(flowers !== null || candle !== null) && (
           <View style={styles.ornaments}>
             {flowers !== null && <Ornament flowers cell={flowers} />}
