@@ -245,12 +245,15 @@ def refine_generations_parent_child(
 
 
 @router.get("/search")
-def search_memorials(q: str = Query("", max_length=120), current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    query = accessible_memorials(db, current_user)
-    for part in q.strip().split():
-        part = part.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        query = query.filter(or_(Memorial.name.ilike(f"%{part}%", escape="\\"), Memorial.maiden_name.ilike(f"%{part}%", escape="\\")))
-    return [dict(id=m.id, name=m.name, gender=m.gender, maiden_name=m.maiden_name, birth_date=m.birth_date, death_date=m.death_date,
+def search_memorials(q: str = Query("", max_length=120), mine: bool = False, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.api.kin import filter_names, directory_query
+    # This legacy picker needs full details. Never return a search-only card here.
+    query = directory_query(db, current_user.id).filter(
+        or_(Memorial.owner_id == current_user.id, Memorial.is_public.is_(True)))
+    if mine:
+        query = query.filter(Memorial.owner_id == current_user.id)
+    query = filter_names(db, query, q).with_entities(Memorial)
+    return [dict(id=m.id, owned=m.owner_id == current_user.id, name=m.name, gender=m.gender, maiden_name=m.maiden_name, birth_date=m.birth_date, death_date=m.death_date,
                  cover_photo_id=m.cover_photo_id, is_public=m.is_public)
             for m in query.order_by(Memorial.name, Memorial.id).limit(30).all()]
 
@@ -271,7 +274,7 @@ def _request_response(req, db, user):
     return dict(id=req.id, memorial_id=req.memorial_id, related_memorial_id=req.related_memorial_id,
                 memorial_name=source.name if source else None, related_memorial_name=target.name if target else None,
                 relationship_type=req.relationship_type.value, custom_label=req.custom_label,
-                status=req.status, is_public=req.is_public,
+                status=req.status, is_public=req.is_public, message=req.notes,
                 can_respond=bool(target and actual_owner(target, user) and target.owner_id == req.target_owner_id
                                  and source and source.owner_id == req.source_owner_id and req.status == "pending"),
                 created_at=req.created_at)
@@ -305,7 +308,11 @@ def respond_link_request(request_id: int, data: LinkDecision, current_user: User
         raise HTTPException(409, "Ownership changed. Please send a new request.")
     if data.decision == "accept":
         validate_link(db, req.memorial_id, req.related_memorial_id, req.relationship_type, req.custom_label)
-        store_link(db, req.memorial_id, req.related_memorial_id, req)
+        from types import SimpleNamespace
+        # The family message is private, never copy it to the relationship.
+        store_link(db, req.memorial_id, req.related_memorial_id, SimpleNamespace(
+            relationship_type=req.relationship_type, custom_label=req.custom_label, notes=None,
+            nickname_for_visitor=req.nickname_for_visitor, is_public=req.is_public))
     req.status = "accepted" if data.decision == "accept" else "rejected"
     req.reviewed_by = current_user.id
     req.reviewed_at = datetime.now(timezone.utc)
@@ -350,6 +357,8 @@ async def create_relationship(memorial_id: int, relationship: FamilyRelationship
         )).first()
         if pending:
             raise HTTPException(409, "A request for this pair is already pending")
+        if not (relationship.notes or "").strip() or len(relationship.notes) > 500:
+            raise HTTPException(422, "Расскажите семье, как вы связаны (до 500 символов)")
         req = FamilyLinkRequest(memorial_id=memorial_id, related_memorial_id=related.id,
                                 requester_id=current_user.id, source_owner_id=memorial.owner_id,
                                 target_owner_id=related.owner_id, **relationship.model_dump(exclude={"related_memorial_id"}))

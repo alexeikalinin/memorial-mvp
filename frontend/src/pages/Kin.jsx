@@ -34,7 +34,7 @@ export function KinShortcut(){
   useEffect(()=>{
     api.get('/kin/requests').then(({data})=>setCount(data.filter(r=>r.incoming&&r.status==='pending').length)).catch(()=>{})
   },[])
-  return <div className="kin-shortcut"><Link className="btn btn-secondary" to="/kin">{lang==='en'?'Find relatives':'Поиск родных'}</Link>
+  return <div className="kin-shortcut"><Link className="btn btn-secondary" to="/kin">{lang==='en'?'Find a memorial':'Найти мемориал'}</Link>
     {count>0 && <Link to="/kin?tab=requests">{lang==='en'?'Incoming requests':'Входящие заявки'} · {count}</Link>}</div>
 }
 
@@ -75,7 +75,7 @@ function Kin(){
   const props={t,source,selectPage,run,refresh,setTab,setNotice,setError}
   return <main className="kin">
     <Link to={source?'/memorials/'+source+'?tab=family':'/'}>← {source?t('Семейное дерево','Family tree'):t('Мои страницы','My pages')}</Link>
-    <h1>{t('Поиск родных','Find relatives')}</h1>
+    <h1>{t('Найти мемориал','Find a memorial')}</h1>
     <nav>{Object.entries(tabs).map(([key,title])=><button key={key} disabled={busy} aria-pressed={tab===key}
       onClick={()=>{setNotice('');setError('');setTab(key)}}>{title}{key==='requests'&&count?' · '+count:''}</button>)}</nav>
     {notice&&<p role="status">{notice}</p>}
@@ -92,7 +92,9 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
   const {hash}=useLocation()
   const [codeMode,setCodeMode]=useState(!!hash||params.has('code'))
   const [query,setQuery]=useState(hash.slice(1)||params.get('q')||'')
-  const [year,setYear]=useState('')
+  const [years,setYears]=useState({})
+  const [story,setStory]=useState('')
+  const [writing,setWriting]=useState(false)
   const [town,setTown]=useState('')
   const [rows,setRows]=useState(null)
   const [person,setPerson]=useState(null)
@@ -100,15 +102,16 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
   const [role,setRole]=useState('')
   const [message,setMessage]=useState('')
   const reset=()=>{setPerson(null);setRows(null);setNotice('')}
-  function search(){
+  function search(target){
     run(async()=>{
       reset()
       const {data}=codeMode?await api.post('/kin/resolve',{code:query.trim()}):
-        await api.get('/kin/search',{params:{q:query.trim(),year:year||undefined,town}})
+        await api.get('/kin/search',{params:{q:query.trim(),...years,town,target}})
       setRows(data)
+      if(target&&data.length===1){setPerson(data[0]);setRole(data[0].owned||params.has("source")?"":"viewer")}
     })
   }
-  useEffect(()=>{if(hash||params.get('q'))search()},[])
+  useEffect(()=>{if(hash||params.get('q'))search(params.get('target')||undefined)},[])
   async function submit(){
     if(person.owned){
       await familyAPI.createRelationship(source,{related_memorial_id:person.id,relationship_type:kind,is_public:false})
@@ -131,32 +134,58 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
           <input required minLength={2} maxLength={codeMode?150:120} autoComplete="off" value={query}
             placeholder={codeMode?'VSP-XXXX-XXXX-XXXX-XXXX':t('Например, Анна Соколова','For example, Anna Smith')}
             onChange={e=>{setQuery(e.target.value);reset()}}/></label>
-        {!codeMode&&<div className="kin-fields"><label>{t('Год рождения или ухода','Year of birth or death')}
-          <input inputMode="numeric" pattern="[0-9]{4}" maxLength={4} value={year} onChange={e=>{setYear(e.target.value);reset()}}/></label>
-          <label>{t('Город','Town')}<input maxLength={100} value={town} onChange={e=>{setTown(e.target.value);reset()}}/></label></div>}
+        {!codeMode&&<>
+          <label>{t('Город рождения','Birth town')}<input maxLength={100} value={town} onChange={e=>{setTown(e.target.value);reset()}}/></label>
+          <div className="kin-fields">{['birth','death'].map(field=>{
+            const key=field+'_year', approx=field+'_approx'
+            const title=field==='birth'?t('Год рождения','Birth year'):t('Год ухода','Year of death')
+            return <div key={field}>
+              <label>{title}
+                <input inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder={years[approx]?t('Примерный год','Approximate year'):t('ГГГГ','YYYY')}
+                  value={years[key]||''} required={!!years[approx]} onChange={e=>{setYears({...years,[key]:e.target.value.replace(/[^0-9]/g,'')||undefined});reset()}}/>
+              </label>
+              <label className="kin-check"><input type="checkbox" aria-label={title+' ±5'} checked={!!years[approx]}
+                onChange={e=>{setYears({...years,[approx]:e.target.checked});reset()}}/>{t('Не помню точно (±5 лет)','Not sure (±5 years)')}</label>
+            </div>
+          })}</div>
+        </>}
         <button className="primary" disabled={query.trim().length<2}>{t('Найти мемориал','Search')}</button>
       </form>
     </section>}
     {rows && !person && <section>
       {!rows.length?<p>{t('Совпадений нет. Проверьте написание или попросите у семьи код.','No matches. Check spelling or ask the family for a code.')}</p>:
-        rows.map(m=><button key={m.id} onClick={()=>{setPerson(m);window.scrollTo(0,0);setKind('');setRole('');setMessage('')}}>{summary(m)} ›</button>)}
+        rows.map(m=><button key={m.id} onClick={()=>{setPerson(m);setStory('');setWriting(false);window.scrollTo(0,0);setKind('');setRole('');setMessage('')}}>{summary(m)} ›</button>)}
       {source&&<Link to={'/memorials/'+source+'?tab=family'}>{t('Вернуться в дерево и добавить личную карточку','Return to your tree to add a private card')}</Link>}
     </section>}
     {person&&<section>
       <button onClick={()=>setPerson(null)}>← {t('К результатам','Results')}</button>
       <h2>{summary(person)}</h2>
       {(person.is_public||person.owned)&&<Link to={(person.owned?'/memorials/':'/m/')+person.id}>{t('Открыть страницу','Open page')}</Link>}
+      {!person.owned&&!codeMode&&<>
+        <button aria-expanded={writing} onClick={()=>setWriting(!writing)}>{t('Поделиться воспоминанием','Share a memory')}</button>
+        {writing&&<form onSubmit={e=>{e.preventDefault();run(async()=>{
+          await api.post('/kin/'+person.id+'/memory',{content:story.trim()})
+          setWriting(false);setStory('');setNotice(t('Воспоминание отправлено владельцу на проверку','Sent to the owner for review'))
+          window.scrollTo(0,0)
+        })}}>
+          <label>{t('Ваше воспоминание','Your memory')}<textarea required maxLength={5000} value={story} onChange={e=>setStory(e.target.value)}/></label>
+          <p>{t('Владелец увидит ваше имя. История появится в мемориале после одобрения.','The owner sees your name. Your story appears only after approval.')}</p>
+          <button className="primary" disabled={!story.trim()}>{t('Отправить на проверку','Submit for review')}</button>
+        </form>}
+      </>}
+      {!writing&&<>
+      {selectPage&&<p>{t('Выберите свой мемориал, только если хотите связать две страницы.','Choose your own memorial only if you want to link two pages.')}</p>}
       {selectPage}
       {source&&Number(source)!==person.id&&<label>{t('Кем приходится найденный человек выбранному родственнику?','How is this person related to the selected person?')}
         <select value={kind} onChange={e=>setKind(e.target.value)}><option value="">{t('Не связывать страницы','Do not link')}</option>{choices(relation,t)}</select></label>}
       {!person.owned&&<>
         <label>{t('Запросить доступ','Request access')}<select value={role} onChange={e=>setRole(e.target.value)}>
-          <option value="">{t('Без доступа','No access')}</option>{choices(permission,t)}</select></label>
-        <label>{t('Сообщение семье','Message to the family')}<textarea maxLength={500} value={message} onChange={e=>setMessage(e.target.value)}/></label>
+          <option value="">{t('Без доступа','No access')}</option>{choices({viewer:permission.viewer},t)}</select></label>
+        <label>{t('Сообщение семье','Message to the family')}{kind?' *':''}<textarea required={!!kind} placeholder={t('Как вы связаны с этим человеком?','How do you know this person?')} maxLength={500} value={message} onChange={e=>setMessage(e.target.value)}/></label>
         <p>{t('Семья увидит ваше имя и сообщение. При запросе родства она также увидит имя на выбранной странице. Доступ к материалам подтверждается отдельно.','The family sees your name and message. Linking also shares the selected page name. Access to content requires separate approval.')}</p>
       </>}
-      <button className="primary" disabled={(!kind&&!role)||Number(source)===person.id} onClick={()=>run(submit)}>
-        {person.owned?t('Связать страницы','Link pages'):t('Отправить заявку','Send request')}</button>
+      <button className="primary" disabled={(!person.owned&&kind&&!message.trim())||(!kind&&!role)||Number(source)===person.id} onClick={()=>run(submit)}>
+        {person.owned?t('Связать страницы','Link pages'):t('Отправить заявку','Send request')}</button></>}
     </section>}
   </>
 }
@@ -178,8 +207,8 @@ function Visibility({t,source,selectPage,run,setNotice,setError}){
     {settings&&<>
       <label>{t('Кто сможет найти страницу','Who can find this page')}
         <select value={settings.mode} onChange={e=>{set({...settings,mode:e.target.value});setNotice('')}}>{choices(modes,t)}</select></label>
-      {['search','public'].includes(settings.mode)&&<label>{t('Город для поиска (необязательно)','Town for search (optional)')}
-        <input value={settings.town} maxLength={100} onChange={e=>set({...settings,town:e.target.value})}/></label>}
+      <label>{t('Город рождения','Birth town')}
+        <input value={settings.town} maxLength={100} onChange={e=>set({...settings,town:e.target.value})}/></label>
       <p>{t('В поиске по имени участвуют страницы с датой ухода. Смена режима отменит ожидающие заявки из поиска.','Name search requires a date of death. Changing the mode cancels pending discovery requests.')}</p>
       <button className="primary" onClick={()=>save(false)}>{t('Сохранить видимость','Save visibility')}</button>
       {settings.mode==='code'&&settings.code&&<>
@@ -233,6 +262,7 @@ function Review({t,r,run,refresh,setNotice}){
         await refresh();setNotice(t('Заявка отправлена','Request sent'))
       })}>{t('Запросить просмотр','Request viewing access')}</button>}
       {r.linked&&<button onClick={()=>{if(window.confirm(t('Разорвать связь? Права доступа сохранятся.','Unlink? Access permissions remain unchanged.')))act('')}}>{t('Разорвать связь','Unlink')}</button>}
+      {r.incoming&&r.source&&r.can_open&&<Link to={'/memorials/'+r.source.id}>{r.source.name} →</Link>}
       {(r.incoming||r.can_open)&&<Link to={'/memorials/'+r.target.id}>{r.target.name} →</Link>}
     </>}
   </section>

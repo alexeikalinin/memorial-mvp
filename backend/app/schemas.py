@@ -116,7 +116,7 @@ class MemorialBase(BaseModel):
 
 
 class MemorialCreate(MemorialBase):
-    pass
+    birth_city: str = Field("", max_length=100)
 
 
 class AppearanceElement(BaseModel):

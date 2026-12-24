@@ -12,14 +12,14 @@ def no_demo_auth(monkeypatch):
 
 
 def make(client, headers, name, public=True):
-    r = client.post('/api/v1/memorials/', headers=headers, json={'name': name, 'is_public': public})
+    r = client.post('/api/v1/memorials/', headers=headers, json={'name': name, 'is_public': public, 'death_date':'2020-01-01T00:00:00'})
     assert r.status_code == 201, r.text
     return r.json()['id']
 
 
 def link(client, headers, a, b, kind='sibling', public=False):
     return client.post(f'/api/v1/family/memorials/{a}/relationships', headers=headers,
-                       json={'related_memorial_id': b, 'relationship_type': kind, 'is_public': public})
+                       json={'related_memorial_id': b, 'relationship_type': kind, 'notes': 'Our parents were siblings', 'is_public': public})
 
 
 def test_cross_owner_consent_does_not_grant_edit(client, auth_headers, second_user_headers, db_session):

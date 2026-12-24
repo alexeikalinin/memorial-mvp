@@ -1,11 +1,12 @@
 """Discovery cards and consent. A search result/code never grants a memorial ACL."""
+from datetime import date, datetime, time, timezone
 import base64
 import io
 import secrets
 from typing import Literal
 
 import qrcode
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Query, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, or_, func, extract
 from sqlalchemy.exc import IntegrityError
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.auth import get_current_user
 from app.db import Base, get_db
 from app.limiter import limiter
-from app.models import (User, Memorial, MemorialAccess, MemorialAccessEvent, UserRole,
+from app.models import (User, Memory, Memorial, MemorialAccess, MemorialAccessEvent, UserRole,
                         FamilyRelationship, FamilyLinkPrivacy, FamilyLinkRequest)
 from app.services.family_graph import validate_link, store_link, REVERSE
 
@@ -166,31 +167,102 @@ def resolve(request: Request, data: Code, user=Depends(get_current_user), db: Se
     return [card(page, row, user.id, True)] if page and row.owner == page.owner_id else []
 
 
-@router.get("/search")
-@limiter.limit("60/minute")
-def search(request: Request, q: str = "", year: int | None = None, town: str = "",
-           user=Depends(get_current_user), db: Session = Depends(get_db)):
-    if len(q.strip()) < 2 or len(q) > 120 or len(town) > 100 or len(q.split()) > 8:
-        return []
-    rows = db.query(Memorial, Directory).outerjoin(Directory,
+def directory_query(db, uid):
+    return db.query(Memorial, Directory).outerjoin(Directory,
         (Directory.mid == Memorial.id) & (Directory.owner == Memorial.owner_id)).filter(
-        or_(Memorial.owner_id == user.id,
+        or_(Memorial.owner_id == uid,
             Memorial.death_date.isnot(None) & or_(Memorial.is_public.is_(True), Directory.mode == "search")),
-        ~Memorial.id.in_(blocked(db, user.id)))
+        ~Memorial.id.in_(blocked(db, uid)))
+
+
+def canonical(value):
+    return " ".join(value.lower().replace("ё", "е").split())
+
+
+def filter_names(db, rows, q, town=""):
     if db.bind.dialect.name == "sqlite":
         db.connection().connection.driver_connection.create_function("kin_lower", 1, lambda v: (v or "").lower())
         lower = func.kin_lower
     else:
         lower = func.lower
+
     def matches(col, value):
-        return func.replace(lower(col), "ё", "е").contains(value.lower().replace("ё", "е"), autoescape=True)
+        return func.replace(lower(col), "ё", "е").contains(canonical(value), autoescape=True)
+
     for part in q.split():
         rows = rows.filter(or_(matches(Memorial.name, part), matches(Memorial.maiden_name, part)))
-    if town.strip():
-        rows = rows.filter(matches(Directory.town, town.strip()))
-    if year:
+    for part in town.split():
+        rows = rows.filter(matches(Directory.town, part))
+    return rows
+
+
+@router.get("/search")
+@limiter.limit("60/minute")
+def search(request: Request, q: str = "", year: int | None = None, town: str = "",
+           birth_year: int | None = Query(None, ge=1, le=9999),
+           death_year: int | None = Query(None, ge=1, le=9999),
+           birth_approx: bool = False, death_approx: bool = False, target: int | None = None,
+           user=Depends(get_current_user), db: Session = Depends(get_db)):
+    if len(q.strip()) < 2 or len(q) > 255 or len(town) > 100 or len(q.split()) > 12:
+        return []
+    rows = filter_names(db, directory_query(db, user.id), q, town)
+    if target is not None:
+        rows = rows.filter(Memorial.id == target)
+    if year:  # compatibility with older clients
         rows = rows.filter(or_(extract("year", Memorial.birth_date) == year, extract("year", Memorial.death_date) == year))
+    for column, value, approx in ((Memorial.birth_date, birth_year, birth_approx),
+                                  (Memorial.death_date, death_year, death_approx)):
+        if value:
+            delta = 5 if approx else 0
+            rows = rows.filter(extract("year", column).between(value-delta, value+delta))
     return [card(m, d, user.id) for m, d in rows.order_by(Memorial.name, Memorial.id).limit(30)]
+
+
+class Match(BaseModel):
+    name: str = Field(max_length=255)
+    birth_date: date
+    death_date: date
+    birth_city: str = Field(max_length=100)
+
+
+@router.post("/matches")
+@limiter.limit("20/minute")
+def matches(request: Request, data: Match, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    # The requesting user must already be allowed to find the person.
+    city = canonical(data.birth_city)
+    name = sorted(canonical(data.name).split())
+    if not name or not city:
+        return []
+    rows = directory_query(db, user.id)
+    for column, day in ((Memorial.birth_date, data.birth_date), (Memorial.death_date, data.death_date)):
+        rows = rows.filter(column.between(datetime.combine(day, time.min, timezone.utc),
+                                          datetime.combine(day, time.max, timezone.utc)))
+    return [card(m, d, user.id) for m, d in rows if d and canonical(d.town) == city
+            and sorted(canonical(m.name).split()) == name][:30]
+
+
+class Contribution(BaseModel):
+    content: str = Field(min_length=1, max_length=5000)
+
+
+@router.post("/{mid}/memory", status_code=201)
+@limiter.limit("8/minute")
+def contribute(request: Request, mid: int, data: Contribution, user=Depends(get_current_user),
+               db: Session = Depends(get_db)):
+    page = db.query(Memorial).filter_by(id=mid).with_for_update().first()
+    if not page or page.owner_id == user.id or not directory_query(db, user.id).filter(Memorial.id == mid).first():
+        missing()
+    content = data.content.strip()
+    if not content:
+        raise HTTPException(422, "Напишите воспоминание")
+    author = user.full_name or user.username
+    if db.query(Memory).filter_by(memorial_id=mid, status="pending", content=content,
+                                  contributor_name=author).first():
+        raise HTTPException(409, "Воспоминание уже на проверке")
+    db.add(Memory(memorial_id=mid, content=content, contributor_name=author,
+                  source="public", status="pending"))
+    db.commit()
+    return {"status": "pending"}
 
 
 @router.post("/requests", status_code=201)
@@ -228,6 +300,8 @@ def send(request: Request, data: Send, user=Depends(get_current_user), db: Sessi
         if db.query(FamilyLinkRequest).filter(FamilyLinkRequest.status=="pending",
                 FamilyLinkRequest.memorial_id.in_([a,b]), FamilyLinkRequest.related_memorial_id.in_([a,b])).first():
             raise HTTPException(409, "Заявка на эту связь уже отправлена")
+        if not data.message.strip():
+            raise HTTPException(422, "Расскажите семье, как вы связаны")
         validate_link(db, source.id, target.id, data.relationship_type)
     proposal = Proposal(sender=user.id, recipient=target.owner_id, source=data.source_id, target=target.id,
                         relationship_type=data.relationship_type, message=data.message.strip(), role=data.role, pending=key)

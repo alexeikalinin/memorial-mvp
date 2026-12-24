@@ -78,7 +78,7 @@ def test_follow_up_after_private_link_and_legacy_routes(families):
     a,b,x,y=families
     code=b("PUT",f"kin/{y}/settings",dict(mode="code"))["code"]
     a("POST",f"memorials/{y}/access/request",dict(requested_role="viewer"),404)
-    body=dict(source_id=x,target_id=y,relationship_type="parent",code=code)
+    body=dict(source_id=x,target_id=y,relationship_type="parent",message="Семейная история",code=code)
     rid=a("POST","kin/requests",body,201)["id"]
     b("POST",f"kin/requests/{rid}/respond",dict(link=True))
     b("PUT",f"kin/{y}/settings",dict(mode="private"))

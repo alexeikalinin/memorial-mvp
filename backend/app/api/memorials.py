@@ -242,9 +242,14 @@ async def create_memorial(
     Создать новый мемориал. Текущий пользователь автоматически получает роль OWNER.
     """
     check_memorial_limit(current_user, db)
-    db_memorial = Memorial(**memorial.dict(), owner_id=current_user.id)
+    db_memorial = Memorial(**memorial.model_dump(exclude={"birth_city"}), owner_id=current_user.id)
     db.add(db_memorial)
     db.flush()  # получаем id до commit
+    from app.api.kin import Directory
+    if "birth_city" in memorial.model_fields_set:
+        db.add(Directory(mid=db_memorial.id, owner=current_user.id,
+                     mode="public" if memorial.is_public else "private",
+                     town=" ".join(memorial.birth_city.split())))
     access = MemorialAccess(
         memorial_id=db_memorial.id,
         user_id=current_user.id,
@@ -431,10 +436,11 @@ async def update_memorial(
     if "is_public" in update_data and update_data["is_public"] != memorial.is_public:
         if current_user.id != memorial.owner_id:
             raise HTTPException(403, "Only the owner can change visibility")
-        db.query(Directory).filter_by(mid=memorial_id).delete()
+        db.query(Directory).filter_by(mid=memorial_id).update(
+            {"mode": "public" if update_data["is_public"] else "private", "code": None})
         invalidate(db, memorial_id)
     if "death_date" in update_data and not update_data["death_date"]:
-        if db.query(Directory).filter_by(mid=memorial_id, mode="search").delete():
+        if db.query(Directory).filter_by(mid=memorial_id, mode="search").update({"mode": "private"}):
             invalidate(db, memorial_id)
     appearance = update_data.get("appearance_settings")
     if appearance is not None:

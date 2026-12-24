@@ -43,7 +43,7 @@ function PublicPage() {
   const [activeSection, setActiveSection] = useState('chat')
   const [sharing, setSharing] = useState(false)
   const [requestSent, setRequestSent] = useState(false)
-  const [requestRole, setRequestRole] = useState('editor')
+  const [requestRole, setRequestRole] = useState('viewer')
   const [requestMessage, setRequestMessage] = useState('')
   const [requestLoading, setRequestLoading] = useState(false)
   const [requestError, setRequestError] = useState(null)
@@ -145,7 +145,7 @@ function PublicPage() {
     setRequestLoading(true)
     setRequestError(null)
     try {
-      await accessAPI.requestAccess(id, { requested_role: requestRole, message: requestMessage.trim() || null })
+      await accessAPI.requestAccess(id, { requested_role: memorial.current_user_role==='viewer'?'editor':requestRole, message: requestMessage.trim() || null })
       setRequestSent(true)
     } catch (err) {
       const detail = err.response?.data?.detail
@@ -382,8 +382,8 @@ function PublicPage() {
             <p className="request-access-sent">✓ {t('public.access_request_sent')}</p>
           ) : (
             <>
-              <p className="request-access-hint">{lang === 'ru' ? 'Это ваш родственник? Можно попросить владельца разрешить вам дополнять страницу. Родство не выдаёт права автоматически.' : 'Is this your relative? Ask the owner for permission to contribute. Kinship does not automatically grant access.'}</p>
-              <label>{lang === 'ru' ? 'Какой доступ нужен?' : 'Requested access'}<select value={requestRole} onChange={e => setRequestRole(e.target.value)}>
+              <p className="request-access-hint">{lang === 'ru' ? 'Знали этого человека? Оставить воспоминание можно без прав редактора. Для постоянного доступа отправьте запрос владельцу.' : 'You can share a memory without editing rights. Request ongoing access from the owner here.'}</p>
+              <label>{lang === 'ru' ? 'Какой доступ нужен?' : 'Requested access'}<select value={memorial.current_user_role==='viewer'?'editor':requestRole} onChange={e => setRequestRole(e.target.value)}>
                 <option value="editor">{lang === 'ru' ? 'Редактировать и дополнять' : 'Edit and contribute'}</option>
                 {!memorial.current_user_role && <option value="viewer">{lang === 'ru' ? 'Просматривать' : 'View'}</option>}
               </select></label>

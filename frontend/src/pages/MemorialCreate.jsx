@@ -19,6 +19,7 @@ function MemorialCreate() {
   const [params, setParams] = useSearchParams()
   const { t, lang } = useLanguage()
   const [formData, setFormData] = useState({
+    birth_city: '',
     name: '',
     description: '',
     birth_date: '',
@@ -27,6 +28,9 @@ function MemorialCreate() {
     voice_gender: '',
     maiden_name: '',
   })
+  const [unknownCity,setUnknownCity]=useState(false)
+  const [matches,setMatches]=useState([])
+  const [confirmed,setConfirmed]=useState(false)
   const [error, setError] = useState(null)
   const en = lang === 'en'
   useEffect(() => {
@@ -45,6 +49,7 @@ function MemorialCreate() {
   const [similarPages, setSimilarPages] = useState([])
   const [searchError, setSearchError] = useState('')
   const [living, setLiving] = useState(false)
+  useEffect(()=>{setMatches([]);setConfirmed(false)},[formData.name,formData.birth_date,formData.death_date,formData.birth_city,unknownCity,living])
   const [livingConsent, setLivingConsent] = useState(false)
   useEffect(() => {
     let active = true
@@ -102,8 +107,17 @@ function MemorialCreate() {
     }
 
     try {
+      const birth_city=living||unknownCity?'':formData.birth_city.trim()
+      if (!savedPage && !confirmed && birth_city && br.iso && dr.iso) {
+        const {data}=await api.post('/kin/matches',{name:formData.name.trim(),birth_city,birth_date:br.iso,death_date:dr.iso})
+        if(data.length){
+          setMatches(data)
+          requestAnimationFrame(()=>document.getElementById('exact-match')?.focus())
+          return
+        }
+      }
       const submitData = {
-        ...formData,
+        ...formData, birth_city,
         name: formData.name.trim(),
         language: lang,
         birth_date: br.iso ? `${br.iso}T00:00:00Z` : null,
@@ -152,7 +166,7 @@ function MemorialCreate() {
         <div className="memorial-create-header">
 
           <h1>{t('memorialCreate.title')}</h1>
-          <p>{en ? 'Start with a name. You can add photos, dates and stories later.' : 'Для начала достаточно имени. Фото, даты и истории можно добавить позже.'}</p>
+          <p>{en ? 'Start with a name. You can add photos, dates and stories later.' : 'Укажите имя и город рождения, если он известен. Фото и даты можно добавить позже.'}</p>
         </div>
         <form
           onSubmit={handleSubmit}
@@ -253,10 +267,23 @@ function MemorialCreate() {
           <label className="checkbox-label"><input type="checkbox" checked={living} onChange={e => setLiving(e.target.checked)} /><span>{lang === 'ru' ? 'Человек жив' : 'This person is living'}</span></label>
           {living && <label className="checkbox-label"><input type="checkbox" required checked={livingConsent} onChange={e => setLivingConsent(e.target.checked)} /><span>{lang === 'ru' ? 'У меня есть согласие этого человека на создание его страницы.' : 'I have this person’s consent to create their page.'}</span></label>}
           </fieldset>
-          {similarPages.length > 0 && <section className="form-group">
+          {!living&&<div className="form-group">
+            <label htmlFor="birth_city">{en?'Birth town':'Город рождения'}</label>
+            <input id="birth_city" name="birth_city" maxLength={100} required={!unknownCity} disabled={unknownCity||!!savedPage}
+              value={unknownCity?'':formData.birth_city} pattern=".*\S.*" onChange={handleChange}/>
+            <label><input type="checkbox" checked={unknownCity} disabled={!!savedPage} onChange={e=>setUnknownCity(e.target.checked)}/> {en?'I don’t know the town':'Не знаю город рождения'}</label>
+            <small>{en?'If listed, the town will appear in search.':'Если мемориал доступен в поиске, город будет виден в результатах.'}</small>
+          </div>}
+          {matches.length>0&&<section id="exact-match" className="form-group" tabIndex={-1} role="alert">
+            <strong>{en?'A memorial may already exist':'Возможно, мемориал уже существует'}</strong>
+            <p>{en?'Full name, both dates and birth town match.':'Совпали ФИО, даты рождения и ухода, город рождения.'}</p>
+            {matches.map(m=><p key={m.id}>{m.name} · {m.town} · <Link target="_blank" rel="noopener noreferrer" to={m.owned?'/memorials/'+m.id:'/kin?q='+encodeURIComponent(m.name)+'&target='+m.id}>{m.owned?(en?'Open':'Открыть'):(en?'Request access':'Запросить доступ')}</Link></p>)}
+            <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> {en?'Create a separate memorial anyway':'Всё равно создать отдельный мемориал'}</label>
+          </section>}
+          {!matches.length&&similarPages.length > 0 && <section className="form-group">
             <p>{en?'Similar pages. Check before creating a duplicate.':'Найдены похожие страницы. Проверьте, нет ли уже такого мемориала.'}</p>
             {similarPages.map(m=><p key={m.id}>{m.name} {[m.birth_year,m.death_year].filter(Boolean).join(' – ')} {m.town}</p>)}
-            <Link to={'/kin?q='+encodeURIComponent(formData.name.trim())} target="_blank" rel="noopener noreferrer">{en?'Find relatives and request access':'Поиск родных и запрос доступа'} →</Link>
+            <Link to={'/kin?q='+encodeURIComponent(formData.name.trim())} target="_blank" rel="noopener noreferrer">{en?'Find a memorial and request access':'Найти мемориал и запрос доступа'} →</Link>
           </section>}
           {savedPage && <p role="status">{lang === 'ru' ? 'Страница уже создана. Повторите только сохранение связи или добавьте её позже.' : 'The page has been created. Retry the relationship or add it later.'} <Link to={`/memorials/${savedPage.id}?tab=family`}>{lang === 'ru' ? 'Открыть дерево' : 'Open tree'}</Link></p>}
           <div className="form-group"><label className="checkbox-label"><input type="checkbox" checked={linkEnabled} disabled={loading} onChange={e => setLinkEnabled(e.target.checked)} /><span>{lang === 'ru' ? 'Связать с родственником сейчас (необязательно)' : 'Link a relative now (optional)'}</span></label></div>
@@ -273,7 +300,7 @@ function MemorialCreate() {
             <p className="form-hint">{lang === 'ru' ? 'Другой владелец должен подтвердить связь. Это не выдаёт права редактирования. Можно пропустить этот шаг.' : 'A different owner must approve the link. It does not grant editing rights. You can skip this step.'}</p>
           </section>}
           <div className="form-actions">
-            <button type="submit" className="btn btn-primary" disabled={loading || (linkEnabled && (!relative || !relationshipType || (relationshipType==='custom'&&!customLabel.trim())))}>
+            <button type="submit" className="btn btn-primary" disabled={loading || (matches.length>0&&!confirmed) || (linkEnabled && (!relative || !relationshipType || (relationshipType==='custom'&&!customLabel.trim())))}>
               {loading ? t('memorialCreate.creating') : savedPage ? (en ? 'Continue' : 'Продолжить') : t('memorialCreate.submit')}
             </button>
             <button
