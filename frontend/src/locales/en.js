@@ -594,26 +594,8 @@ export default {
     skip: 'Skip',
     back: 'Back',
     next: 'Next',
-    finish: 'Create Memorial →',
+    finish: 'Create a page',
     close: 'Close',
-    steps: [
-      {
-        title: 'Create the memorial',
-        desc: "Enter the person's full name, birth and death dates (if applicable), and gender — used to pick the avatar's voice. Add a short description or biography if you'd like. That's everything needed for the first step.",
-      },
-      {
-        title: 'Upload a photo',
-        desc: "Add one or more portraits. Later, a photo can be animated into a talking digital avatar, and once you upload a voice sample, the avatar can speak in their own voice.",
-      },
-      {
-        title: 'Add memories',
-        desc: 'Write down stories, life moments, characteristic phrases and habits. The more memories you add, the more "memory" the avatar has — and the more alive and real it feels in conversation.',
-      },
-      {
-        title: 'Talk to the avatar',
-        desc: "Ask the avatar a question — it will answer in this person's voice and style. Important: the avatar only answers based on the memories you've added and never makes facts up — if there isn't enough information, it will say so honestly.",
-      },
-    ],
   },
   memoryList: {
     contributor: 'Memory shared by: {name}',

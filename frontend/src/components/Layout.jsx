@@ -1,3 +1,4 @@
+import CreateMemorialTutorial from './CreateMemorialTutorial'
 import GoogleAuthButton from './GoogleAuthButton'
 import YandexAuthButton from './YandexAuthButton'
 import apiClient from '../api/client'
@@ -10,6 +11,7 @@ import BrandVisual from './BrandVisual'
 import './Layout.css'
 
 function Layout({ children }) {
+  const [cinema, setCinema] = useState(false)
   const [exportBusy, setExportBusy] = useState(false)
   const [exportError, setExportError] = useState('')
   const downloadArchive = async () => {
@@ -99,6 +101,10 @@ function Layout({ children }) {
               <details ref={account} className="account-menu">
                 <summary>{lang === 'en' ? 'Profile' : 'Профиль'}</summary>
                 <div className="nav-auth">
+                <button type="button" className="nav-logout" onClick={() => {
+                  account.current.open = false
+                  setCinema(true)
+                }}>{lang === 'en' ? 'Family cinema' : 'Семейное кино'}</button>
                 <GoogleAuthButton link from={location.pathname + location.search} />
                 <YandexAuthButton link from={location.pathname + location.search} />
                 <button type="button" className="nav-logout" disabled={exportBusy} onClick={downloadArchive}>{exportBusy ? (lang === 'en' ? 'Preparing archive…' : 'Подготовка архива…') : (lang === 'en' ? 'Download archive' : 'Скачать архив')}</button>
@@ -114,6 +120,7 @@ function Layout({ children }) {
           </nav>
         </div>
       </header>
+      {user && cinema && <CreateMemorialTutorial replay onClose={() => setCinema(false)} />}
       <VerificationBanner />
       {exportError && <p role="alert">{exportError}</p>}
       <main className="main">
