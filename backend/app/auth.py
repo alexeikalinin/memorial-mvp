@@ -31,21 +31,14 @@ def is_global_admin(user: Optional[User]) -> bool:
         return True
     if user is not None and getattr(user, "is_admin", False) is True:
         return True
-    if user is None or not user.email:
+    if user is None or not user.email or not user.email_verified:
         return False
     return user.email.strip().lower() in _global_admin_emails_normalized()
 
 
 def has_site_wide_memorial_owner(user: Optional[User]) -> bool:
-    """
-    Owner-level access to every memorial: GLOBAL_ADMIN_EMAILS match, or INVESTOR_DEMO_MODE
-    (any logged-in user). Used for API checks and current_user_role in memorial detail.
-    """
-    if user is None:
-        return False
-    if is_global_admin(user):
-        return True
-    return bool(getattr(settings, "INVESTOR_DEMO_MODE", False))
+    """Only explicit administrators may bypass the per-page ACL, even in demo deployments."""
+    return is_global_admin(user)
 
 # auto_error=False — не бросаем 401 автоматически, обрабатываем вручную (нужно для dev-bypass)
 oauth2_scheme = OAuth2PasswordBearer(
@@ -187,7 +180,7 @@ def require_memorial_access(
 
 
 def require_actual_memorial_owner(memorial_id: int, user: Optional[User], db: Session) -> Memorial:
-    """Voice and moderation belong to the creator, even in investor demo mode."""
+    """Voice and moderation require the creator or an explicit administrator."""
     memorial = db.query(Memorial).filter(Memorial.id == memorial_id).first()
     if not memorial:
         raise HTTPException(status_code=404, detail="Memorial not found")

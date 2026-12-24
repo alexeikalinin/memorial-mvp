@@ -134,3 +134,27 @@ test('overlapping branches keep root, generation and distinct neighbors on retry
   assert.equal(merged.root_id, 1)
   assert.deepEqual(merged.nodes.map(n => [n.generation, n.has_more]), [[0,false],[-1,false],[-2,true]])
 })
+
+test('siblings with their own spouses face each other at a branch boundary regardless of request order', () => {
+  // Siblings 5 and 6 share parents, 6's partner also joins another branch.
+  const links = [[1,2,'spouse'],[3,4,'spouse'],[1,5,'child'],[2,5,'child'],[1,6,'child'],
+    [2,6,'child'],[5,7,'spouse'],[6,8,'spouse'],[3,8,'child'],[4,8,'child'],[3,9,'child'],[9,10,'spouse']]
+  const nodes = Array.from({length:10},(_,i)=>({memorial_id:i+1}))
+  const edges = links.map(([source,target,type])=>({source,target,type}))
+  for (const reverse of [false,true]) {
+    const model = buildOak({nodes: reverse ? [...nodes].reverse() : nodes,
+      edges: reverse ? [...edges].reverse() : edges, root_id:6})
+    assert.deepEqual(model.ordered.filter(g=>g.level===1).flatMap(g=>g.members.map(m=>m.memorial_id)),
+      [7,5,6,8,9,10])
+  }
+})
+
+test('manual order never changes relationships or introduces hidden IDs', () => {
+  const nodes = [1,2,3,4,5,6].map(memorial_id=>({memorial_id}))
+  const edges = [2,3,4,5].map(target=>({source:1,target,type:'child'}))
+  edges.push({source:2,target:6,type:'spouse'})
+  const ids = rows => buildOak({nodes,edges,root_id:1},rows).ordered.map(g=>g.members.map(m=>m.memorial_id))
+  assert.deepEqual(ids([['2','99','6','5']]),[[1],[2,6],[4],[3],[5]])
+  assert.deepEqual(ids([['5','1','2']]),ids())
+  assert.deepEqual(ids([null,{},['-3','99']]),ids())
+})

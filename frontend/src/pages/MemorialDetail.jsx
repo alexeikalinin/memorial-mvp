@@ -1,3 +1,4 @@
+import MemorialDialog from '../components/MemorialDialog'
 import FirstSteps from '../components/FirstSteps'
 import MemorialShare from '../components/MemorialShare'
 import MemorialActions from '../components/MemorialActions'
@@ -674,13 +675,8 @@ function MemorialDetail() {
       )}
 
       {showAccessPanel && (
-        <div className="modal-overlay" onClick={() => setShowAccessPanel(false)}>
-          <div className="modal-content invite-modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>{t('detail.access_title')}</h3>
-              <button className="modal-close" onClick={() => setShowAccessPanel(false)}>✕</button>
-            </div>
-
+        <MemorialDialog className="memorial-access" title={t('detail.access_title')}
+          closeLabel={lang === 'ru' ? 'Закрыть' : 'Close'} onClose={() => setShowAccessPanel(false)}>
             {user?.is_service_owner && <section className="invite-form">
               <h4>{lang === 'ru' ? 'Администраторы сервиса' : 'Service administrators'}</h4>
               <p>{lang === 'ru' ? 'Администратор получает доступ ко всем мемориалам и функциям без тарифных лимитов. Только вы можете назначать и снимать эти права. Получатель должен зарегистрироваться и подтвердить почту.' : 'Administrators can access all memorials and features without plan limits. Only you can grant or revoke these rights. Recipients must register and verify their email.'}</p>
@@ -696,16 +692,16 @@ function MemorialDetail() {
             </section>}
 
             <div className="invite-form">
-              <label>{t('detail.access_email')}</label>
+              <label htmlFor="access-email">{t('detail.access_email')}</label>
               <input
                 type="email"
-                value={accessGrantEmail}
+                id="access-email" value={accessGrantEmail}
                 onChange={e => setAccessGrantEmail(e.target.value)}
                 placeholder="user@example.com"
               />
-              <label>{t('detail.access_role')}</label>
+              <label htmlFor="access-role">{t('detail.access_role')}</label>
               <select
-                value={accessGrantRole}
+                id="access-role" value={accessGrantRole}
                 onChange={e => setAccessGrantRole(e.target.value)}
               >
                 <option value="viewer">{t('detail.role_viewer')}</option>
@@ -793,8 +789,8 @@ function MemorialDetail() {
                           onChange={e => handleUpdateAccessRole(entry.user_id, e.target.value)}
                           style={{ fontSize: '13px', padding: '2px 6px' }}
                         >
-                          <option value="viewer">viewer</option>
-                          <option value="editor">editor</option>
+                          <option value="viewer">{t('detail.role_viewer')}</option>
+                          <option value="editor">{t('detail.role_editor')}</option>
                         </select>
                       )}
                       {entry.role !== 'owner' && (
@@ -810,8 +806,7 @@ function MemorialDetail() {
                 </ul>
               )}
             </div>
-          </div>
-        </div>
+        </MemorialDialog>
       )}
 
       {showInviteModal && (

@@ -1,0 +1,51 @@
+dialog.memorial-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(600px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 18px 70px #0006;
+  overflow: hidden;
+  --dialog-space: clamp(16px, 4vw, 28px);
+}
+dialog.memorial-dialog[open] { display: flex; flex-direction: column; }
+dialog.memorial-dialog::backdrop { background: rgb(15 12 9 / 70%); backdrop-filter: blur(4px); }
+.memorial-dialog-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding: 12px var(--dialog-space); border-bottom: 1px solid var(--border);
+}
+.memorial-dialog-heading h2 {
+  margin:0; font: 500 clamp(20px, 5vw, 28px)/1.2 var(--font-serif);
+  color:var(--text); overflow-wrap:anywhere;
+}
+.memorial-dialog-heading button {
+  flex:0 0 44px; height:44px; border-radius:50%; font: 26px/1 sans-serif; cursor:pointer;
+  background:var(--bg); color:var(--text); border:1px solid var(--border);
+}
+.memorial-dialog-scroll {
+  min-height:0; padding:var(--dialog-space); overflow:auto;
+  overscroll-behavior:contain; overflow-wrap:anywhere; scroll-padding:16px;
+}
+.memorial-dialog-scroll:focus-visible { outline-offset:-3px; }
+.memorial-dialog .invite-form + .invite-form,
+.memorial-dialog .invite-list-section + .invite-form { border-top:1px solid var(--border); padding-top:20px; }
+.memorial-dialog .invite-form h4 { color:var(--text); font-size:1.2rem; }
+.memorial-dialog .invite-form label { display:block; line-height:1.5; }
+.memorial-dialog .invite-form label input[type=email] { display:block; margin-top:8px; }
+.memorial-dialog input:not([type=checkbox]), .memorial-dialog select {
+  display:block; width:100%; min-width:0; min-height:44px;
+  border:1px solid var(--border); border-radius:9px; padding:10px 12px;
+  font:inherit; font-size:16px; background:var(--bg); color:var(--text); box-sizing:border-box;
+}
+.memorial-dialog .invite-form input[type=checkbox] { width:18px; height:18px; flex:none; margin:0; padding:0; }
+.memorial-dialog .invite-item { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); }
+.memorial-dialog .invite-item > :first-child { grid-column:1/-1; min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.memorial-dialog :is(.btn,.btn-revoke) { min-height:42px; white-space:normal; overflow-wrap:anywhere; }
+.memorial-dialog .invite-list { max-height:none; overflow:visible; }

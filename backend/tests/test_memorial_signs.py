@@ -90,3 +90,27 @@ def test_existing_sign_table_gains_nullable_fields_without_losing_rows(monkeypat
     with engine.connect() as conn:
         assert conn.execute(text('SELECT display_name, comment FROM memorial_signs WHERE id=1')).one() == ('Anna', None)
     engine.dispose()
+
+
+def test_fifty_visitors_are_visible_and_history_is_private(auth_client, client, db_session, monkeypatch, second_user_headers):
+    monkeypatch.setattr('app.auth._get_dev_user', lambda db: None)
+    path = f'/api/v1/memorials/{public_memorial(auth_client)}/signs'
+    guests = {'Authorization': ''}
+    ids = set()
+    for i in range(50):
+        kind, variant = ('candle', 'classic') if i % 2 else ('flowers', 'roses')
+        response = client.post(path, headers={**guests, 'X-Memorial-Visitor': str(uuid4())},
+                               json={'kind': kind, 'variant': variant, 'display_name': f'Гость {i+1}'})
+        assert response.status_code == 200
+        ids.add(response.json()['id'])
+    assert len(ids) == 50
+    active = client.get(path, headers=guests).json()['items']
+    assert len(active) == 50 and {s['id'] for s in active} == ids
+    assert all('visitor_key' not in s for s in active)
+    assert client.get(path+'/journal', headers=second_user_headers).status_code in (403, 404)
+    db_session.query(MemorialSign).filter(MemorialSign.id.in_(ids)).update(
+        {'expires_at': datetime.now(timezone.utc)-timedelta(seconds=1)})
+    db_session.commit()
+    assert not client.get(path, headers=guests).json()['items']
+    journal = auth_client.get(path+'/journal?limit=100').json()
+    assert journal['total'] == 50 and {s['id'] for s in journal['items']} == ids

@@ -5,5 +5,5 @@ export function safeReturn(value, fallback = '/') {
 // Preserve explicit destinations such as invitations, even for first-time accounts.
 export function afterAuth(value, isNew) {
   const target = safeReturn(value)
-  return isNew && target === '/' ? '/memorials/new' : target
+  return isNew && target === '/' ? '/memorials/new?welcome=1' : target
 }

@@ -7,6 +7,7 @@ import { getSelectedFamilyRelations } from '../utils/familyTreeSelection'
 import { kinshipName } from '../utils/familyTreeKinship'
 import { useLanguage } from '../contexts/LanguageContext'
 import ApiMediaImage from './ApiMediaImage'
+import { movableRows, moveOakGroup } from '../utils/oakArrangement'
 import './FamilyOak.css'
 
 function Heart({ former = false, style }) {
@@ -42,13 +43,22 @@ function Person({ person, active, onClick, label }) {
   </button>
 }
 
-export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConvert, selected, labels, onSelect, onOpen, onAdd, fullscreen, onFullscreen, onClassic, startExpanded = false }) {
+export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConvert, selected, labels, onSelect, onOpen, onAdd, fullscreen, onFullscreen, oakRows, onSaveRows, startExpanded = false }) {
   const { lang } = useLanguage()
   const t = (ru, en) => lang === 'en' ? en : ru
-  const model = useMemo(() => buildOak(graph), [graph])
+  const [draft, setDraft] = useState(null)
+  const editing = !!onSaveRows && draft !== null
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const moving = useRef(null)
+  const [movingId, setMovingId] = useState(null)
+  const [destination, setDestination] = useState(null)
+  const rows = editing ? draft : oakRows
+  const model = useMemo(() => buildOak(graph, rows), [graph, rows])
   const [folded, setFolded] = useState(() => startExpanded ? new Set() : initialOakFolds(model))
   const [rowHeights, setRowHeights] = useState(new Map())
   const layout = useMemo(() => layoutOak(model, folded, rowHeights), [model, folded, rowHeights])
+  const movable = useMemo(() => movableRows(layout.positions), [layout.positions])
   const generations = useMemo(() => {
     const rows = new Map()
     for (const group of model.ordered) {
@@ -102,10 +112,11 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
   const [remote, setRemote] = useState(null)
   const [lookupError, setLookupError] = useState(false)
   const pendingPath = useRef(null)
+  const pathEnabled = !!onPath
   const results = Array.from(new Map([...(remote?.term === query ? remote.rows : []), ...localResults].map(n => [n.memorial_id, n])).values())
   useEffect(() => {
     setLookupError(false)
-    if (!query.trim() || !onPath) return
+    if (!query.trim() || !pathEnabled) return
     let cancelled = false
     const timer = setTimeout(async () => {
       try {
@@ -114,7 +125,7 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
       } catch { if (!cancelled) setLookupError(true) }
     }, 240)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [query, graph.root_id, !!onPath])
+  }, [query, graph.root_id, pathEnabled])
   async function chooseResult(node) {
     if (model.byPerson.has(String(node.memorial_id))) return show(node)
     pendingPath.current = node.memorial_id
@@ -126,7 +137,7 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
     const found = graph.nodes.find(n => n.memorial_id === pendingPath.current)
     pendingPath.current = null
     show(found)
-  }, [model])
+  })
   useEffect(() => {
     if (!query) return
     // WebKit can blur an input without focusing the tapped result button.
@@ -180,7 +191,78 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
     anchor.current = null
   }, [layout, scale, size, list, active, model])
 
+  function reorder(group, to) {
+    if (!editing || saving) return
+    const row = movable.get(group.level) || []
+    const from = row.indexOf(group)
+    if (from < 0 || from === to || !row[to]) return
+    keepViewport.current = true
+    setDraft(moveOakGroup(draft, row, from, to))
+    setSaveError('')
+  }
+
+  function startMove(e, group) {
+    const row = movable.get(group.level)
+    if (!editing || saving || !e.isPrimary || e.button !== 0 || !row?.includes(group) || row.length < 2) return
+    if (e.target.closest('.oak-shift')) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    moving.current = { group, row, pointer: e.pointerId, start: e.clientX, target: row.indexOf(group) }
+    setMovingId(group.id)
+    e.stopPropagation()
+  }
+
+  function moveButtons(group) {
+    const row = movable.get(group.level) || []
+    const index = row.indexOf(group)
+    if (!editing || row.length < 2 || index < 0) return null
+    const names = group.members.map(p => memorialName(p)).join(', ')
+    return <div className="oak-shift">
+      {[-1,1].map(step => <button key={step} type="button" disabled={saving || !row[index + step]}
+        aria-label={(step < 0 ? t('Сдвинуть влево', 'Move left') : t('Сдвинуть вправо', 'Move right')) + ' · ' + names}
+        onClick={() => reorder(group, index + step)}>{step < 0 ? '←' : '→'}</button>)}
+    </div>
+  }
+
+  function dragMove(e) {
+    const state = moving.current
+    if (state?.pointer !== e.pointerId) return
+    const dx = (e.clientX - state.start) / scale
+    const position = layout.positions.get(state.group)
+    if (!position) return endMove(e, false)
+    const x = position.x + dx
+    const distance = g => Math.abs(layout.positions.get(g).x - x)
+    const closest = state.row.reduce((a,b) => distance(a) < distance(b) ? a : b)
+    e.currentTarget.style.translate = dx + 'px'
+    state.target = state.row.indexOf(closest)
+    setDestination(closest === state.group ? null : closest.id)
+  }
+
+  function endMove(e, commit) {
+    const state = moving.current
+    if (state?.pointer !== e.pointerId) return
+    e.currentTarget.style.translate = ''
+    moving.current = null
+    setMovingId(null)
+    setDestination(null)
+    if (commit) reorder(state.group, state.target)
+  }
+
+  async function saveOrder() {
+    if (!editing || saving) return
+    setSaving(true)
+    setSaveError('')
+    try {
+      await onSaveRows(draft)
+      setDraft(null)
+    } catch (err) {
+      setSaveError(err.message === 'layout-changed'
+        ? t('Расстановка изменилась. Обновите страницу перед повторной правкой.', 'Layout changed. Refresh the page before editing again.')
+        : t('Не удалось сохранить расстановку. Попробуйте ещё раз.', 'Could not save layout. Please retry.'))
+    } finally { setSaving(false) }
+  }
+
   function pickCard(node) {
+    if (editing) return
     const id = String(node.memorial_id)
     if (id === lastTreePick.current && id === String(selected)) {
       dialog.current.showModal()
@@ -263,10 +345,10 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
   </div>
 
   return <section className="oak">
-    {(failed || graph.nodes.some(n => n.has_more)) && <div className="oak-hint" role="status">{failed
+    {!editing && (failed || graph.nodes.some(n => n.has_more)) && <div className="oak-hint" role="status">{failed
       ? t('Ветвь не загрузилась. Нажмите ↻ для повтора.', 'Could not load branch. Press ↻ to retry.')
       : list ? t('Откройте карточку, чтобы загрузить родных.', 'Open a card to load relatives.') : t('Кнопка «+» под карточкой загружает следующую ветвь семьи.', 'Use + below a card to load the next branch.')}</div>}
-    <div className="oak-bar">
+    {!editing && <div className="oak-bar">
       <div className="oak-search" ref={search}>
         <input type="search" maxLength={255} value={query} onChange={e => setQuery(e.target.value)}
           placeholder={t('Поиск по всему дереву', 'Search entire tree')} aria-label={t('Найти в семье', 'Search family')}
@@ -287,8 +369,8 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
         <button type="button" aria-pressed={list} onClick={() => setList(true)}>{t('Список', 'List')}</button>
       </div>
       <button type="button" onClick={onFullscreen} title={fullscreen ? t('Свернуть экран', 'Exit fullscreen') : t('Во весь экран', 'Fullscreen')}>{fullscreen ? '⤡' : '⤢'}</button>
-    </div>
-    <details className="oak-guide">
+    </div>}
+    {!editing && <details className="oak-guide">
       <summary>{t('Обозначения', 'Legend')}</summary>
       <div className="oak-key">
       <span>◇ {t('Личная карточка без мемориала','Private card without a memorial')}</span>
@@ -297,10 +379,10 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
       <span><i aria-hidden="true"/>{t('Приглушённый портрет — указан год ухода','Muted portrait — year of death recorded')}</span>
       </div>
       {!list && <p>{t('Нажмите на человека ещё раз, чтобы увидеть его близких.', 'Select the same person again to see their family.')}</p>}
-    </details>
-    <div className="oak-reference">
+    </details>}
+    {!editing && <div className="oak-reference">
       <strong aria-live="polite">{t('Родство относительно', 'Relationships relative to')} · {memorialName(person)}</strong>
-    </div>
+    </div>}
     {list ? <div className="oak-generations">
       {generations.map(([level, members]) => <section key={level}>
         <h3>{t('Поколение', 'Generation')} {level + 1} <small>· {members.length}</small></h3>
@@ -326,15 +408,27 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
                 <path d={d} stroke={secondary ? '#f3e5cd' : '#ffda93'} strokeWidth="3.5" />
               </g>)}
             </svg>
-            {[...layout.positions].map(([group, pos]) => <div key={group.id} className="oak-unit" data-level={group.level} style={{ left: pos.x, top: pos.y }}>
+            {[...layout.positions].map(([group, pos]) => <div key={group.id} className="oak-unit" data-level={group.level} style={{ left: pos.x, top: pos.y }}
+              data-movable={editing && movable.get(group.level)?.includes(group) && movable.get(group.level).length > 1 || undefined}
+              data-moving={movingId === group.id || undefined} data-destination={destination === group.id || undefined}
+              onPointerDown={e => startMove(e, group)} onPointerMove={dragMove} onPointerUp={e => endMove(e,true)}
+              onPointerCancel={e => endMove(e,false)} onLostPointerCapture={e => endMove(e,false)}
+              onDragStart={e => e.preventDefault()}
+              onKeyDown={e => {
+                if (!editing || !['ArrowLeft','ArrowRight'].includes(e.key)) return
+                e.preventDefault()
+                const from = movable.get(group.level)?.indexOf(group)
+                reorder(group, from + (e.key === 'ArrowLeft' ? -1 : 1))
+              }}>
               {group.members.map(p => <Person key={p.memorial_id} person={p} active={p === person}
                 label={p === person ? null : labels[p.memorial_id] || t('Связь не уточнена', 'Unspecified link')}
                 onClick={() => pickCard(p)} />)}
-              {group.members.map((p, index) => <React.Fragment key={'more-'+p.memorial_id}>
+              {!editing && group.members.map((p, index) => <React.Fragment key={'more-'+p.memorial_id}>
                 {more(p, ((index + .5) * 100 / group.members.length) + '%')}
               </React.Fragment>)}
               {group.members.length === 2 && <Heart/>}
-              {group.children.size > 0 && <button type="button" className="oak-fold" aria-expanded={!folded.has(group.id)}
+              {editing && moveButtons(group)}
+              {!editing && group.children.size > 0 && <button type="button" className="oak-fold" aria-expanded={!folded.has(group.id)}
                 aria-label={(folded.has(group.id) ? t('Раскрыть ветвь', 'Expand branch') : t('Свернуть ветвь', 'Collapse branch')) + ' · ' + group.members[0].name}
                 onClick={() => toggle(group)}>{folded.has(group.id) ? '+ ' + (pos.hidden || '') : '−'}</button>}
             </div>)}
@@ -350,11 +444,22 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
         <button type="button" aria-label={t('Увеличить','Zoom in')} onClick={() => magnify(1.25)}>+</button>
       </div>
     </div>}
-    <div className="oak-footer">
+    {editing ? <div className="oak-arrange">
+      <p>{t('Перетащите карточку в пределах ряда или нажмите стрелку под ней. Пары перемещаются вместе.', 'Drag a card within its row or use the arrows below it. Couples move together.')}</p>
+      {saveError && <div role="alert">{saveError}</div>}
+      <div className="oak-actions">
+        <button type="button" disabled={saving} onClick={() => { setDraft([]); setSaveError('') }}>{t('Упорядочить дерево', 'Arrange automatically')}</button>
+        <button type="button" disabled={saving} onClick={() => { setDraft(null); setSaveError('') }}>{t('Отмена', 'Cancel')}</button>
+        <button type="button" disabled={saving} className="oak-primary" onClick={saveOrder}>{saving ? t('Сохраняем…','Saving…') : t('Сохранить расстановку', 'Save layout')}</button>
+      </div>
+    </div> : <div className="oak-footer">
       {!list && person.is_card && <button type="button" onClick={()=>show(person)}>{t('Открыть карточку','Open card')} · {person.name}</button>}
-      {onClassic && <button type="button" onClick={onClassic}>{t('Ручная расстановка', 'Manual layout')}</button>}
+      {!list && onSaveRows && (oakRows?.length > 0 || [...movable.values()].some(row => row.length > 1)) && <button type="button" onClick={() => {
+        setQuery('')
+        setDraft(Array.isArray(oakRows) ? oakRows : [])
+      }}>{t('Ручная расстановка', 'Manual layout')}</button>}
       {!list && onAdd && <button type="button" className="oak-primary" onClick={onAdd}>{t('Добавить родственника', 'Add a relative')} · {memorialName(person)}</button>}
-    </div>
+    </div>}
     <dialog ref={dialog} aria-label={memorialName(person)} onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
       {profile}
     </dialog>

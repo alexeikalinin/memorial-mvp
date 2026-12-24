@@ -17,6 +17,8 @@
 }
 
 .tutorial-card {
+  max-height: calc(100dvh - 3rem);
+  overflow-y: auto;
   position: relative;
   width: 100%;
   max-width: 440px;

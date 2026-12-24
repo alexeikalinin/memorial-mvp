@@ -155,8 +155,7 @@ class Settings(BaseSettings):
     SERVICE_OWNER_EMAIL: str = "1alexeikalinin1@gmail.com"
     GLOBAL_ADMIN_EMAILS: str = ""
 
-    # Investor / walkthrough demo: any authenticated user is treated as owner on all memorials
-    # (list all, edit, invites, chat, etc.). Turn OFF before real multi-tenant launch.
+    # Legacy configuration accepted for compatibility only. Never grants access.
     INVESTOR_DEMO_MODE: bool = False
 
     # Rate limiting

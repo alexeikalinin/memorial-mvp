@@ -182,3 +182,67 @@ def test_provider_failure_is_safe(client, db_session, monkeypatch):
     assert 'yandex_error=provider' in response.headers['location']
     assert db_session.query(YandexAttempt).count() == 0
     assert db_session.query(YandexIdentity).count() == 0
+
+
+def mobile_start(client, verifier='m' * 64):
+    proof = api.challenge(verifier)
+    response = client.get('/api/v1/auth/yandex/mobile/start', params={'challenge': proof}, follow_redirects=False)
+    assert response.status_code == 302
+    assert 'no-store' in response.headers['cache-control']
+    assert 'HttpOnly' in response.headers['set-cookie']
+    redirect = urlparse(response.headers['location'])
+    assert redirect.hostname == 'oauth.yandex.ru'
+    args = parse_qs(redirect.query)
+    assert args['redirect_uri'] == [api.callback_uri()]
+    assert args['code_challenge_method'] == ['S256']
+    assert args['code_challenge'] != [proof]
+    return args['state'][0], verifier
+
+
+def test_mobile_registration_and_web_continuity(client, monkeypatch, db_session):
+    provider(monkeypatch)
+    assert client.get('/api/v1/auth/yandex/mobile/status').json()['enabled']
+    state, verifier = mobile_start(client)
+    response = complete(client, state)
+    redirect = urlparse(response.headers['location'])
+    assert (redirect.scheme, redirect.netloc, redirect.path) == ('vspomin', 'oauth', '/callback')
+    data = parse_qs(redirect.query)
+    assert set(data) == {'attempt', 'yandex_code'}
+    assert data['attempt'] == [api.challenge(verifier)]
+    payload = {'code': data['yandex_code'][0], 'verifier': verifier}
+    url = '/api/v1/auth/yandex/exchange'
+    assert client.post(url, json={**payload, 'verifier': 'x' * 64}).status_code == 400
+    result = client.post(url, json=payload)
+    assert result.json()['new_user'] is True
+    assert client.post(url, json=payload).status_code == 400
+    headers = {'Authorization': 'Bearer ' + result.json()['access_token']}
+    assert client.get('/api/v1/auth/me', headers=headers).json()['email'] == 'yandex@example.com'
+    web, web_verifier = start(client)
+    assert exchange(client, complete(client, web), web_verifier).json()['new_user'] is False
+    assert db_session.query(User).count() == 1
+
+
+def test_mobile_attempts_do_not_replace_web_cookies_or_link_by_email(client, registered_user, monkeypatch, db_session):
+    calls = provider(monkeypatch, default_email='test@example.com')
+    web, _ = start(client)
+    cookie = client.cookies.get(api.COOKIE)
+    state, _ = mobile_start(client)
+    assert client.cookies.get(api.COOKIE) == cookie
+    assert 'yandex_error=existing_account' in complete(client, state).headers['location']
+    assert 'yandex_error=existing_account' in complete(client, web).headers['location']
+    assert db_session.query(YandexIdentity).count() == 0
+    assert len(calls) == 2
+
+
+def test_mobile_requires_browser_cookie_and_handles_cancel(client, monkeypatch):
+    calls = provider(monkeypatch)
+    state, _ = mobile_start(client)
+    client.cookies.clear()
+    assert 'yandex_error=expired' in complete(client, state).headers['location']
+    state, verifier = mobile_start(client)
+    cancelled = client.get('/api/v1/auth/yandex/callback', params={'state': state, 'error': 'access_denied'},
+                           follow_redirects=False)
+    assert parse_qs(urlparse(cancelled.headers['location']).query) == {
+        'attempt': [api.challenge(verifier)], 'yandex_error': ['cancelled']}
+    assert 'yandex_error=expired' in complete(client, state).headers['location']
+    assert not calls

@@ -24,3 +24,12 @@ def test_birth_surname_search_matches_all_tokens_and_respects_access(client, aut
     assert not client.get('/api/v1/family/search',params={'q':'Светлана Missing'},headers=auth_headers).json()
     listed=client.get('/api/v1/memorials/',headers=auth_headers).json()
     assert next(m for m in listed if m['id']==public['id'])['maiden_name']=='Бахар'
+
+
+def test_tree_positions_are_not_sent_to_public_visitors(auth_client, second_user_headers):
+    page = auth_client.post('/api/v1/memorials/', json={'name': 'Fixture', 'is_public': True}).json()
+    path = f"/api/v1/memorials/{page['id']}"
+    positions = {'oakRows': [[17, 22]]}
+    assert auth_client.patch(path, json={'tree_layout_json': positions}).status_code == 200
+    assert auth_client.get(path).json()['tree_layout_json'] == positions
+    assert auth_client.get(path, headers=second_user_headers).json().get('tree_layout_json') is None

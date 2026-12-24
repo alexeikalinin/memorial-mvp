@@ -125,3 +125,19 @@
  .oak-bar .oak-modes button:last-child { flex-shrink:0 }
  .oak-reference { font-size:13px }
 }
+
+.oak-unit[data-movable] { touch-action:pan-y; user-select:none; border-style:dashed; }
+.oak-unit[data-movable] .oak-person { cursor:grab; touch-action:pan-y; }
+.oak-unit[data-moving] { z-index:5; opacity:.85; }
+.oak-unit[data-moving] .oak-person { cursor:grabbing; }
+.oak-unit[data-destination] { outline:4px solid #ffda93; outline-offset:3px; }
+.oak-arrange { padding-block:10px; }
+.oak-arrange p { margin:0; line-height:1.5; }
+.oak-arrange [role=alert] { color:var(--danger, #bf5844); }
+.oak-arrange button { min-height:44px; max-width:100%; overflow-wrap:anywhere; }
+
+.oak-shift { position:absolute; left:50%; bottom:-23px; transform:translateX(-50%); display:flex; gap:8px; z-index:3; }
+.oak-shift button { width:44px; height:44px; padding:0; font-size:24px; background:#322615; color:#ffda93; border-color:#d9b77e; }
+.oak-shift button:disabled { opacity:1; color:#987f60; border-color:#766043; }
+.oak-unit[data-movable] { margin-top:-10px; }
+.oak-unit[data-movable] .oak-person { padding-bottom:18px; }

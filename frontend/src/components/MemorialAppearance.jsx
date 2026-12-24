@@ -112,7 +112,7 @@ export function ThemedMemorial({ memorial, name, dates, settings, lang, signs, e
  const candles = signs?.items?.filter(item => item.kind === 'candle') || []
  const candle = candles.at(0)?.variant || v.candle
  const candleInfo = candles.length
-   ? candles.map(item => [signDescription(item, lang), item.comment, new Date(item.created_at).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')].filter(Boolean).join(' · ')).join('\n')
+   ? candles.length > 3 ? (lang === 'ru' ? `Свечей за сутки · ${candles.length}` : `Candles today · ${candles.length}`) : candles.map(item => [signDescription(item, lang), item.comment, new Date(item.created_at).toLocaleString(lang === 'ru' ? 'ru-RU' : 'en-US')].filter(Boolean).join(' · ')).join('\n')
    : candleLabel(candle, lang)
  const flowers = flowerLabel(v.flower_type, v.flower_color, lang)
  return <MemorialCover {...{memorial, name, dates, settings:v, editPhoto, lang}}>

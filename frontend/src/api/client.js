@@ -72,7 +72,7 @@ export const authAPI = {
 
 // API методы
 export const memorialsAPI = {
-  list: (language = null) => apiClient.get('/memorials/', language ? { params: { language } } : {}),
+  list: (language = null, personal = false) => apiClient.get('/memorials/', { params: { language, personal } }),
   listDemo: () => apiClient.get('/memorials/demo'),
   create: (data) => apiClient.post('/memorials/', data),
   get: (id) => apiClient.get(`/memorials/${id}`),

@@ -3,7 +3,8 @@ import RelationshipTypeSelect from '../components/RelationshipTypeSelect'
 import {choiceLabel,prepareRelativeGender} from '../utils/relationshipChoices'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { useNavigate } from 'react-router-dom'
+import CreateMemorialTutorial from '../components/CreateMemorialTutorial'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { memorialsAPI, familyAPI } from '../api/client'
 import { useLanguage } from '../contexts/LanguageContext'
 import {
@@ -15,6 +16,7 @@ import './MemorialCreate.css'
 
 function MemorialCreate() {
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
   const { t, lang } = useLanguage()
   const [formData, setFormData] = useState({
     name: '',
@@ -141,6 +143,11 @@ function MemorialCreate() {
 
   return (
     <div className="memorial-create">
+      {params.get('welcome') === '1' && <CreateMemorialTutorial onClose={() => {
+        const next = new URLSearchParams(params)
+        next.delete('welcome')
+        setParams(next, {replace:true})
+      }} inForm />}
       <div className="memorial-create-card">
         <div className="memorial-create-header">
 

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useAuth } from '../context/AuthContext'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLanguage } from '../contexts/LanguageContext'
 import './CreateMemorialTutorial.css'
@@ -6,10 +7,15 @@ import './CreateMemorialTutorial.css'
 const STEP_ICONS = ['🕯', '🖼', '✍️', '💬']
 const TOTAL_STEPS = 4
 
-export default function CreateMemorialTutorial({ onClose }) {
+export default function CreateMemorialTutorial({ onClose, inForm = false }) {
   const { t } = useLanguage()
   const [step, setStep] = useState(0)
   const navigate = useNavigate()
+  const { user } = useAuth()
+  useEffect(() => {
+    if (!user?.id) return
+    try { sessionStorage.setItem(`album-guide:${user.id}`, '1') } catch { /* Optional. */ }
+  }, [user?.id])
 
   const steps = t('tutorial.steps')
   const isLast = step === TOTAL_STEPS - 1
@@ -18,7 +24,7 @@ export default function CreateMemorialTutorial({ onClose }) {
   const goNext = () => {
     if (isLast) {
       onClose()
-      navigate('/memorials/new')
+      if (!inForm) navigate('/memorials/new')
     } else {
       setStep((s) => s + 1)
     }
@@ -28,7 +34,7 @@ export default function CreateMemorialTutorial({ onClose }) {
 
   const skip = () => {
     onClose()
-    navigate('/memorials/new')
+    if (!inForm) navigate('/memorials/new')
   }
 
   return (

@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func
@@ -23,6 +23,8 @@ from app.yandex_auth_models import YandexIdentity, YandexAttempt, YandexTicket
 
 router = APIRouter(prefix='/auth/yandex', tags=['auth'])
 COOKIE = 'yandex_browser'
+MOBILE_COOKIE = 'yandex_mobile_browser'
+MOBILE_CALLBACK = 'vspomin://oauth/callback'
 COOKIE_PATH = settings.API_V1_PREFIX + '/auth/yandex'
 
 
@@ -46,10 +48,15 @@ def configured():
     return bool(settings.YANDEX_CLIENT_ID and settings.YANDEX_CLIENT_SECRET)
 
 
-def finish(error=None, ticket=None):
+def _finish(error=None, ticket=None, *, mobile_challenge=None):
     params = {'yandex_error': error} if error else {'yandex_code': ticket}
-    response = RedirectResponse(frontend() + '/auth/yandex/callback#' + urlencode(params), status_code=302)
-    response.delete_cookie(COOKIE, path=COOKIE_PATH)
+    if mobile_challenge is not None:
+        params['attempt'] = mobile_challenge
+        target = MOBILE_CALLBACK + '?'
+    else:
+        target = frontend() + '/auth/yandex/callback#'
+    response = RedirectResponse(target + urlencode(params), status_code=302)
+    response.delete_cookie(MOBILE_COOKIE if mobile_challenge is not None else COOKIE, path=COOKIE_PATH)
     response.headers['Cache-Control'] = 'no-store'
     response.headers['Referrer-Policy'] = 'no-referrer'
     return response
@@ -70,6 +77,7 @@ class ExchangeRequest(BaseModel):
     verifier: str = Field(pattern=r'^[A-Za-z0-9_-]{43,128}$')
 
 
+@router.get('/mobile/status')
 @router.get('/status')
 def status():
     return {'enabled': configured()}
@@ -95,12 +103,29 @@ def start(request: Request, payload: StartRequest, db: Session = Depends(get_db)
         user = _get_user_from_token(token, db)
         if not user:
             raise HTTPException(401, 'Authentication required')
+    return _begin(db, payload.challenge, user=user)
+
+
+@router.get('/mobile/start')
+@limiter.limit('10/minute')
+def mobile_start(request: Request, challenge: str = Query(pattern=r'^[A-Za-z0-9_-]{43}$'),
+                 db: Session = Depends(get_db)):
+    # The system browser must receive the cookie itself. It does not share
+    # the native HTTP client's jar. No user-controlled return URL or linking.
+    if not configured():
+        return _finish(error='unavailable', mobile_challenge=challenge)
+    return _begin(db, challenge, mobile=True)
+
+
+def _begin(db, frontend_challenge, user=None, mobile=False):
     now = datetime.utcnow()
     db.query(YandexAttempt).filter(YandexAttempt.expires_at < now).delete()
     db.query(YandexTicket).filter(YandexTicket.expires_at < now).delete()
     state, browser, verifier = (secrets.token_urlsafe(32) for _ in range(3))
+    if mobile:
+        state = 'mobile.' + state
     db.add(YandexAttempt(state_hash=digest(state), browser_hash=digest(browser),
-                         provider_verifier=verifier, frontend_challenge=payload.challenge,
+                         provider_verifier=verifier, frontend_challenge=frontend_challenge,
                          user_id=user.id if user else None, started_at=now,
                          expires_at=now + timedelta(minutes=10)))
     db.commit()
@@ -110,8 +135,10 @@ def start(request: Request, payload: StartRequest, db: Session = Depends(get_db)
         'state': state, 'code_challenge': challenge(verifier),
         'code_challenge_method': 'S256', 'force_confirm': 'yes',
     })
-    response = JSONResponse({'url': url}, headers={'Cache-Control': 'no-store'})
-    response.set_cookie(COOKIE, browser, max_age=600, path=COOKIE_PATH,
+    response = RedirectResponse(url, status_code=302) if mobile else JSONResponse({'url': url})
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.set_cookie(MOBILE_COOKIE if mobile else COOKIE, browser, max_age=600, path=COOKIE_PATH,
                         httponly=True, secure=callback_uri().startswith('https://'), samesite='lax')
     return response
 
@@ -119,10 +146,18 @@ def start(request: Request, payload: StartRequest, db: Session = Depends(get_db)
 @router.get('/callback')
 async def callback(request: Request, code: str | None = None, state: str | None = None,
                    error: str | None = None, db: Session = Depends(get_db)):
+    attempt = db.get(YandexAttempt, digest(state or ''))
+    mobile = (state or '').startswith('mobile.')
+    # The prefix is covered by the stored state digest. A forged or expired
+    # state may only produce an error, never a ticket or a supplied URL.
+    mobile_challenge = (attempt.frontend_challenge if attempt else '') if mobile else None
+
+    def finish(error=None, ticket=None):
+        return _finish(error, ticket, mobile_challenge=mobile_challenge)
+
     if not configured():
         return finish(error='unavailable')
-    attempt = db.get(YandexAttempt, digest(state or ''))
-    browser = request.cookies.get(COOKIE, '')
+    browser = request.cookies.get(MOBILE_COOKIE if mobile else COOKIE, '')
     if not attempt or attempt.expires_at < datetime.utcnow() or not browser or not secrets.compare_digest(attempt.browser_hash, digest(browser)):
         return finish(error='expired')
     # Atomic consumption before making a provider request, including cancellation.

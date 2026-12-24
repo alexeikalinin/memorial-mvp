@@ -1,3 +1,4 @@
+import MemorialDialog from './MemorialDialog'
 import { useEffect, useRef, useState } from 'react'
 import apiClient from '../api/client'
 import { getVisitorId } from '../utils/visitorIdentity'
@@ -6,6 +7,7 @@ import './MemorialSigns.css'
 
 export function MemorialSigns({ memorialId, lang, onChange }) {
   const [items, setItems] = useState([])
+  const [showVisitors, setShowVisitors] = useState(false)
   const [choice, setChoice] = useState(null)
   const [name, setName] = useState('')
   const [comment, setComment] = useState('')
@@ -89,11 +91,14 @@ export function MemorialSigns({ memorialId, lang, onChange }) {
     {confirmation && <p role="status" className="signs-confirmation">{confirmation}</p>}
     {loadError && <p role="alert">{loadError} <button type="button" onClick={load}>{ru ? 'Повторить' : 'Retry'}</button></p>}
     <div className="memorial-visitor-signs" aria-label={ru ? 'Оставленные знаки памяти' : 'Signs of remembrance'}>
-      {visibleItems.map(item => <button type="button" key={item.id} className={`visitor-sign visitor-${item.kind}`} title={signDescription(item, lang)} aria-label={signDescription(item, lang)}>
+      {visibleItems.map(item => <button type="button" key={item.id} onClick={() => setShowVisitors(true)} className={`visitor-sign visitor-${item.kind}`} title={signDescription(item, lang)} aria-label={signDescription(item, lang)}>
         {item.kind === 'flowers' ? <FlowerArtwork type={item.flower_type || 'carnations'} color={item.flower_color || 'red'} /> : <MemorialCandle variant={item.variant} />}
         <span className="visitor-tooltip">{signDescription(item, lang)}<br />{item.comment && <>{item.comment}<br /></>}{new Date(item.created_at).toLocaleString(ru ? 'ru-RU' : 'en-US')}<br />{ru ? 'До' : 'Until'} {new Date(item.expires_at).toLocaleString(ru ? 'ru-RU' : 'en-US')}</span>
       </button>)}
-      {items.length > visibleItems.length && <span>+{items.length - visibleItems.length}</span>}
+      {!!items.length && <button className="visitor-list-button" type="button" onClick={() => setShowVisitors(true)}>
+        {ru ? 'Кто оставил знаки' : 'View visitors'} · {items.length}
+      </button>}
+      {showVisitors && <SignList items={items} lang={lang} onClose={() => setShowVisitors(false)} />}
     </div>
     <dialog ref={picker} className="signs-dialog signs-picker" aria-labelledby="signs-title" onClose={() => setChoice(null)} onCancel={event => { if (busy) event.preventDefault(); else setChoice(null) }}>
       <form className="signs-form" onSubmit={submit}>
@@ -121,9 +126,47 @@ export function MemorialSigns({ memorialId, lang, onChange }) {
     </dialog>
   </section>
 }
-export function MemorialSignsJournal({memorialId,lang,onClose}){
- const dialog=useRef(null),[data,setData]=useState(null),[offset,setOffset]=useState(0),[error,setError]=useState(''),ru=lang==='ru'
- useEffect(()=>{dialog.current.showModal()},[])
- useEffect(()=>{setData(null);setError('');apiClient.get(`/memorials/${memorialId}/signs/journal`,{params:{offset,limit:25}}).then(r=>setData(r.data)).catch(()=>setError(ru?'Не удалось загрузить журнал.':'Could not load the journal.'))},[offset,memorialId])
- return <dialog ref={dialog} className="signs-dialog signs-journal" aria-labelledby="journal-title" onCancel={onClose}><h2 id="journal-title">{ru?'Знаки памяти':'Signs of remembrance'}</h2>{error&&<p role="alert">{error}</p>}{!data&&!error?<p>{ru?'Загрузка…':'Loading…'}</p>:data&&<><div className="signs-table-wrap"><table><thead><tr><th>{ru?'Кто':'Who'}</th><th>{ru?'Знак':'Sign'}</th><th>{ru?'Комментарий':'Comment'}</th><th>{ru?'Когда':'When'}</th><th>{ru?'Состояние':'State'}</th></tr></thead><tbody>{data.items.map(e=><tr key={e.id}><td>{e.display_name||(ru?'Анонимный посетитель':'Anonymous visitor')}</td><td>{signDescription({...e,display_name:null},lang).split('. ')[0]}</td><td>{e.comment||'—'}</td><td>{new Date(e.created_at).toLocaleString(ru?'ru-RU':'en-US')}</td><td>{new Date(e.expires_at).getTime()>Date.now()?(ru?'Активно':'Active'):(ru?'Завершено':'Expired')}</td></tr>)}</tbody></table></div>{data.items.length===0&&<p>{ru?'Пока нет знаков памяти.':'No signs yet.'}</p>}<div><button disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-25))}>←</button><span>{data.total?offset+1:0}–{Math.min(offset+25,data.total)} / {data.total}</span><button disabled={offset+25>=data.total} onClick={()=>setOffset(offset+25)}>→</button></div></>}<button onClick={onClose}>{ru?'Закрыть':'Close'}</button></dialog>
+function SignList({items, lang, onClose, total = items.length, history = false, children}) {
+  const ru = lang === 'ru'
+  const title = history ? (ru ? 'Знаки памяти' : 'Signs of remembrance') : (ru ? 'Кто оставил знаки' : 'Visitors')
+  return <MemorialDialog className="sign-history" title={title} closeLabel={ru ? 'Закрыть' : 'Close'} onClose={onClose}>
+    <p className="sign-summary">{history ? (ru ? 'За всё время' : 'All time') : (ru ? 'За последние 24 часа' : 'Last 24 hours')} · {total}</p>
+    <ul className="sign-entries">
+      {items.map(item => <li key={item.id}>
+        <div className="sign-author">
+          <strong>{item.display_name || (ru ? 'Анонимный посетитель' : 'Anonymous visitor')}</strong>
+          <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString(ru ? 'ru-RU' : 'en-US', {dateStyle:'medium',timeStyle:'short'})}</time>
+        </div>
+        <div className="sign-type">{signDescription(item,lang).split('. ')[0]}
+          {history && (Date.parse(item.expires_at) > Date.now() ? (ru ? ' · Активно' : ' · Active') : (ru ? ' · Завершено' : ' · Expired'))}
+        </div>
+        {item.comment && <p>{item.comment}</p>}
+      </li>)}
+    </ul>
+    {children}
+  </MemorialDialog>
+}
+
+export function MemorialSignsJournal({memorialId, lang, onClose}) {
+  const ru = lang === 'ru'
+  const [data, setData] = useState({items:[],total:0})
+  const [offset, setOffset] = useState(0)
+  const [status, setStatus] = useState('loading')
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    let active = true
+    setStatus('loading')
+    apiClient.get(`/memorials/${memorialId}/signs/journal`, {params:{offset,limit:100}}).then(({data: page}) => {
+      if (!active) return
+      setData(prev => ({items: offset ? [...prev.items, ...page.items] : page.items, total:page.total}))
+      setStatus('ready')
+    }).catch(() => { if (active) setStatus('error') })
+    return () => { active = false }
+  }, [memorialId,offset,retry])
+  return <SignList {...data} history lang={lang} onClose={onClose}>
+    {status === 'loading' && <p role="status">{ru ? 'Загрузка…' : 'Loading…'}</p>}
+    {status === 'error' && <button className="btn" onClick={() => setRetry(n => n+1)}>{ru ? 'Повторить загрузку' : 'Retry'}</button>}
+    {status === 'ready' && !data.total && <p>{ru ? 'Пока нет знаков памяти.' : 'No signs yet.'}</p>}
+    {status === 'ready' && data.total > data.items.length && <button className="btn" onClick={() => setOffset(data.items.length)}>{ru ? 'Показать ещё' : 'Show more'}</button>}
+  </SignList>
 }

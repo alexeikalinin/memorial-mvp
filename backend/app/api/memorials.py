@@ -94,6 +94,7 @@ def get_media_type_from_mime(mime_type: str) -> MediaType:
 @router.get("/", response_model=List[MemorialListItem])
 async def list_memorials(
     language: Optional[str] = None,
+    personal: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -112,7 +113,7 @@ async def list_memorials(
         .group_by(Media.memorial_id)
         .subquery()
     )
-    # Показываем все мемориалы: свои (через MemorialAccess) + все публичные
+    # Legacy directory includes public links. A personal album requires membership.
     # exists() вместо IN (subquery) — стабильнее в SQLAlchemy 2.x / PostgreSQL
     access_via_acl = select(MemorialAccess.memorial_id).where(
         MemorialAccess.memorial_id == Memorial.id,
@@ -134,7 +135,7 @@ async def list_memorials(
         & Memorial.owner_id.in_(select(User.id).where(User.is_demo.is_(True)))
     ))
     if not elevated:
-        q = q.filter(or_(Memorial.is_public == True, access_via_acl.exists()))
+        q = q.filter(access_via_acl.exists() if personal else or_(Memorial.is_public == True, access_via_acl.exists()))
     if language:
         q = q.filter(Memorial.language == language)
     rows = q.order_by(Memorial.created_at.desc()).all()
@@ -290,6 +291,8 @@ async def get_memorial(
     response = MemorialDetailResponse.model_validate(memorial)
     response.memories = [memory for memory in response.memories if memory.status == "approved"] if current_user else []
     response.current_user_role = current_user_role
+    if current_user_role is None:
+        response.tree_layout_json = None
     # Populate is_demo from owner
     owner = db.query(User).filter(User.id == memorial.owner_id).first()
     response.is_demo = bool(owner and getattr(owner, "is_demo", False))

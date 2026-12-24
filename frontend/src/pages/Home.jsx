@@ -4,6 +4,7 @@ import BrandVisual from '../components/BrandVisual'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { memorialsAPI } from '../api/client'
+import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import ApiMediaImage from '../components/ApiMediaImage'
 import CreateMemorialHeroButton from '../components/CreateMemorialHeroButton'
@@ -33,6 +34,7 @@ async function waitForHeroFonts() {
 }
 
 function Home() {
+  const { user } = useAuth()
   const [memorials, setMemorials] = useState([])
   const [search,setSearch] = useState('')
   const [loadFailed, setLoadFailed] = useState(false)
@@ -61,18 +63,28 @@ function Home() {
 
   useEffect(() => {
     let active = true
+    setMemorials([])
     setLoadFailed(false)
     setLoading(true)
     memorialsAPI
-      .list(lang)
+      .list(lang, true)
       .then((res) => active && setMemorials(Array.isArray(res.data) ? res.data : []))
       .catch(() => { if (active) setLoadFailed(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [lang, retry])
+  }, [lang, retry, user?.id])
 
-  const nonDemoMemorials = memorials.filter((m) => !m.is_demo_seed)
+  const nonDemoMemorials = memorials.filter((m) => !m.is_demo_seed && m.current_user_role !== null)
   const isFirstTimeUser = !loading && !loadFailed && nonDemoMemorials.length === 0
+
+  useEffect(() => {
+    if (!user?.id || !isFirstTimeUser) return
+    // An already registered account may never have seen the guide.
+    try {
+      if (sessionStorage.getItem(`album-guide:${user.id}`)) return
+    } catch { /* Optional browser storage. */ }
+    setShowTutorial(true)
+  }, [isFirstTimeUser, user?.id])
 
   const ru = lang !== 'en'
   const views = [
@@ -240,7 +252,7 @@ function Home() {
         <div className="directory-pricing"><Link to="/pricing">{ru ? 'Тарифы и возможности' : 'Plans and features'}</Link></div>
       </div>
 
-      {showTutorial && (
+      {isFirstTimeUser && showTutorial && (
         <CreateMemorialTutorial onClose={() => setShowTutorial(false)} />
       )}
     </div>
