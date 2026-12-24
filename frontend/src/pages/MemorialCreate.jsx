@@ -5,7 +5,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import CreateMemorialTutorial from '../components/CreateMemorialTutorial'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { memorialsAPI, familyAPI } from '../api/client'
+import api, { memorialsAPI, familyAPI } from '../api/client'
 import { useLanguage } from '../contexts/LanguageContext'
 import {
   parseDateFieldForSubmit,
@@ -49,7 +49,7 @@ function MemorialCreate() {
   useEffect(() => {
     let active = true
     if (formData.name.trim().length < 3 || savedPage) { setSimilarPages([]); return }
-    const timer = setTimeout(() => familyAPI.searchMemorials(formData.name.trim()).then(res => {
+    const timer = setTimeout(() => api.get('/kin/search',{params:{q:formData.name.trim()}}).then(res => {
       if (active) setSimilarPages(res.data)
     }).catch(() => { if (active) setSimilarPages([]) }), 350)
     return () => { active = false; clearTimeout(timer) }
@@ -152,7 +152,7 @@ function MemorialCreate() {
         <div className="memorial-create-header">
 
           <h1>{t('memorialCreate.title')}</h1>
-          <p>{en ? 'Start with a name and gender. You can add photos, dates and stories later.' : 'Для начала укажите имя и пол. Фото, даты и истории можно добавить позже.'}</p>
+          <p>{en ? 'Start with a name. You can add photos, dates and stories later.' : 'Для начала достаточно имени. Фото, даты и истории можно добавить позже.'}</p>
         </div>
         <form
           onSubmit={handleSubmit}
@@ -185,10 +185,10 @@ function MemorialCreate() {
 
           <fieldset className="gender-choice">
             <legend>{t('memorialCreate.gender_label')}</legend>
-            {['female', 'male'].map(value => <label key={value}>
-              <input type="radio" name="voice_gender" required value={value}
+            {['female', 'male', ''].map(value => <label key={value}>
+              <input type="radio" name="voice_gender" value={value}
                 checked={formData.voice_gender === value} onChange={handleChange} />
-              {value === 'female' ? (en ? 'Female' : 'Женский') : (en ? 'Male' : 'Мужской')}
+              {!value ? (en ? 'Unspecified' : 'Не указан') : value === 'female' ? (en ? 'Female' : 'Женский') : (en ? 'Male' : 'Мужской')}
             </label>)}
           </fieldset>
           <details className="create-optional">
@@ -247,20 +247,24 @@ function MemorialCreate() {
               <input type="checkbox" name="is_public" checked={formData.is_public} onChange={handleChange} />
               {en ? 'Make the page public' : 'Сделать страницу публичной'}
             </label>
-            <p>{formData.is_public ? (en ? 'Anyone with the link can see photos and ask AI about shared stories.' : 'Любой человек со ссылкой сможет увидеть фото и задать ИИ вопросы по воспоминаниям.') :
+            <p>{formData.is_public ? (en ? 'The page will appear in search. Anyone with the link can view photos and ask the memorial about shared stories.' : 'Страницу можно будет найти в поиске. По ссылке любой сможет увидеть фото и задать мемориалу вопросы по воспоминаниям.') :
               (en ? 'The page is private. You decide whom to invite.' : 'Страница закрыта. Вы сами решаете, кого пригласить.')}</p>
           </div>
           <label className="checkbox-label"><input type="checkbox" checked={living} onChange={e => setLiving(e.target.checked)} /><span>{lang === 'ru' ? 'Человек жив' : 'This person is living'}</span></label>
           {living && <label className="checkbox-label"><input type="checkbox" required checked={livingConsent} onChange={e => setLivingConsent(e.target.checked)} /><span>{lang === 'ru' ? 'У меня есть согласие этого человека на создание его страницы.' : 'I have this person’s consent to create their page.'}</span></label>}
           </fieldset>
-          {similarPages.length > 0 && <section className="form-group"><p>{lang === 'ru' ? 'Найдены похожие страницы. Проверьте, нет ли уже мемориала этого человека:' : 'Similar pages found. Check whether this person already has a memorial:'}</p>{similarPages.map(m => <p key={m.id}><Link to={`/${m.is_public === false ? 'memorials' : 'm'}/${m.id}`} target="_blank" rel="noopener noreferrer">{memorialName(m)} {m.birth_date ? new Date(m.birth_date).getFullYear() : ''}{m.death_date ? ` — ${new Date(m.death_date).getFullYear()}` : ''}</Link></p>)}</section>}
+          {similarPages.length > 0 && <section className="form-group">
+            <p>{en?'Similar pages. Check before creating a duplicate.':'Найдены похожие страницы. Проверьте, нет ли уже такого мемориала.'}</p>
+            {similarPages.map(m=><p key={m.id}>{m.name} {[m.birth_year,m.death_year].filter(Boolean).join(' – ')} {m.town}</p>)}
+            <Link to={'/kin?q='+encodeURIComponent(formData.name.trim())} target="_blank" rel="noopener noreferrer">{en?'Find relatives and request access':'Поиск родных и запрос доступа'} →</Link>
+          </section>}
           {savedPage && <p role="status">{lang === 'ru' ? 'Страница уже создана. Повторите только сохранение связи или добавьте её позже.' : 'The page has been created. Retry the relationship or add it later.'} <Link to={`/memorials/${savedPage.id}?tab=family`}>{lang === 'ru' ? 'Открыть дерево' : 'Open tree'}</Link></p>}
           <div className="form-group"><label className="checkbox-label"><input type="checkbox" checked={linkEnabled} disabled={loading} onChange={e => setLinkEnabled(e.target.checked)} /><span>{lang === 'ru' ? 'Связать с родственником сейчас (необязательно)' : 'Link a relative now (optional)'}</span></label></div>
           {linkEnabled && <section className="form-group">
             <label htmlFor="create-relative-search">{lang === 'ru' ? 'Найти существующий мемориал родственника' : 'Find an existing relative memorial'}</label>
             <input id="create-relative-search" value={relativeQuery} disabled={loading} onChange={e => { setRelativeQuery(e.target.value); setRelative(null); setRelatives([]) }} />
             {searchError && <p role="alert">{searchError}</p>}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{relatives.map(m => <button className="btn" type="button" disabled={loading} aria-pressed={relative?.id === m.id} key={m.id} onClick={() => setRelative(m)}>{memorialName(m)} {m.birth_date ? new Date(m.birth_date).getFullYear() : ''}</button>)}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{relatives.map(m => <button className="btn" type="button" disabled={loading} aria-pressed={relative?.id === m.id} key={m.id} onClick={() => setRelative(m)}>{memorialName(m)} {m.birth_date ? m.birth_date.slice(0,4) : ''}</button>)}</div>
             <label htmlFor="create-relation">{lang === 'ru' ? 'Этот родственник приходится создаваемому человеку' : 'This relative is related to the new person as'}</label>
             <RelationshipTypeSelect id="create-relation" type={relationshipType} gender={relativeGender} disabled={loading} onChange={o=>{setRelationshipType(o.type);setRelativeGender(o.gender||'')}}/>
             {relationshipType==='custom'&&<label>{lang==='en'?'Describe the relationship':'Название связи'}<input required maxLength={100} value={customLabel} onChange={e=>setCustomLabel(e.target.value)}/></label>}

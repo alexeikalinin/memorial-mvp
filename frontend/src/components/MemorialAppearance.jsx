@@ -96,9 +96,6 @@ function fittedLayout(value,kind,size,mobile){
 export function flowerLabel(type,color,lang='ru'){return lang==='ru'?`${FLOWER_COLORS.find(e=>e[0]===color)?.[1]||color} ${FLOWER_TYPES.find(e=>e[0]===type)?.[1]?.toLowerCase()||type}`:`${color} ${type}`}
 export function candleLabel(variant,lang='ru'){return lang==='ru'?(CANDLE_TYPES.find(e=>e[0]===variant)?.[1]||variant):variant.replaceAll('_',' ')}
 export function FlowerArtwork({type='carnations',color='red'}){
- const fresh = ['white_lilies', 'pink_roses', 'purple_asters'].indexOf(color+'_'+type)
- if (fresh >= 0) return <span className="appearance-real-flowers appearance-flower-sprite fresh-flowers"
-   role="img" aria-label={flowerLabel(type,color)} style={{backgroundPosition: `${fresh * 50}% center`}} />
  const row=Math.max(0,FLOWER_TYPES.findIndex(e=>e[0]===type)),col=Math.max(0,FLOWER_COLORS.findIndex(e=>e[0]===color));return <span className="appearance-real-flowers appearance-flower-sprite" role="img" aria-label={flowerLabel(type,color)} style={{backgroundPosition:`${col*20}% ${row*20}%`,transform:`translate(${spriteCenters.flowers[row*6+col][0]}%,${spriteCenters.flowers[row*6+col][1]}%) scale(.82)`}}/>}
 export function MemorialCandle({variant='classic'}){if(variant==='none')return null;const index=Math.max(0,CANDLE_TYPES.findIndex(e=>e[0]===variant)),flameY={classic:34,taper:4,votive:45,lantern:60,lampada:55,pillar:8,beeswax:7,tea_light:42,memorial_glass:49,oil_lamp:14}[variant]||34;return <span className={`appearance-candle appearance-candle-sprite appearance-candle-${variant}`} style={{backgroundPosition:`${(index%5)*25}% ${index>=5?100:0}%`,transform:`translate(${spriteCenters.candles[index][0]}%,${spriteCenters.candles[index][1]}%) scale(.85)`}} aria-hidden="true"><span className="appearance-sprite-flame" style={{top:`${flameY}%`}}>
    <span className="wick-light" />

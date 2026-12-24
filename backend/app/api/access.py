@@ -297,13 +297,20 @@ async def request_access(
     if not memorial:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=tr(lang, "memorial_not_found"))
 
-    # A direct private-page URL can request access without disclosing its contents.
+    from app.api.kin import blocked, configuration
+    policy = configuration(db, memorial)
+    # Existing members may still request a role upgrade. Discovery codes must
+    # be presented through /kin/requests, never bypassed via a numeric URL.
+    if (memorial_id,) in blocked(db, current_user.id).all():
+        raise HTTPException(404, tr(lang, "memorial_not_found"))
     # Проверяем что у пользователя ещё нет доступа
     existing_access = (
         db.query(MemorialAccess)
         .filter(MemorialAccess.memorial_id == memorial_id, MemorialAccess.user_id == current_user.id)
         .first()
     )
+    if policy and not memorial.is_public and not existing_access:
+        raise HTTPException(404, tr(lang, "memorial_not_found"))
     if existing_access and (existing_access.role != UserRole.VIEWER or data.requested_role != "editor"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -578,6 +585,9 @@ def respond_ownership_transfer(transfer_id: int, data: OwnershipDecision,
         else:
             db.add(MemorialAccess(memorial_id=m.id, user_id=req.to_user_id,
                                   role=UserRole.OWNER, granted_by=req.from_user_id))
+        from app.api.kin import Directory, Proposal
+        db.query(Directory).filter_by(mid=m.id).delete()
+        db.query(Proposal).filter((Proposal.target==m.id)|(Proposal.source==m.id)).delete(synchronize_session=False)
         m.owner_id = req.to_user_id
         db.query(FamilyLinkRequest).filter(FamilyLinkRequest.status == "pending",
             (FamilyLinkRequest.memorial_id == m.id) | (FamilyLinkRequest.related_memorial_id == m.id)).update({"status": "cancelled"}, synchronize_session=False)

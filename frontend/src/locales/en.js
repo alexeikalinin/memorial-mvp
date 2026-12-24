@@ -416,7 +416,7 @@ export default {
     subtitle: 'Preserve the memory of a loved one forever',
     name_placeholder: "Person's name",
     description_placeholder: 'Short description or biography',
-    gender_label: 'Gender *',
+    gender_label: 'Gender (optional)',
     gender_placeholder: 'Select gender',
     gender_hint: 'Used so the avatar replies in chat with a matching voice',
     date_placeholder: 'dd.mm.yyyy',

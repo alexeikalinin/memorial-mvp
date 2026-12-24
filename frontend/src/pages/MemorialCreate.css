@@ -237,7 +237,7 @@
 }
 .memorial-create .memorial-form { padding: clamp(14px,4vw,30px); }
 .memorial-form fieldset { min-width: 0; }
-.memorial-form .gender-choice { border: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.memorial-form .gender-choice { border: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
 .gender-choice legend { font-weight: 600; margin-bottom: 10px; }
 .memorial-form .gender-choice label, .kin-shortcuts button {
   display:flex; align-items:center; justify-content:center; gap:8px;

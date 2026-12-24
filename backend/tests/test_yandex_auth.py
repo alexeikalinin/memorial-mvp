@@ -246,3 +246,29 @@ def test_mobile_requires_browser_cookie_and_handles_cancel(client, monkeypatch):
         'attempt': [api.challenge(verifier)], 'yandex_error': ['cancelled']}
     assert 'yandex_error=expired' in complete(client, state).headers['location']
     assert not calls
+
+
+@pytest.mark.parametrize('mobile', [False, True])
+def test_yandex_first_private_page(client, monkeypatch, mobile):
+    provider(monkeypatch)
+
+    def login():
+        state, verifier = (mobile_start if mobile else start)(client)
+        redirect = urlparse(complete(client, state).headers['location'])
+        ticket = parse_qs(redirect.query if mobile else redirect.fragment)['yandex_code'][0]
+        result = client.post('/api/v1/auth/yandex/exchange', json={'code': ticket, 'verifier': verifier})
+        assert result.status_code == 200
+        return {'Authorization': 'Bearer ' + result.json()['access_token']}
+
+    headers = login()
+    album = '/api/v1/memorials/?personal=true'
+    assert client.get(album, headers=headers).json() == []
+    created = client.post('/api/v1/memorials/', headers=headers,
+                          json={'name': 'Synthetic first page', 'birth_date': '2000-02-29T00:00:00'})
+    assert created.status_code in (200, 201)
+    page = created.json()
+    assert page['is_public'] is False
+    assert page['birth_date'].startswith('2000-02-29')
+    assert client.get(f"/api/v1/memorials/{page['id']}").status_code in (401, 403, 404)
+    pages = client.get(album, headers=login()).json()
+    assert [(row['id'], row['current_user_role']) for row in pages] == [(page['id'], 'owner')]

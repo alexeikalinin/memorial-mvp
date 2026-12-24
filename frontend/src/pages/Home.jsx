@@ -1,3 +1,4 @@
+import {KinShortcut} from './Kin'
 import {memorialName,matchesMemorial} from '../utils/memorialName'
 import FamilyNotifications from '../components/FamilyNotifications'
 import BrandVisual from '../components/BrandVisual'
@@ -187,6 +188,7 @@ function Home() {
 
       <FamilyNotifications />
       <div id="home-memorials-panel" className="home-content">
+          <KinShortcut/>
           <div className="section-header">
             <h2 className="section-title">{t('home.section_title')}</h2>
             {!loading && !loadFailed && nonDemoMemorials.length > 0 && (

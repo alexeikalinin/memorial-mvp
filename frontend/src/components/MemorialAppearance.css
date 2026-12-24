@@ -127,14 +127,6 @@
   .decor-sample .appearance-candle-sprite:only-child { max-width: 60px; }
 }
 
-.appearance-flower-sprite.fresh-flowers {
-  background-image:url('/memorial-appearance/atlases/fresh.webp');
-  background-size:300% 100%;
-  transform:scale(.88);
-  filter:drop-shadow(0 2px 2px #30220f22);
-}
-.cover-tributes .fresh-flowers { transform:scale(.96) }
-.cover-tributes .appearance-art-button:has(.fresh-flowers) + button {margin-left:-7px}
 .appearance-candle-sprite .appearance-sprite-flame {
   width:14%; height:24%; pointer-events:none; animation:none;
   transform:translate(-50%,-96%); filter:none;

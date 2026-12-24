@@ -417,7 +417,7 @@ export default {
     subtitle: 'Сохраните память о близком человеке навсегда',
     name_placeholder: 'Имя человека',
     description_placeholder: 'Краткое описание или биография',
-    gender_label: 'Пол *',
+    gender_label: 'Пол (необязательно)',
     gender_placeholder: 'Выберите пол',
     gender_hint: 'Используется, чтобы аватар отвечал в чате подходящим голосом',
     date_placeholder: 'дд.мм.гггг',

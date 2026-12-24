@@ -504,6 +504,7 @@ class HiddenConnectionsResponse(BaseModel):
 
 # Full bidirectional graph (ancestors + descendants + cross-family connections)
 class FullTreeNode(BaseModel):
+    restricted: bool = False
     is_card: bool = False
     is_living: bool = False
     can_convert: bool = False

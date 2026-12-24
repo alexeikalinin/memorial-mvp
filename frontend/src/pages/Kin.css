@@ -1,0 +1,23 @@
+.kin{width:min(100%,700px);margin:auto;padding:clamp(14px,4vw,36px) 14px 96px;overflow-wrap:anywhere;color:#f7ebdb}
+.kin h1{margin:18px 0 22px;font:500 clamp(32px,7vw,52px)/1.1 Georgia,serif}
+.kin h2{margin:20px 0 8px;font:500 26px/1.15 Georgia,serif}
+.kin nav,.kin-shortcut{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.kin section,.kin form,.kin label,.kin fieldset{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:14px;padding:0;margin:0;border:0}
+.kin section{background:#26221f;padding:clamp(14px,4vw,24px);border:1px solid #574a3c;border-radius:20px;margin-top:12px}
+.kin label{gap:7px;color:#eadac5;font-size:15px;line-height:1.4}
+.kin input,.kin select,.kin textarea,.kin button{font:inherit;color:#fff3df;background:#1a1715;border-radius:12px;min-height:46px;border:1px solid #786044;padding:10px 13px;max-width:100%;min-width:0;width:100%;font-size:16px}
+.kin textarea{min-height:90px}
+.kin button{cursor:pointer;background:#382e24;color:#ffda9d;font-weight:600;width:auto}
+.kin nav button{flex:auto}
+.kin button.primary,.kin button[aria-pressed=true]{background:#f4ce94;color:#211b16}
+.kin button:disabled{opacity:.55;cursor:default}
+.kin :focus-visible{outline:2px solid #ffd99b;outline-offset:2px}
+.kin a,.kin-shortcut a,.kin [role=status]{color:#f6cd8c}
+.kin [role=alert]{color:#ffb3a4}
+.kin img{width:min(100%,220px);margin:auto;border-radius:12px}
+.kin strong{font-size:19px}
+.kin blockquote,.kin p{margin:0;line-height:1.55;color:#d9cbb9;white-space:pre-wrap}
+.kin blockquote{border-left:2px solid #bd9961;padding-left:12px}
+.kin-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));align-items:end;gap:12px}
+.kin label.kin-check{display:flex;align-items:center;gap:12px}
+.kin input[type=checkbox]{width:22px;flex:none;accent-color:#f4ce94}

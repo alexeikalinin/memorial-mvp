@@ -427,6 +427,15 @@ async def update_memorial(
     memorial = require_memorial_access(memorial_id, current_user, db, min_role=UserRole.EDITOR)
     
     update_data = memorial_update.dict(exclude_unset=True)
+    from app.api.kin import Directory, invalidate
+    if "is_public" in update_data and update_data["is_public"] != memorial.is_public:
+        if current_user.id != memorial.owner_id:
+            raise HTTPException(403, "Only the owner can change visibility")
+        db.query(Directory).filter_by(mid=memorial_id).delete()
+        invalidate(db, memorial_id)
+    if "death_date" in update_data and not update_data["death_date"]:
+        if db.query(Directory).filter_by(mid=memorial_id, mode="search").delete():
+            invalidate(db, memorial_id)
     appearance = update_data.get("appearance_settings")
     if appearance is not None:
         # Older clients replace the decoration object without sending theme fields.

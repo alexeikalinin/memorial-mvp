@@ -338,6 +338,12 @@ async def create_relationship(memorial_id: int, relationship: FamilyRelationship
     if memorial.owner_id != related.owner_id and not (actual_owner(memorial, current_user) and actual_owner(related, current_user)):
         if not actual_owner(memorial, current_user):
             raise HTTPException(403, "Ask the owner of this page to send a family link request")
+        from app.api.kin import Proposal, blocked
+        if (related.id,) in blocked(db, current_user.id).all():
+            raise HTTPException(404, "Page unavailable")
+        low, high = sorted((memorial_id, related.id))
+        if db.query(Proposal).filter_by(pending=f"pair:{low}:{high}").first():
+            raise HTTPException(409, "A request for this pair is already pending")
         pending = db.query(FamilyLinkRequest).filter(FamilyLinkRequest.status == "pending", or_(
             and_(FamilyLinkRequest.memorial_id == memorial_id, FamilyLinkRequest.related_memorial_id == related.id),
             and_(FamilyLinkRequest.memorial_id == related.id, FamilyLinkRequest.related_memorial_id == memorial_id)
@@ -459,7 +465,10 @@ async def delete_relationship(
         if reverse:
             db.delete(reverse)
     
+    from app.api.kin import Proposal
     low, high = sorted((relationship.memorial_id, relationship.related_memorial_id))
+    db.query(Proposal).filter(Proposal.linked.is_(True), Proposal.source.in_([low, high]),
+        Proposal.target.in_([low, high])).update({"linked":False})
     db.delete(relationship)
     db.flush()
     remaining = db.query(FamilyRelationship).filter(or_(
@@ -744,6 +753,8 @@ async def get_full_family_tree(
                     label=rel.custom_label if rel.relationship_type.value == 'custom' else None,
                 ))
 
+    from app.api.kin import add_private_leaves
+    add_private_leaves(db, current_user, nodes, edges)
     return FullFamilyTreeResponse(nodes=nodes, edges=edges, root_id=memorial_id)
 
 

@@ -1,3 +1,4 @@
+import {KinEntry} from './pages/Kin'
 import OAuthCallback from './pages/OAuthCallback'
 import GoogleWebAuthStart from './pages/GoogleWebAuthStart'
 import YandexAuthCallback from './pages/YandexAuthCallback'
@@ -38,6 +39,7 @@ function App() {
         <Layout>
           <Routes>
             {/* Публичные маршруты */}
+            <Route path="/kin" element={<KinEntry />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/auth/google/start" element={<GoogleWebAuthStart />} />

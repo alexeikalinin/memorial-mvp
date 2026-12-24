@@ -66,11 +66,11 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
   useEffect(() => {
     let active = true
     setSelectedEditable({ id: null, allowed: false })
-    if (Number(sourceId) > 0 && sid(sourceId) !== sid(memorialId)) memorialsAPI.get(sourceId).then(res => {
+    if (!selectedNode?.restricted && Number(sourceId) > 0 && sid(sourceId) !== sid(memorialId)) memorialsAPI.get(sourceId).then(res => {
       if (active) setSelectedEditable({ id: sid(sourceId), allowed: ['owner', 'editor'].includes(res.data?.current_user_role) })
     }).catch(() => {})
     return () => { active = false }
-  }, [sourceId, memorialId])
+  }, [sourceId, memorialId, selectedNode?.restricted])
   useEffect(() => {
     if (!showAddForm || flowMode !== 'existing') return
     let active = true
@@ -372,7 +372,10 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
       <div className="tree-header">
         <h2>{t('family.title')}</h2>
       </div>
-      {/* Add form (editor/owner only) */}
+      {!treeFullscreen && <div className="kin-shortcut">
+        <button type="button" className="btn btn-secondary" onClick={()=>navigate('/kin?source='+memorialId)}>{text('Поиск родных','Find relatives')}</button>
+        <button type="button" className="btn btn-secondary" onClick={()=>navigate('/kin?source='+memorialId+'&tab=requests')}>{text('Заявки','Requests')}</button>
+      </div>}
       {flowError && <div className="ft-flow-error" role="alert">{flowError}{createdPerson && <span> {text('Страница уже создана. Повторите сохранение связи или откройте её:', 'The page has been created. Retry saving the relationship or open it:')} <button type="button" onClick={() => navigate(`/memorials/${createdPerson.id}`)}>{createdPerson.name}</button></span>}</div>}
       {flowNotice && <p className="ft-flow-notice" role="status">{flowNotice}</p>}
       {siblingParentSuggestions.length > 0 && <section className="ft-request-inbox" role="status"><h3>{text('Связать с теми же родителями?', 'Connect to the same parents?')}</h3>{siblingParentSuggestions.map(proposal => <div key={`${proposal.childId}:${proposal.parent.memorial_id}`}><p>{proposal.parent.name} — {text('также', 'also')} {kinshipName('parent', proposal.parent, lang).toLowerCase()} {proposal.childName}?</p><button type="button" className="btn btn-primary" disabled={submitting} onClick={() => connectSiblingParent(proposal)}>{text('Да, связать', 'Yes, connect')}</button></div>)}<button type="button" className="btn" disabled={submitting} onClick={() => setSiblingParentSuggestions([])}>{text('Пропустить', 'Skip')}</button></section>}
@@ -390,6 +393,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
           <div className="form-group"><label htmlFor="ft-relation">{text('1. Кого добавляем?', '1. Who are you adding?')}</label><RelationshipTypeSelect id="ft-relation" disabled={submitting} type={formData.relationship_type} gender={relationGender} onChange={o=>{setFormData(f=>({...f,relationship_type:o.type}));setRelationGender(o.gender||'')}}/></div>
           <h4>{text('2. Как добавить?', '2. How to add?')}</h4>
           <div className="ft-flow-modes">
+            {sourceId>0&&<button type="button" onClick={()=>navigate('/kin?source='+sourceId)}>{text('Поиск родных · имя или код','Find relatives · name or code')}</button>}
             {selectedNode?.can_add_card && <button type="button" disabled={submitting || !!createdPerson} aria-pressed={flowMode === 'card'} onClick={()=>{setFlowMode('card');setFlowError('')}}>{text('Карточка · бесплатно','Free card')}</button>}
             {!selectedNode?.is_card && <><button type="button" disabled={submitting || !!createdPerson} aria-pressed={flowMode === 'existing'} onClick={() => { setFlowMode('existing'); setFlowError('') }}>{text('Найти страницу', 'Find a page')}</button>
             <button type="button" disabled={submitting || !!createdPerson} aria-pressed={flowMode === 'new'} onClick={() => { setNewPerson(person => ({ ...person, name: person.name || searchQuery.trim() })); setFlowMode('new'); setFlowError('') }}>{text('Новый мемориал', 'New memorial')}</button></>}
@@ -433,7 +437,7 @@ export default function FamilyTree({ memorialId, canEdit = false, refreshKey }) 
         if (id) await showPath(id)
         else { selectPerson(memorialId); await loadData({background:true}) }
       }} onConvert={id=>navigate(`/memorials/${id}?tab=family`)} onExpand={expandBranch} key={memorialId} graph={graphData} selected={sourceId} labels={relLabels}
-        onSelect={selectPerson} onOpen={() => navigate(`/memorials/${sourceId}?tab=media`)}
+        onSelect={selectPerson} onOpen={selectedNode?.restricted ? null : () => navigate(`/memorials/${sourceId}?tab=media`)}
         onAdd={sourceCanEdit && !showAddForm ? beginLink : null}
         fullscreen={treeFullscreen} onFullscreen={toggleTreeFullscreen}
         startExpanded={graphData.nodes.length <= 32} oakRows={savedLayout?.oakRows}

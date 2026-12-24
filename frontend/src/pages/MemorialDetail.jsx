@@ -677,6 +677,10 @@ function MemorialDetail() {
       {showAccessPanel && (
         <MemorialDialog className="memorial-access" title={t('detail.access_title')}
           closeLabel={lang === 'ru' ? 'Закрыть' : 'Close'} onClose={() => setShowAccessPanel(false)}>
+            {isActualOwner && <div className="kin-shortcut">
+              <button type="button" className="btn btn-secondary" onClick={()=>navigate('/kin?tab=settings&source='+id)}>{lang==='ru'?'Поиск родных · видимость и код':'Find relatives · visibility and code'}</button>
+              <button type="button" className="btn btn-secondary" onClick={()=>navigate('/kin?tab=requests&source='+id)}>{lang==='ru'?'Заявки семей':'Family requests'}</button>
+            </div>}
             {user?.is_service_owner && <section className="invite-form">
               <h4>{lang === 'ru' ? 'Администраторы сервиса' : 'Service administrators'}</h4>
               <p>{lang === 'ru' ? 'Администратор получает доступ ко всем мемориалам и функциям без тарифных лимитов. Только вы можете назначать и снимать эти права. Получатель должен зарегистрироваться и подтвердить почту.' : 'Administrators can access all memorials and features without plan limits. Only you can grant or revoke these rights. Recipients must register and verify their email.'}</p>
