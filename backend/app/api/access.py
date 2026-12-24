@@ -297,7 +297,7 @@ async def request_access(
     if not memorial:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=tr(lang, "memorial_not_found"))
 
-    from app.api.kin import blocked, configuration
+    from app.api.kin import blocked, configuration, Privacy
     policy = configuration(db, memorial)
     # Existing members may still request a role upgrade. Discovery codes must
     # be presented through /kin/requests, never bypassed via a numeric URL.
@@ -309,7 +309,8 @@ async def request_access(
         .filter(MemorialAccess.memorial_id == memorial_id, MemorialAccess.user_id == current_user.id)
         .first()
     )
-    if policy and not memorial.is_public and not existing_access:
+    prefs = db.get(Privacy, memorial_id)
+    if (prefs and not prefs.allow_access) or (not prefs and policy and not memorial.is_public and not existing_access):
         raise HTTPException(404, tr(lang, "memorial_not_found"))
     if existing_access and (existing_access.role != UserRole.VIEWER or data.requested_role != "editor"):
         raise HTTPException(
@@ -588,6 +589,11 @@ def respond_ownership_transfer(transfer_id: int, data: OwnershipDecision,
         from app.api.kin import Directory, Proposal
         db.query(Directory).filter_by(mid=m.id).delete()
         db.query(Proposal).filter((Proposal.target==m.id)|(Proposal.source==m.id)).delete(synchronize_session=False)
+        # Authored content of the transferred archive follows ownership.
+        from app.services.account_erasure import StoryAuthor
+        from app.models import Memory
+        db.query(StoryAuthor).filter(StoryAuthor.user_id == req.from_user_id,
+            StoryAuthor.memory_id.in_(db.query(Memory.id).filter_by(memorial_id=m.id))).delete(synchronize_session=False)
         m.owner_id = req.to_user_id
         db.query(FamilyLinkRequest).filter(FamilyLinkRequest.status == "pending",
             (FamilyLinkRequest.memorial_id == m.id) | (FamilyLinkRequest.related_memorial_id == m.id)).update({"status": "cancelled"}, synchronize_session=False)

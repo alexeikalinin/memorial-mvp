@@ -288,6 +288,8 @@ class PublicMemorySubmit(BaseModel):
 
 
 class MemorialDetailResponse(MemorialResponse):
+    allow_access: bool = True
+    allow_memories: bool = True
     """Мемориал с медиа и воспоминаниями."""
     media: List[MediaResponse] = []
     memories: List[MemoryResponse] = []

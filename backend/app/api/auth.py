@@ -6,6 +6,10 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 
+from fastapi import BackgroundTasks
+from pydantic import BaseModel
+from app.auth import get_optional_authenticated_user
+from app.services import account_erasure
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
@@ -212,3 +216,22 @@ def confirm_password_reset(
     user.tokens_invalid_before = now
     db.commit()
     return {"message": tr(lang, "password_updated_success")}
+
+
+class ConfirmDeletion(BaseModel):
+    email: str
+    confirmation: str
+
+
+@router.post("/me/delete")
+@limiter.limit("3/minute")
+def delete_my_account(request: Request, data: ConfirmDeletion, background: BackgroundTasks,
+                      user=Depends(get_optional_authenticated_user), db: Session = Depends(get_db)):
+    if not user:
+        raise HTTPException(401, "Войдите в аккаунт")
+    account = db.query(User).filter_by(id=user.id).with_for_update().populate_existing().first()
+    if not account or data.email.strip().lower() != account.email.lower() or data.confirmation.strip() != "УДАЛИТЬ":
+        raise HTTPException(422, "Введите почту своего аккаунта и слово УДАЛИТЬ")
+    mids, job_id = account_erasure.wipe(db, account)
+    background.add_task(account_erasure.run_cleanup, job_id)
+    return {"deleted": True, "memorial_ids": mids}

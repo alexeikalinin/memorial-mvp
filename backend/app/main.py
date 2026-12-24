@@ -22,7 +22,7 @@ with engine.begin() as connection:
     Base.metadata.create_all(bind=connection)
     if connection.dialect.name == "postgresql":
         from sqlalchemy import text as ddl
-        for table in ("story_drafts", "story_recordings", "relative_cards", "relative_card_links", "kin_directory", "kin_proposals"):
+        for table in ("story_drafts", "story_recordings", "relative_cards", "relative_card_links", "kin_directory", "kin_proposals", "memorial_privacy", "story_authors", "account_cleanup"):
             connection.execute(ddl(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
             connection.execute(ddl(f"REVOKE ALL ON TABLE {table} FROM PUBLIC"))
 from app.yandex_auth_models import protect_yandex_tables
@@ -300,3 +300,14 @@ async def root():
 
 
 app.include_router(signs.router)
+
+@app.on_event("startup")
+async def start_erasure_worker():
+    import asyncio
+    from app.services.account_erasure import retry_cleanup
+    app.state.erasure_worker = asyncio.create_task(retry_cleanup())
+
+
+@app.on_event("shutdown")
+async def stop_erasure_worker():
+    app.state.erasure_worker.cancel()

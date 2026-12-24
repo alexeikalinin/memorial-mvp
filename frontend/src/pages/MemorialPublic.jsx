@@ -253,7 +253,7 @@ function PublicPage() {
               <DemoTutorial step={3} type="hint" onNext={advanceTutorial} onSkip={skipTutorial} />
             )}
             <AvatarChat
-                onAddMemory={memorial.is_public ? () => selectSection('add') : undefined}
+                onAddMemory={memorial.is_public && memorial.allow_memories!==false ? () => selectSection('add') : undefined}
                 textOnly
                 disabled={chatLimitReached}
                 memorialId={id}
@@ -267,13 +267,13 @@ function PublicPage() {
 
         {activeSection === 'memories' && (
           <div className="public-memories">
-            {memorial.is_public && <button className="btn-share-memory" onClick={() => selectSection('add')}>+ {t('memoryList.add_memory')}</button>}
+            {memorial.is_public && memorial.allow_memories!==false && <button className="btn-share-memory" onClick={() => selectSection('add')}>+ {t('memoryList.add_memory')}</button>}
             {(tutorialStep === 4 || tutorialStep === 5) && (
               <DemoTutorial step={tutorialStep} type="hint" onNext={advanceTutorial} onSkip={skipTutorial} />
             )}
             {!user ? (
               <div className="public-memory-invitation">
-                <p>{lang === 'en' ? 'Sign in to read memories. You can share your own story without an account.' : 'Чтобы прочитать воспоминания, войдите в аккаунт. Свою историю можно добавить без регистрации.'}</p>
+                <p>{lang === 'en' ? 'Sign in to read memories.' : 'Чтобы прочитать воспоминания, войдите в аккаунт.'}</p>
                 <Link className="btn btn-primary" to={`/login?next=${encodeURIComponent('/m/' + id + '#memories')}`}>{t('public.signin')}</Link>
               </div>
             ) : memories.length === 0 ? (
@@ -301,7 +301,7 @@ function PublicPage() {
           </div>
         )}
 
-        {activeSection === 'add' && memorial.is_public && (
+        {activeSection === 'add' && memorial.is_public && memorial.allow_memories!==false && (
               <div className="public-submit-memory">
                 {memSubmitted ? (
                   <div className="mem-submitted-msg">
@@ -376,7 +376,7 @@ function PublicPage() {
       {sharing && memorial.is_public && <MemorialShare memorial={memorial} onClose={() => setSharing(false)} />}
 
       {/* ── Request Access (для авторизованных без доступа) ── */}
-      {user && (!memorial.current_user_role || memorial.current_user_role === 'viewer') && (
+      {user && memorial.allow_access!==false && (!memorial.current_user_role || memorial.current_user_role === 'viewer') && (
         <div className="public-request-access">
           {requestSent ? (
             <p className="request-access-sent">✓ {t('public.access_request_sent')}</p>

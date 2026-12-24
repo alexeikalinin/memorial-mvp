@@ -1,3 +1,4 @@
+import DeleteAccount from './DeleteAccount'
 import CreateMemorialTutorial from './CreateMemorialTutorial'
 import GoogleAuthButton from './GoogleAuthButton'
 import YandexAuthButton from './YandexAuthButton'
@@ -11,6 +12,7 @@ import BrandVisual from './BrandVisual'
 import './Layout.css'
 
 function Layout({ children }) {
+  const [deleting,setDeleting]=useState(false)
   const [cinema, setCinema] = useState(false)
   const [exportBusy, setExportBusy] = useState(false)
   const [exportError, setExportError] = useState('')
@@ -105,9 +107,12 @@ function Layout({ children }) {
                   account.current.open = false
                   setCinema(true)
                 }}>{lang === 'en' ? 'Family cinema' : 'Семейное кино'}</button>
+                <Link to="/kin?tab=requests" onClick={()=>{account.current.open=false}}>{lang==='en'?'Request center':'Центр обращений'}</Link>
+                <Link to="/kin?tab=settings" onClick={()=>{account.current.open=false}}>{lang==='en'?'Privacy':'Приватность'}</Link>
                 <GoogleAuthButton link from={location.pathname + location.search} />
                 <YandexAuthButton link from={location.pathname + location.search} />
                 <button type="button" className="nav-logout" disabled={exportBusy} onClick={downloadArchive}>{exportBusy ? (lang === 'en' ? 'Preparing archive…' : 'Подготовка архива…') : (lang === 'en' ? 'Download archive' : 'Скачать архив')}</button>
+                <button className="nav-logout" type="button" onClick={()=>{account.current.open=false;setDeleting(true)}}>{lang==='en'?'Delete account':'Удалить аккаунт'}</button>
                 <span className="nav-user" title={user.email || user.username}>
                   {user.email || user.username}
                 </span>
@@ -120,6 +125,7 @@ function Layout({ children }) {
           </nav>
         </div>
       </header>
+      {user&&deleting&&<DeleteAccount user={user} en={lang==="en"} onClose={()=>setDeleting(false)} onDeleted={()=>{setDeleting(false);handleLogout()}}/>}
       {user && cinema && <CreateMemorialTutorial replay onClose={() => setCinema(false)} />}
       <VerificationBanner />
       {exportError && <p role="alert">{exportError}</p>}

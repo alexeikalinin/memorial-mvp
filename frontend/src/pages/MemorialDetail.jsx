@@ -671,15 +671,15 @@ function MemorialDetail() {
 
       {sharing && (memorial.is_public || isOwner) && (
         <MemorialShare key={id} memorial={memorial} onClose={() => setSharing(false)}
-          onInvite={isOwner ? openInviteModal : undefined} onAccess={isOwner ? openAccessPanel : undefined} />
+          onAccess={isOwner ? ()=>navigate('/kin?tab=settings&source='+id) : undefined} />
       )}
 
       {showAccessPanel && (
         <MemorialDialog className="memorial-access" title={t('detail.access_title')}
           closeLabel={lang === 'ru' ? 'Закрыть' : 'Close'} onClose={() => setShowAccessPanel(false)}>
             {isActualOwner && <div className="kin-shortcut">
-              <button type="button" className="btn btn-secondary" onClick={()=>navigate('/kin?tab=settings&source='+id)}>{lang==='ru'?'Найти мемориал · видимость и код':'Find a memorial · visibility and code'}</button>
-              <button type="button" className="btn btn-secondary" onClick={()=>navigate('/kin?tab=requests&source='+id)}>{lang==='ru'?'Заявки семей':'Family requests'}</button>
+              <button type="button" className="btn btn-secondary" onClick={()=>navigate('/kin?tab=settings&source='+id)}>{lang==='ru'?'Приватность':'Find a memorial · visibility and code'}</button>
+              <button type="button" className="btn btn-secondary" onClick={()=>navigate('/kin?tab=requests&source='+id)}>{lang==='ru'?'Центр обращений':'Family requests'}</button>
             </div>}
             {user?.is_service_owner && <section className="invite-form">
               <h4>{lang === 'ru' ? 'Администраторы сервиса' : 'Service administrators'}</h4>

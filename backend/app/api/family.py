@@ -345,7 +345,10 @@ async def create_relationship(memorial_id: int, relationship: FamilyRelationship
     if memorial.owner_id != related.owner_id and not (actual_owner(memorial, current_user) and actual_owner(related, current_user)):
         if not actual_owner(memorial, current_user):
             raise HTTPException(403, "Ask the owner of this page to send a family link request")
-        from app.api.kin import Proposal, blocked
+        from app.api.kin import Proposal, blocked, Privacy
+        prefs = db.get(Privacy, related.id)
+        if prefs and not prefs.allow_family:
+            raise HTTPException(403, "Владелец отключил запросы родства")
         if (related.id,) in blocked(db, current_user.id).all():
             raise HTTPException(404, "Page unavailable")
         low, high = sorted((memorial_id, related.id))

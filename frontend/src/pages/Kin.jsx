@@ -1,18 +1,12 @@
 import {useEffect, useState} from 'react'
 import {Link, Navigate, useLocation, useSearchParams} from 'react-router-dom'
-import api, {memorialsAPI, familyAPI} from '../api/client'
+import api, {memorialsAPI, familyAPI, accessAPI} from '../api/client'
 import {useLanguage} from '../contexts/LanguageContext'
 import {useAuth} from '../context/AuthContext'
 import './Kin.css'
 
 const relation = {sibling:['Брат или сестра','Sibling'],parent:['Родитель','Parent'],child:['Сын или дочь','Child'],spouse:['Супруг или супруга','Spouse']}
 const permission = {viewer:['Просмотр','View'],editor:['Редактирование','Edit']}
-const modes = {
-  private:['Закрытая · только по приглашению','Private · invitation only'],
-  code:['По коду · имя и форма заявки','By code · name and request form'],
-  search:['В поиске · имя, прежняя фамилия, годы жизни и город','Searchable · name, former surname, years and town'],
-  public:['Публичная · материалы открыты всем','Public · anyone can view content']
-}
 function choices(values, t) {
   return Object.entries(values).map(([key,names])=><option key={key} value={key}>{t(...names)}</option>)
 }
@@ -32,7 +26,7 @@ export function KinShortcut(){
   const {lang}=useLanguage()
   const [count,setCount]=useState(0)
   useEffect(()=>{
-    api.get('/kin/requests').then(({data})=>setCount(data.filter(r=>r.incoming&&r.status==='pending').length)).catch(()=>{})
+    api.get('/kin/center').then(({data})=>setCount(data.filter(r=>r.incoming).length)).catch(()=>{})
   },[])
   return <div className="kin-shortcut"><Link className="btn btn-secondary" to="/kin">{lang==='en'?'Find a memorial':'Найти мемориал'}</Link>
     {count>0 && <Link to="/kin?tab=requests">{lang==='en'?'Incoming requests':'Входящие заявки'} · {count}</Link>}</div>
@@ -43,13 +37,19 @@ function Kin(){
   const t=(ru,en)=>lang==='en'?en:ru
   const [params]=useSearchParams()
   const [tab,setTab]=useState(params.get('tab')||'find')
+  useEffect(()=>setTab(params.get('tab')||'find'),[params])
   const [pages,setPages]=useState([])
   const [source,setSource]=useState(params.get('source')||'')
   const [requests,setRequests]=useState([])
   const [busy,setBusy]=useState(false)
   const [notice,setNotice]=useState('')
   const [error,setError]=useState('')
-  const refresh=()=>api.get('/kin/requests').then(r=>setRequests(r.data))
+  const [others,setOthers]=useState([])
+  const refresh=async()=>{
+    const [r,c]=await Promise.all([api.get('/kin/requests'),api.get('/kin/center')])
+    setRequests(r.data)
+    setOthers(c.data.filter(i=>i.kind!=='kin'&&i.incoming))
+  }
   useEffect(()=>{
     Promise.all([refresh(),memorialsAPI.list(null,true).then(({data})=>{
       const mine=data.filter(m=>m.current_user_role==='owner')
@@ -66,8 +66,8 @@ function Kin(){
       setError(typeof reason==='string'?reason:t('Не удалось выполнить действие. Попробуйте ещё раз.','Could not complete this action. Please retry.'))
     }finally{setBusy(false)}
   }
-  const tabs={find:t('Найти','Find'),requests:t('Заявки','Requests'),settings:t('Видимость','Visibility')}
-  const count=requests.filter(r=>r.incoming&&r.status==='pending').length
+  const tabs={find:t('Найти','Find'),requests:t('Обращения','Requests'),settings:t('Приватность','Privacy')}
+  const count=others.length+requests.filter(r=>r.incoming&&r.status==='pending').length
   const selectPage=pages.length>0 && <label>{t('Мой мемориал','My memorial')}
     <select value={source} onChange={e=>{setSource(e.target.value);setNotice('');setError('')}}>
       {pages.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
@@ -82,7 +82,7 @@ function Kin(){
     {error&&<p role="alert">{error}</p>}
     <fieldset disabled={busy}>
       {tab==='find'?<Find {...props}/>:tab==='settings'?<Visibility {...props} key={source}/>:
-        <Inbox {...props} requests={requests}/>}
+        <Inbox {...props} requests={requests} others={others}/>}
     </fieldset>
   </main>
 }
@@ -105,10 +105,12 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
   function search(target){
     run(async()=>{
       reset()
+      const link=codeMode&&query.trim().match(/^https:\/\/vspomin\.ai\/(?:app\/)?m\/(\d+)\/?(?:#.*)?$/i)
+      if(link){window.location.assign(import.meta.env.BASE_URL+'m/'+link[1]);return}
       const {data}=codeMode?await api.post('/kin/resolve',{code:query.trim()}):
         await api.get('/kin/search',{params:{q:query.trim(),...years,town,target}})
       setRows(data)
-      if(target&&data.length===1){setPerson(data[0]);setRole(data[0].owned||params.has("source")?"":"viewer")}
+      if(target&&data.length===1){setPerson(data[0]);setRole(data[0].allow_access===false||data[0].owned||params.has("source")?"":"viewer")}
     })
   }
   useEffect(()=>{if(hash||params.get('q'))search(params.get('target')||undefined)},[])
@@ -153,7 +155,7 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
       </form>
     </section>}
     {rows && !person && <section>
-      {!rows.length?<p>{t('Совпадений нет. Проверьте написание или попросите у семьи код.','No matches. Check spelling or ask the family for a code.')}</p>:
+      {!rows.length?<p>{t('Совпадений нет. Проверьте написание или попросите у семьи ссылку.','No matches. Check spelling or ask the family for a link.')}</p>:
         rows.map(m=><button key={m.id} onClick={()=>{setPerson(m);setStory('');setWriting(false);window.scrollTo(0,0);setKind('');setRole('');setMessage('')}}>{summary(m)} ›</button>)}
       {source&&<Link to={'/memorials/'+source+'?tab=family'}>{t('Вернуться в дерево и добавить личную карточку','Return to your tree to add a private card')}</Link>}
     </section>}
@@ -161,7 +163,7 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
       <button onClick={()=>setPerson(null)}>← {t('К результатам','Results')}</button>
       <h2>{summary(person)}</h2>
       {(person.is_public||person.owned)&&<Link to={(person.owned?'/memorials/':'/m/')+person.id}>{t('Открыть страницу','Open page')}</Link>}
-      {!person.owned&&!codeMode&&<>
+      {!person.owned&&!codeMode&&person.allow_memories!==false&&<>
         <button aria-expanded={writing} onClick={()=>setWriting(!writing)}>{t('Поделиться воспоминанием','Share a memory')}</button>
         {writing&&<form onSubmit={e=>{e.preventDefault();run(async()=>{
           await api.post('/kin/'+person.id+'/memory',{content:story.trim()})
@@ -173,14 +175,15 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
           <button className="primary" disabled={!story.trim()}>{t('Отправить на проверку','Submit for review')}</button>
         </form>}
       </>}
-      {!writing&&<>
+      {!writing&&(person.owned||person.allow_access!==false||(source&&person.allow_family!==false))&&<>
+      {person.allow_family!==false&&<>
       {selectPage&&<p>{t('Выберите свой мемориал, только если хотите связать две страницы.','Choose your own memorial only if you want to link two pages.')}</p>}
       {selectPage}
       {source&&Number(source)!==person.id&&<label>{t('Кем приходится найденный человек выбранному родственнику?','How is this person related to the selected person?')}
-        <select value={kind} onChange={e=>setKind(e.target.value)}><option value="">{t('Не связывать страницы','Do not link')}</option>{choices(relation,t)}</select></label>}
+        <select value={kind} onChange={e=>setKind(e.target.value)}><option value="">{t('Не связывать страницы','Do not link')}</option>{choices(relation,t)}</select></label>}</>}
       {!person.owned&&<>
-        <label>{t('Запросить доступ','Request access')}<select value={role} onChange={e=>setRole(e.target.value)}>
-          <option value="">{t('Без доступа','No access')}</option>{choices({viewer:permission.viewer},t)}</select></label>
+        {person.allow_access!==false&&<label>{t('Запросить доступ','Request access')}<select value={role} onChange={e=>setRole(e.target.value)}>
+          <option value="">{t('Без доступа','No access')}</option>{choices({viewer:permission.viewer},t)}</select></label>}
         <label>{t('Сообщение семье','Message to the family')}{kind?' *':''}<textarea required={!!kind} placeholder={t('Как вы связаны с этим человеком?','How do you know this person?')} maxLength={500} value={message} onChange={e=>setMessage(e.target.value)}/></label>
         <p>{t('Семья увидит ваше имя и сообщение. При запросе родства она также увидит имя на выбранной странице. Доступ к материалам подтверждается отдельно.','The family sees your name and message. Linking also shares the selected page name. Access to content requires separate approval.')}</p>
       </>}
@@ -192,42 +195,79 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
 
 function Visibility({t,source,selectPage,run,setNotice,setError}){
   const [settings,set]=useState(null)
-  const path='/kin/'+source+'/settings'
+  const path='/kin/'+source+'/privacy'
   useEffect(()=>{
     if(!source)return
     let active=true
-    api.get(path).then(r=>{if(active)set(r.data)}).catch(()=>{if(active)setError(t('Настройки доступны владельцу страницы','Only the owner can change visibility'))})
+    api.get(path).then(r=>{if(active)set(r.data)}).catch(()=>{if(active)setError(t('Не удалось загрузить настройки','Could not load settings'))})
     return ()=>{active=false}
   },[source])
-  const save=rotate=>run(async()=>{
-    const {data}=await api.put(path,{mode:settings.mode,town:settings.town,rotate})
-    set(data);setNotice(t('Настройки сохранены','Settings saved'))
-  })
-  return <section>{selectPage||<Link to="/memorials/new">{t('Создать мемориал','Create a page')}</Link>}
+  const fields=[
+    ['is_public',t('Открыть страницу всем по ссылке и QR','Anyone with the link or QR can view')],
+    ['listed',t('Показывать в поиске','Show in search')],
+    ['allow_access',t('Принимать запросы на просмотр','Accept viewing requests')],
+    ['allow_family',t('Принимать запросы родства','Accept family links')],
+    ['allow_memories',t('Принимать воспоминания на проверку','Accept stories for review')]
+  ]
+  function change(key,value){set({...settings,[key]:value});setNotice('');setError('')}
+  return <section>{selectPage||<Link to="/memorials/new">{t('Создать мемориал','Create a memorial')}</Link>}
     {settings&&<>
-      <label>{t('Кто сможет найти страницу','Who can find this page')}
-        <select value={settings.mode} onChange={e=>{set({...settings,mode:e.target.value});setNotice('')}}>{choices(modes,t)}</select></label>
+      {fields.map(([key,label])=><label className="kin-check" key={key}>
+        <input type="checkbox" checked={settings[key]} onChange={e=>change(key,e.target.checked)}/>{label}
+      </label>)}
+      <p>{settings.is_public?t('Страница доступна без входа.','Anyone can read this page.'):t('Страницу видят только владелец и те, кому он дал доступ.','Only the owner and members can view the memorial.')}</p>
+      {settings.listed&&<p>{t('В поиске видны имя, прежняя фамилия, годы жизни и город. Нужна дата ухода.','Search shows the name, former surname, years and town. A date of death is required.')}</p>}
       <label>{t('Город рождения','Birth town')}
-        <input value={settings.town} maxLength={100} onChange={e=>set({...settings,town:e.target.value})}/></label>
-      <p>{t('В поиске по имени участвуют страницы с датой ухода. Смена режима отменит ожидающие заявки из поиска.','Name search requires a date of death. Changing the mode cancels pending discovery requests.')}</p>
-      <button className="primary" onClick={()=>save(false)}>{t('Сохранить видимость','Save visibility')}</button>
-      {settings.mode==='code'&&settings.code&&<>
-        <img src={settings.qr} alt="QR"/><strong>{settings.code}</strong>
-        <p>{t('Код открывает форму заявки. При замене старый код и заявки по нему перестанут действовать.','A code opens the request form. Rotating it cancels pending requests and invalidates the old code.')}</p>
-        <button onClick={()=>run(async()=>{await navigator.clipboard.writeText(settings.link);setNotice(t('Ссылка скопирована','Link copied'))})}>{t('Скопировать ссылку','Copy link')}</button>
-        <button onClick={()=>{if(window.confirm(t('Заменить код и отменить ожидающие заявки?','Replace the code and cancel pending requests?')))save(true)}}>{t('Сменить код','Replace code')}</button>
-      </>}
+        <input value={settings.town} maxLength={100} onChange={e=>change('town',e.target.value)}/></label>
+      <p>{t('Права участников и ранее отправленные заявки сохранятся. Старый семейный код перестанет действовать.','Existing rights and pending requests remain. The old family code will stop working.')}</p>
+      <button className="primary" onClick={()=>run(async()=>{
+        const {data}=await api.put(path,settings)
+        set(data);setNotice(t('Настройки сохранены','Settings saved'));window.scrollTo(0,0)
+      })}>{t('Сохранить настройки','Save settings')}</button>
     </>}
   </section>
 }
 
-function Inbox({requests,...props}){
+function Pending({item,t,run,refresh,setNotice}){
+  const {kind,id,mid,title,detail,role,relationship}=item
+  const labels={access:t('Доступ','Access'),memory:t('Воспоминание','Memory'),family:t('Родство','Family link'),transfer:t('Передача владения','Ownership transfer')}
+  function decide(yes){
+    if(kind==='transfer'&&yes&&!window.confirm(t('Принять владение страницей?','Accept ownership?')))return
+    run(async()=>{
+      const decision=yes?'accept':'reject'
+      if(kind==='access')await (yes?accessAPI.approveRequest:accessAPI.rejectRequest)(mid,id)
+      if(kind==='memory')await (yes?memorialsAPI.approveMemory:memorialsAPI.rejectMemory)(mid,id)
+      if(kind==='family')await familyAPI.respondRequest(id,{decision})
+      if(kind==='transfer')await accessAPI.respondTransfer(id,{decision})
+      await refresh()
+      setNotice(t('Решение сохранено','Decision saved'))
+    })
+  }
+  return <section>
+    <strong>{labels[kind]} · {title}</strong>
+    {role&&<p>{t('Запрошено','Requested')} · {t(...permission[role])}</p>}
+    {relationship&&<p>{title} — {relation[relationship]?t(...relation[relationship]):relationship} {t('для','of')}</p>}
+    <blockquote>{detail}</blockquote>
+    <button className="primary" onClick={()=>decide(true)}>{kind==='memory'?t('Опубликовать','Publish'):kind==='transfer'?t('Принять владение','Accept ownership'):t('Подтвердить','Approve')}</button>
+    <button onClick={()=>decide(false)}>{t('Отклонить','Reject')}</button>
+  </section>
+}
+
+function Inbox({requests,others,...props}){
   const {t}=props
-  return [true,false].map(incoming=><div key={String(incoming)}>
-    <h2>{incoming?t('Входящие','Incoming'):t('Исходящие','Sent')}</h2>
-    {!requests.some(r=>r.incoming===incoming)&&<p>{t('Заявок пока нет','No requests yet')}</p>}
-    {requests.filter(r=>r.incoming===incoming).map(r=><Review key={r.id} r={r} {...props}/>)}
-  </div>)
+  const pending=requests.filter(r=>r.status==='pending')
+  const history=requests.filter(r=>r.status!=='pending')
+  return <>
+    <button onClick={()=>props.run(props.refresh)}>{t('Обновить','Refresh')}</button>
+    {[true,false].map(incoming=><div key={String(incoming)}>
+      <h2>{incoming?t('Входящие','Incoming'):t('Исходящие','Sent')}</h2>
+      {!pending.some(r=>r.incoming===incoming)&&!(incoming&&others.length)&&<p>{t('Заявок пока нет','No requests yet')}</p>}
+      {incoming&&others.map(item=><Pending key={item.kind+item.id} item={item} {...props}/>)}
+      {pending.filter(r=>r.incoming===incoming).map(r=><Review key={r.id} r={r} {...props}/>)}
+    </div>)}
+    {history.length>0&&<h2>{t('История запросов из поиска','Discovery history')}</h2>}
+    {history.map(r=><Review key={r.id} r={r} {...props}/>)}
+  </>
 }
 
 function Review({t,r,run,refresh,setNotice}){

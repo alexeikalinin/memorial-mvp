@@ -12,7 +12,7 @@ from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, or_, func, 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user
+from app.auth import get_current_user, get_optional_user
 from app.db import Base, get_db
 from app.limiter import limiter
 from app.models import (User, Memory, Memorial, MemorialAccess, MemorialAccessEvent, UserRole,
@@ -94,6 +94,131 @@ def configuration(db, page):
     return row if row and row.owner == page.owner_id else None
 
 
+class Privacy(Base):
+    __tablename__ = "memorial_privacy"
+    mid = Column(Integer, ForeignKey("memorials.id", ondelete="CASCADE"), primary_key=True)
+    listed = Column(Boolean, nullable=False)
+    allow_access = Column(Boolean, nullable=False)
+    allow_family = Column(Boolean, nullable=False)
+    allow_memories = Column(Boolean, nullable=False)
+
+
+class PrivacyInput(BaseModel):
+    is_public: bool
+    listed: bool
+    allow_access: bool
+    allow_family: bool
+    allow_memories: bool
+    town: str = Field("", max_length=100)
+
+
+def permissions(db, page):
+    pref = db.get(Privacy, page.id)
+    row = configuration(db, page)
+    mode = row.mode if row else "private"
+    listed = page.is_public or mode == "search"
+    discoverable = listed or mode == "code"
+    return dict(is_public=page.is_public, town=row.town if row else "",
+                listed=bool(page.death_date and (pref.listed if pref else listed)),
+                allow_access=pref.allow_access if pref else bool(discoverable or not row),
+                allow_family=pref.allow_family if pref else bool(discoverable),
+                allow_memories=pref.allow_memories if pref else bool(listed))
+
+
+def listing_filter():
+    return or_(Privacy.listed.is_(True), Privacy.mid.is_(None) &
+               or_(Memorial.is_public.is_(True), Directory.mode == "search"))
+
+
+@router.get("/{mid}/privacy")
+def read_privacy(mid: int, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    return permissions(db, owner_page(db, mid, user))
+
+
+@router.put("/{mid}/privacy")
+def save_privacy(mid: int, data: PrivacyInput, user=Depends(get_current_user), db: Session = Depends(get_db)):
+    page = owner_page(db, mid, user)
+    if data.listed and not page.death_date:
+        raise HTTPException(422, "Для поиска по имени укажите дату ухода")
+    row = db.get(Directory, mid)
+    if not row:
+        row = Directory(mid=mid)
+        db.add(row)
+    pref = db.get(Privacy, mid)
+    if not pref:
+        pref = Privacy(mid=mid)
+        db.add(pref)
+    for key in ("listed", "allow_access", "allow_family", "allow_memories"):
+        setattr(pref, key, getattr(data, key))
+    page.is_public = data.is_public
+    row.owner, row.town = page.owner_id, " ".join(data.town.split())
+    row.mode = "public" if data.is_public else "search" if data.listed else "private"
+    row.code = None
+    db.flush()
+    result = permissions(db, page)
+    db.commit()
+    return result
+
+
+@router.get("/{mid}/options")
+def options(mid: int, user=Depends(get_optional_user), db: Session = Depends(get_db)):
+    page = db.get(Memorial, mid)
+    if not page:
+        missing()
+    prefs = permissions(db, page)
+    if user and blocked(db, user.id).filter(Proposal.target == mid).first():
+        return dict(allow_access=False, allow_family=False, allow_memories=False)
+    return {key:prefs[key] for key in ("allow_access","allow_family","allow_memories")}
+
+
+@router.get("/{mid}/share")
+def shared_link(mid: int, user=Depends(get_optional_user), db: Session = Depends(get_db)):
+    from app.auth import require_memorial_access
+    from app.api.memorials import _build_public_memorial_url
+    require_memorial_access(mid, user, db, allow_public=True)
+    link = _build_public_memorial_url(mid)
+    stream = io.BytesIO()
+    qrcode.make(link).save(stream, format="PNG")
+    return dict(link=link, qr="data:image/png;base64," + base64.b64encode(stream.getvalue()).decode())
+
+
+@router.get("/center")
+def center(user=Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models import AccessRequest, AccessRequestStatus, OwnershipTransfer
+    uid = user.id
+    result = []
+    def add(kind, row, page, detail, incoming=True, **extra):
+        result.append(dict(kind=kind, id=row.id, mid=page.id, title=page.name,
+                           detail=detail, incoming=incoming, **extra))
+
+    for r in inbox(user, db):
+        if r["status"] == "pending":
+            result.append(dict(kind="kin", id=r["id"], mid=r["target"]["id"], title=r["target"]["name"],
+                               detail=" · ".join(filter(None,[r["sender"], r["message"]])),
+                               incoming=r["incoming"], role=r["role"], relationship=r["relationship_type"]))
+    for r, page, author in db.query(AccessRequest, Memorial, User).join(
+            Memorial, AccessRequest.memorial_id == Memorial.id).join(User, AccessRequest.user_id == User.id).filter(
+            AccessRequest.status == AccessRequestStatus.PENDING, Memorial.owner_id == uid):
+        add("access", r, page, " · ".join(filter(None,[author.full_name or author.username,r.message])),
+            role=r.requested_role.value)
+    for r, page in db.query(FamilyLinkRequest, Memorial).join(
+            Memorial, FamilyLinkRequest.related_memorial_id == Memorial.id).filter(
+            FamilyLinkRequest.status == "pending", FamilyLinkRequest.target_owner_id == uid, Memorial.owner_id == uid):
+        origin = db.get(Memorial, r.memorial_id)
+        if origin and origin.owner_id == r.source_owner_id:
+            add("family", r, page, " · ".join(filter(None,[origin.name, r.notes,
+                "Связь будет публичной" if r.is_public else "Частная связь"])), relationship=r.relationship_type.value)
+    for r, page in db.query(OwnershipTransfer, Memorial).join(Memorial, OwnershipTransfer.memorial_id == Memorial.id).filter(
+            OwnershipTransfer.status == "pending", OwnershipTransfer.to_user_id == uid, OwnershipTransfer.from_user_id == Memorial.owner_id):
+        sender = db.get(User, r.from_user_id)
+        add("transfer", r, page, (sender.full_name or sender.username) + " · " +
+            ("Прежний владелец останется редактором" if r.keep_editor else "Прежний владелец потеряет доступ"))
+    for r, page in db.query(Memory, Memorial).join(Memorial, Memory.memorial_id == Memorial.id).filter(
+            Memorial.owner_id == uid, Memory.status == "pending"):
+        add("memory", r, page, "\n".join(filter(None,[r.contributor_name, r.title, r.content])))
+    return result
+
+
 def settings_result(db, page):
     row = configuration(db, page)
     mode = "public" if page.is_public else row.mode if row and row.mode != "public" else "private"
@@ -122,6 +247,8 @@ def configure(mid: int, data: Settings, user=Depends(get_current_user), db: Sess
     page = owner_page(db, mid, user)
     if data.mode == "search" and not page.death_date:
         raise HTTPException(422, "Для поиска по имени укажите дату ухода")
+    if db.get(Privacy, mid):
+        raise HTTPException(409, "Обновите приложение для изменения приватности")
     row = db.get(Directory, mid)
     if not row:
         row = Directory(mid=mid)
@@ -146,8 +273,11 @@ def normalized(code):
     return "VSP-" + "-".join(value[i:i+4] for i in range(3,19,4)) if len(value)==19 and value.startswith("VSP") else ""
 
 
-def card(m, row, uid, minimal=False):
-    return dict(id=m.id, name=m.name, owned=m.owner_id == uid, is_public=m.is_public,
+def card(m, row, uid, minimal=False, pref=None):
+    return dict(id=m.id, name=m.name,
+                allow_access=pref.allow_access if pref else True,
+                allow_family=pref.allow_family if pref else True,
+                allow_memories=pref.allow_memories if pref else not minimal, owned=m.owner_id == uid, is_public=m.is_public,
                 maiden_name=None if minimal else m.maiden_name,
                 birth_year=m.birth_date.year if not minimal and m.birth_date else None,
                 death_year=m.death_date.year if not minimal and m.death_date else None,
@@ -168,10 +298,10 @@ def resolve(request: Request, data: Code, user=Depends(get_current_user), db: Se
 
 
 def directory_query(db, uid):
-    return db.query(Memorial, Directory).outerjoin(Directory,
+    return db.query(Memorial, Directory, Privacy).outerjoin(Privacy, Privacy.mid == Memorial.id).outerjoin(Directory,
         (Directory.mid == Memorial.id) & (Directory.owner == Memorial.owner_id)).filter(
         or_(Memorial.owner_id == uid,
-            Memorial.death_date.isnot(None) & or_(Memorial.is_public.is_(True), Directory.mode == "search")),
+            Memorial.death_date.isnot(None) & listing_filter()),
         ~Memorial.id.in_(blocked(db, uid)))
 
 
@@ -215,7 +345,7 @@ def search(request: Request, q: str = "", year: int | None = None, town: str = "
         if value:
             delta = 5 if approx else 0
             rows = rows.filter(extract("year", column).between(value-delta, value+delta))
-    return [card(m, d, user.id) for m, d in rows.order_by(Memorial.name, Memorial.id).limit(30)]
+    return [card(m, d, user.id, pref=p) for m, d, p in rows.order_by(Memorial.name, Memorial.id).limit(30)]
 
 
 class Match(BaseModel):
@@ -237,7 +367,7 @@ def matches(request: Request, data: Match, user=Depends(get_current_user), db: S
     for column, day in ((Memorial.birth_date, data.birth_date), (Memorial.death_date, data.death_date)):
         rows = rows.filter(column.between(datetime.combine(day, time.min, timezone.utc),
                                           datetime.combine(day, time.max, timezone.utc)))
-    return [card(m, d, user.id) for m, d in rows if d and canonical(d.town) == city
+    return [card(m, d, user.id, pref=p) for m, d, p in rows if d and canonical(d.town) == city
             and sorted(canonical(m.name).split()) == name][:30]
 
 
@@ -250,7 +380,7 @@ class Contribution(BaseModel):
 def contribute(request: Request, mid: int, data: Contribution, user=Depends(get_current_user),
                db: Session = Depends(get_db)):
     page = db.query(Memorial).filter_by(id=mid).with_for_update().first()
-    if not page or page.owner_id == user.id or not directory_query(db, user.id).filter(Memorial.id == mid).first():
+    if not page or page.owner_id == user.id or not permissions(db,page)["allow_memories"] or not directory_query(db, user.id).filter(Memorial.id == mid).first():
         missing()
     content = data.content.strip()
     if not content:
@@ -259,8 +389,10 @@ def contribute(request: Request, mid: int, data: Contribution, user=Depends(get_
     if db.query(Memory).filter_by(memorial_id=mid, status="pending", content=content,
                                   contributor_name=author).first():
         raise HTTPException(409, "Воспоминание уже на проверке")
-    db.add(Memory(memorial_id=mid, content=content, contributor_name=author,
-                  source="public", status="pending"))
+    from app.services.account_erasure import remember_author
+    story = Memory(memorial_id=mid, content=content, contributor_name=author, source="public", status="pending")
+    db.add(story)
+    remember_author(db, story, user.id)
     db.commit()
     return {"status": "pending"}
 
@@ -275,13 +407,16 @@ def send(request: Request, data: Send, user=Depends(get_current_user), db: Sessi
     target = pages.get(data.target_id)
     if not target or blocked(db, user.id).filter(Proposal.target == target.id).first():
         missing()
+    prefs = db.get(Privacy, target.id)
+    if prefs and ((data.role and not prefs.allow_access) or (data.source_id and not prefs.allow_family)):
+        missing()
     row = configuration(db, target)
     # Either owner of an approved pair may follow up without a new code.
     linked = not data.source_id and db.query(Proposal).filter(Proposal.linked.is_(True), or_(
         (Proposal.target == target.id) & (Proposal.sender == user.id) & (Proposal.recipient == target.owner_id),
         (Proposal.source == target.id) & (Proposal.recipient == user.id) & (Proposal.sender == target.owner_id)
     )).first()
-    if not (linked or (target.death_date and (target.is_public or (row and row.mode == "search"))) or
+    if not (linked or (prefs and prefs.listed and target.death_date) or (target.death_date and (not prefs and (target.is_public or (row and row.mode == "search")))) or
             (row and row.mode == "code" and row.code and row.code == normalized(data.code or ""))):
         missing()
     if target.owner_id == user.id:

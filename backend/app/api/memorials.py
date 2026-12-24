@@ -72,11 +72,13 @@ THUMBNAILS_DIR.mkdir(exist_ok=True)
 def _build_public_memorial_url(memorial_id: int) -> str:
     base = (settings.PUBLIC_FRONTEND_URL or settings.FRONTEND_URL or "http://localhost:5173").rstrip("/")
     lower = base.lower()
-    if "/app" in lower:
-        return f"{base}/m/{memorial_id}#chat"
+    if lower in ("https://vspomin.ai", "https://www.vspomin.ai", "https://vspomin.ai/app", "https://www.vspomin.ai/app"):
+        return f"https://vspomin.ai/app/m/{memorial_id}"
+    if lower.endswith("/app"):
+        return f"{base}/m/{memorial_id}"
     if "localhost" in lower or "127.0.0.1" in lower:
-        return f"{base}/m/{memorial_id}#chat"
-    return f"{base}/app/m/{memorial_id}#chat"
+        return f"{base}/m/{memorial_id}"
+    return f"{base}/app/m/{memorial_id}"
 
 
 def get_media_type_from_mime(mime_type: str) -> MediaType:
@@ -135,6 +137,9 @@ async def list_memorials(
         & Memorial.owner_id.in_(select(User.id).where(User.is_demo.is_(True)))
     ))
     if not elevated:
+        from app.api.kin import Privacy
+        unlisted = db.query(Privacy.mid).filter(Privacy.listed.is_(False))
+        q = q.filter(or_(access_via_acl.exists(), ~Memorial.id.in_(unlisted)))
         q = q.filter(access_via_acl.exists() if personal else or_(Memorial.is_public == True, access_via_acl.exists()))
     if language:
         q = q.filter(Memorial.language == language)
@@ -248,8 +253,8 @@ async def create_memorial(
     from app.api.kin import Directory
     if "birth_city" in memorial.model_fields_set:
         db.add(Directory(mid=db_memorial.id, owner=current_user.id,
-                     mode="public" if memorial.is_public else "private",
-                     town=" ".join(memorial.birth_city.split())))
+                         mode="public" if memorial.is_public else "private",
+                         town=" ".join(memorial.birth_city.split())))
     access = MemorialAccess(
         memorial_id=db_memorial.id,
         user_id=current_user.id,
@@ -295,6 +300,10 @@ async def get_memorial(
 
     response = MemorialDetailResponse.model_validate(memorial)
     response.memories = [memory for memory in response.memories if memory.status == "approved"] if current_user else []
+    from app.api.kin import permissions
+    prefs = permissions(db, memorial)
+    response.allow_access = prefs["allow_access"]
+    response.allow_memories = prefs["allow_memories"]
     response.current_user_role = current_user_role
     if current_user_role is None:
         response.tree_layout_json = None
@@ -375,8 +384,7 @@ async def get_qr_code(
 
     memorial = require_memorial_access(memorial_id, current_user, db, allow_public=True)
 
-    if not memorial.is_public:
-        raise HTTPException(status_code=409, detail="Enable public access before sharing a QR code")
+
 
     url = _build_public_memorial_url(memorial_id)
 
@@ -440,6 +448,8 @@ async def update_memorial(
             {"mode": "public" if update_data["is_public"] else "private", "code": None})
         invalidate(db, memorial_id)
     if "death_date" in update_data and not update_data["death_date"]:
+        from app.api.kin import Privacy
+        db.query(Privacy).filter_by(mid=memorial_id).update({"listed": False})
         if db.query(Directory).filter_by(mid=memorial_id, mode="search").update({"mode": "private"}):
             invalidate(db, memorial_id)
     appearance = update_data.get("appearance_settings")
@@ -789,6 +799,9 @@ async def _store_story(memorial_id, memory, db, current_user, invite_token, lang
         contributor_name=(memory.contributor_name or invite.label) if invite_token else (current_user.full_name or current_user.username),
     )
     db.add(db_memory)
+    if current_user and not invite_token:
+        from app.services.account_erasure import remember_author
+        remember_author(db, db_memory, current_user.id)
     attachment = read_audio(audio) if audio else ((draft.file_name, draft.recording) if draft and draft.file_name else None)
     if attachment:
         db.flush()
@@ -906,6 +919,7 @@ async def delete_memory(
 async def submit_public_memory(
     memorial_id: int,
     body: PublicMemorySubmit,
+    author=Depends(get_optional_authenticated_user),
     db: Session = Depends(get_db),
     lang: str = Depends(get_lang),
 ):
@@ -916,7 +930,8 @@ async def submit_public_memory(
     memorial = db.query(Memorial).filter(Memorial.id == memorial_id).first()
     if not memorial:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=tr(lang, "memorial_not_found"))
-    if not memorial.is_public:
+    from app.api.kin import permissions
+    if not memorial.is_public or not permissions(db, memorial)["allow_memories"]:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=tr(lang, "memorial_is_private"))
     db_memory = Memory(
         memorial_id=memorial_id,
@@ -927,6 +942,9 @@ async def submit_public_memory(
         status="pending",
     )
     db.add(db_memory)
+    if author:
+        from app.services.account_erasure import remember_author
+        remember_author(db, db_memory, author.id)
     db.commit()
     db.refresh(db_memory)
     return db_memory
