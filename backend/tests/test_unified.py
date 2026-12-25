@@ -152,3 +152,125 @@ def test_identity(accounts):
     result=a("GET",f"memorials/{mid}")
     assert result["name"]=="Семья Пример" and result["birth_year_only"]==1901
     b("GET",f"memorials/{mid}",status=403)
+
+
+def test_push_two_accounts(accounts, db_session, monkeypatch):
+    from app.api import push
+    from app.services import push_delivery as delivery
+    from unittest.mock import Mock
+    import time
+    a,b,x,y = accounts
+    ios = dict(token="a"*64, installation="i"*40, platform="ios", environment="development")
+    android = dict(token="b"*100, installation="a"*40, platform="android", environment="production")
+    monkeypatch.setattr(delivery,"status",lambda: dict(ios=False,android=False,ios_development=False))
+    a("PUT","hub/devices",ios,503)
+    monkeypatch.setattr(delivery,"status",lambda: dict(ios=False,android=True,ios_development=True))
+    a("PUT","hub/devices",dict(ios, environment="production"),503)
+    a("PUT","hub/devices",ios)
+    b("PUT","hub/devices",android)
+    a("PUT",f"kin/{x}/privacy",dict(is_public=True,listed=True,allow_access=True,
+                                     allow_memories=True,allow_family=True))
+    b("POST",f"kin/{x}/memory",dict(content="Пример семейной истории"),201)
+    event,=a("GET","hub/notifications")["items"]
+    assert event["action"] == "review"
+    provider=Mock()
+    provider.deliver.return_value="sent"
+    def run(data):
+        device=db_session.get(push.Device,data["installation"])
+        push.dispatch(db_session,device,provider,int(time.time()))
+        db_session.commit()
+    run(android)
+    provider.deliver.assert_not_called()
+    run(ios)
+    run(ios)
+    provider.deliver.assert_called_once_with(db_session.get(push.Device,ios["installation"]),event["id"])
+    a("POST",f"memorials/{x}/memories/{event['ref']}/approve")
+    answer,=b("GET","hub/notifications")["items"]
+    assert answer["action"]=="open"
+    provider.reset_mock()
+    provider.deliver.return_value="retry"
+    run(android)
+    assert db_session.get(push.Device,android["installation"]).failures==1
+    provider.deliver.return_value="sent"
+    run(android)
+    assert provider.deliver.call_count==2 and provider.deliver.call_args.args[1]==answer["id"]
+    # Other accounts cannot revoke a device by installation ID.
+    a("DELETE","hub/devices/"+android["installation"])
+    assert db_session.get(push.Device,android["installation"])
+    # Account switch on the same phone. No replay of old events.
+    new=dict(ios,installation="n"*40)
+    b("PUT","hub/devices",new)
+    assert not db_session.get(push.Device,ios["installation"])
+    provider.reset_mock()
+    run(new)
+    provider.deliver.assert_not_called()
+    b("POST",f"kin/{x}/memory",dict(content="Второе воспоминание"),201)
+    run(new)
+    provider.deliver.assert_not_called()
+    b("DELETE","hub/devices/"+new["installation"])
+    assert not db_session.get(push.Device,new["installation"])
+    b("POST","auth/me/delete",dict(email=b("GET","auth/me")["email"],confirmation="УДАЛИТЬ"))
+    assert not db_session.query(push.Device).count()
+
+
+def test_push_payloads(monkeypatch):
+    import httpx
+    import json
+    from app.api.push import Device
+    from app.services import push_delivery as delivery
+    requests=[]
+    def receive(request):
+        requests.append(request)
+        if len(requests)<=2:
+            return httpx.Response(200)
+        return httpx.Response(404,json={"error":{"details":[{"errorCode":"UNREGISTERED"}]}})
+    monkeypatch.setattr(delivery,"credentials",lambda:{"google":{"project_id":"demo"}})
+    with httpx.Client(transport=httpx.MockTransport(receive)) as client:
+        provider=delivery.Provider(client)
+        monkeypatch.setattr(provider,"bearer",lambda platform:"test")
+        device=Device(installation="i"*40,platform="ios",token="a"*64,environment="development")
+        assert provider.deliver(device,"event:7")=="sent"
+        assert requests[0].url.host=="api.sandbox.push.apple.com"
+        assert requests[0].headers["apns-push-type"]=="alert"
+        ios=json.loads(requests[0].content)
+        assert ios["aps"]["alert"]==delivery.ALERT and ios["event_id"]=="event:7"
+        assert ios["body"] == {"event_id":"event:7","installation":device.installation}
+        device.platform="android"
+        assert provider.deliver(device,"event:9")=="sent"
+        msg=json.loads(requests[1].content)["message"]
+        assert msg["notification"]==delivery.ALERT and msg["data"]["event_id"]=="event:9"
+        assert json.loads(msg["data"]["body"]) == {"event_id":"event:9","installation":device.installation}
+        assert msg["android"]["notification"]["channel_id"]=="vspomin"
+        assert provider.deliver(device,"event:10")=="expired"
+
+
+def test_push_queue_suppresses_history_and_read_items(accounts, db_session, monkeypatch):
+    from app.api import push
+    from app.services import push_delivery as delivery
+    from unittest.mock import Mock
+    from sqlalchemy.orm import sessionmaker
+    a,b,x,y=accounts
+    monkeypatch.setattr(delivery,"status",lambda: dict(ios=False,android=True,ios_development=False))
+    monkeypatch.setattr(push,"SessionLocal",sessionmaker(bind=db_session.get_bind()))
+    a("PUT",f"kin/{x}/privacy",dict(is_public=True,listed=True,allow_access=True,
+                                     allow_memories=True,allow_family=True))
+    b("POST",f"kin/{x}/memory",dict(content="Старая заявка"),201)
+    data=dict(token="b"*100,installation="a"*40,platform="android",environment="production")
+    a("PUT","hub/devices",data)
+    b("POST",f"kin/{x}/memory",dict(content="Просмотренная заявка"),201)
+    alert=a("GET","hub/notifications")["items"]
+    read=next(n for n in alert if n["ref"]==max(i["ref"] for i in alert))
+    a("POST","hub/read",dict(ids=[read["id"]]))
+    provider=Mock()
+    assert push.process_one(provider)
+    provider.deliver.assert_not_called()
+    # Renew credentials and simulate an invalidated token. The next scan removes it.
+    b("POST",f"kin/{x}/memory",dict(content="Новое уведомление"),201)
+    a("PUT","hub/devices",dict(data,token="c"*100))
+    db_session.query(push.Device).update({"due":0})
+    db_session.commit()
+    provider.deliver.return_value="expired"
+    assert push.process_one(provider)
+    provider.deliver.assert_called_once()
+    assert not push.process_one(provider)
+    assert not db_session.query(push.Device).count()

@@ -290,6 +290,7 @@ export class MobileApi {
   getBaseUrl() {
     return this.baseUrl;
   }
+  sessionVersion() {return this.revision}
   hasSession() {
     return !!this.token;
   }
@@ -328,7 +329,7 @@ export class MobileApi {
     const controller = new AbortController();
     const timeout = setTimeout(
       () => controller.abort(),
-      path.includes("/avatar/chat") || path === "/auth/me/delete"
+      path.startsWith("/hub/devices/") ? 4000 : path.includes("/avatar/chat") || path === "/auth/me/delete"
         ? 120000
         : path.includes("/upload") || init.body instanceof FormData
           ? 120000
@@ -657,6 +658,13 @@ export class MobileApi {
   guestPage(id:number){return this.request<Memorial>(`/memorials/${id}`,{},false)}
   favorites(){return this.request<{id:number;name:string}[]>("/hub/favorites")}
   favorite(id:number,save:boolean){return this.request<{ok:true}>(`/hub/favorites/${id}`,{method:save?"PUT":"DELETE"})}
+  pushStatus(){return this.request<{ios:boolean;android:boolean;ios_development:boolean}>("/hub/push-status")}
+  enablePush(body:{installation:string;token:string;platform:"ios"|"android";environment:"development"|"production"}){
+    return this.request<{ok:true}>("/hub/devices",{method:"PUT",body:JSON.stringify(body)})
+  }
+  disablePush(installation:string){
+    return this.request<{ok:true}>(`/hub/devices/${encodeURIComponent(installation)}`,{method:"DELETE"})
+  }
   notifications(){return this.request<{unread:number;items:HubEvent[]}>("/hub/notifications")}
   markRead(ids:string[]){return this.request<{ok:true}>("/hub/read",{method:"POST",body:JSON.stringify({ids})})}
   preferences(changes?:Preferences){return this.request<Preferences>("/hub/preferences",changes?{method:"PUT",body:JSON.stringify(changes)}:{})}

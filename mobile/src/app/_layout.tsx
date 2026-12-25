@@ -1,3 +1,4 @@
+import {PushObserver} from "../push/controls";
 import { LaunchLogo } from "../components/LaunchLogo";
 import { colors } from "../theme";
 import { Stack } from "expo-router";
@@ -16,6 +17,7 @@ export default function Layout() {
             contentStyle: { backgroundColor: colors.bg },
           }}
         />
+        <PushObserver />
         <LaunchLogo />
       </SessionProvider>
     </SafeAreaProvider>

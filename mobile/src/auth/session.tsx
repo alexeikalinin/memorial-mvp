@@ -1,3 +1,4 @@
+import {disconnect} from "../push/device";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
@@ -94,6 +95,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setError(null);
   }
   async function logout() {
+    await disconnect(api).catch(()=>{});
     await api.logout();
     setUser(null);
     setError(null);

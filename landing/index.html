@@ -11,6 +11,65 @@
   <meta property="og:image" content="/images/victor-sonya.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <script>window.__MEMORIAL_API_BASE__ = __INJECT_LANDING_API__;</script>
+  <style>
+    html.memory-opening::before {
+      content: ""; position: fixed; inset: 0; z-index: 2147483645;
+      background: radial-gradient(ellipse at 50% 51%, #32251a, #1c1712 32%, #100e0d 73%);
+      opacity: var(--opening-opacity, 1); pointer-events: none;
+    }
+    .memory-opening .nav-logo img { opacity: 0; }
+    #memory-opening { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2147483646; pointer-events: none; }
+  </style>
+  <script>
+    // A session cookie also covers a link opened in a second tab.
+    (() => {
+      const key = 'vspomin_intro'
+      const motion = matchMedia('(prefers-reduced-motion: reduce)')
+      if (location.pathname !== '/' || location.hash || motion.matches ||
+          document.hidden || navigator.connection?.saveData ||
+          performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return
+      try {
+        if (document.cookie.split('; ').includes(key + '=1') || sessionStorage.getItem(key)) return
+        document.cookie = key + '=1; Path=/; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '')
+        if (!document.cookie.split('; ').includes(key + '=1')) sessionStorage.setItem(key, '1')
+      } catch { return }
+
+      const root = document.documentElement
+      const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'pagehide', 'hashchange', 'visibilitychange', 'orientationchange']
+      function finish() {
+        clearTimeout(timer)
+        root.classList.remove('memory-opening')
+        root.style.removeProperty('--opening-opacity')
+        document.getElementById('memory-opening')?.remove()
+        events.forEach(type => window.removeEventListener(type, finish, true))
+        motion.removeEventListener('change', finish)
+        delete window.finishMemoryOpening
+      }
+      const timer = setTimeout(finish, 2400)
+      events.forEach(type => window.addEventListener(type, finish, {capture:true, passive:true}))
+      motion.addEventListener('change', finish)
+      window.finishMemoryOpening = () => {
+        clearTimeout(timer)
+        const fallback = setTimeout(finish, 3800)
+        return () => { clearTimeout(fallback); finish() }
+      }
+      root.classList.add('memory-opening')
+      const sprite = document.createElement('link')
+      sprite.rel = 'preload'
+      sprite.as = 'image'
+      const android = /Android/i.test(navigator.userAgent) && typeof Element.prototype.animate === 'function'
+      if (android) sprite.dataset.memoryFrames = 'true'
+      sprite.href = android ? '/images/memory-frames.webp' : '/images/memory-intro.webp'
+      sprite.fetchPriority = 'high'
+      sprite.onerror = finish
+      document.head.append(sprite)
+      const script = document.createElement('script')
+      script.fetchPriority = 'high'
+      script.src = '/memory-opening.js'
+      script.onerror = finish
+      document.head.append(script)
+    })()
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet" />
   <style>
@@ -1084,7 +1143,8 @@
   }
   if (!connection?.saveData && !['slow-2g', '2g'].includes(connection?.effectiveType)) {
     // Let the browser fetch headers and the first frames without downloading the full film.
-    film.preload = 'metadata';
+    // Avoid waking a second decoder while the Android intro is being drawn.
+    if (!document.querySelector('link[data-memory-frames]')) film.preload = 'metadata';
     const prepareFilm = () => { film.preload = 'auto'; };
     for (const event of ['pointerenter', 'focus', 'touchstart']) {
       filmLink.addEventListener(event, prepareFilm, { once: true, passive: true });
@@ -1355,7 +1415,7 @@ const showSample = (() => {
       <div class="feature-row">
         <div class="feat-block reveal">
           <div class="feat-photo">
-            <img src="/images/feat-chat.png" alt="AI-аватар отвечает на основе воспоминаний" data-i18n="features.chat_img_alt" data-i18n-attr="alt" width="800" height="500" />
+            <img loading="lazy" decoding="async" src="/images/feat-chat.png" alt="AI-аватар отвечает на основе воспоминаний" data-i18n="features.chat_img_alt" data-i18n-attr="alt" width="800" height="500" />
           </div>
           <div class="feat-content">
             <div class="feat-tag" data-i18n="features.chat_tag">AI-чат с аватаром</div>
@@ -1365,7 +1425,7 @@ const showSample = (() => {
         </div>
         <div class="feat-block dark reveal reveal-delay-1">
           <div class="feat-photo">
-            <img src="/images/feat-voice.png" alt="Клонирование голоса по записям" data-i18n="features.voice_img_alt" data-i18n-attr="alt" width="800" height="500" />
+            <img loading="lazy" decoding="async" src="/images/feat-voice.png" alt="Клонирование голоса по записям" data-i18n="features.voice_img_alt" data-i18n-attr="alt" width="800" height="500" />
           </div>
           <div class="feat-content">
             <div class="feat-tag"><span data-i18n="features.voice_tag">Клонирование голоса</span></div>
@@ -1414,7 +1474,7 @@ const showSample = (() => {
         </div>
         <div class="feat-block reveal reveal-delay-1">
           <div class="feat-photo">
-            <img src="/images/feat-tree-vertical.svg" alt="Интерактивное семейное древо" data-i18n="features.tree_img_alt" data-i18n-attr="alt" width="800" height="500" />
+            <img loading="lazy" decoding="async" src="/images/feat-tree-vertical.svg" alt="Интерактивное семейное древо" data-i18n="features.tree_img_alt" data-i18n-attr="alt" width="800" height="500" />
           </div>
           <div class="feat-content">
             <div class="feat-tag" data-i18n="features.tree_tag">Семейное древо</div>
@@ -1445,7 +1505,7 @@ const showSample = (() => {
     <div class="qr-inner">
       <div class="qr-photo-wrap reveal">
         <div class="qr-photo">
-          <img src="/images/viktor-sokolov.webp" alt="Памятник Виктору Соколову с портретом и примером таблички с QR-кодом" data-i18n="qr.photo_alt" data-i18n-attr="alt" width="600" height="400" />
+          <img loading="lazy" decoding="async" src="/images/viktor-sokolov.webp" alt="Памятник Виктору Соколову с портретом и примером таблички с QR-кодом" data-i18n="qr.photo_alt" data-i18n-attr="alt" width="600" height="400" />
           <div class="qr-overlay-gradient"></div>
         </div>
         <div class="qr-badge">
@@ -2231,6 +2291,10 @@ moveLanguage();
     }));
   }
   function draw() {
+    if (window.finishMemoryOpening) {
+      requestAnimationFrame(draw);
+      return;
+    }
     ctx.clearRect(0, 0, W, H);
     // connections
     for (let i = 0; i < particles.length; i++) {

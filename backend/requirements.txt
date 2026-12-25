@@ -25,7 +25,7 @@ pinecone-client==2.2.4  # Опционально, если хотите испо
 qdrant-client==1.17.1  # Векторная БД (замена Pinecone)
 
 # HTTP клиенты
-httpx==0.25.2
+httpx[http2]==0.25.2
 requests==2.31.0
 
 # Task Queue

@@ -1,3 +1,4 @@
+import {PushSettings} from "../push/controls";
 import React,{useEffect,useState} from "react";
 import {router} from "expo-router";
 import {ActivityIndicator,Text} from "react-native";
@@ -35,6 +36,7 @@ export default function Dates(){
    }catch(e){setError(message(e))}finally{setBusy(false)}
  }
  return <Screen title="Уведомления и даты" onBack={()=>router.back()}>
+   <PushSettings key={user.id} api={api} uid={user.id}/>
    {prefs?<>
      {([["anniversaries","Памятные даты"],["signs","Новые знаки памяти"],["updates","Новые материалы и обновления"]] as const).map(([key,label])=>
        <CheckOption key={key} label={label} checked={prefs[key]} disabled={busy} onChange={v=>edit({[key]:v})}/>)}

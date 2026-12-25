@@ -80,6 +80,7 @@ const landingToDist = () => ({
     const destDir = resolve(__dirname, 'dist')
     if (!existsSync(destDir)) mkdirSync(destDir, { recursive: true })
     copyFileSync(resolve(landingDir, 'index.html'), resolve(destDir, 'index.html'))
+    copyFileSync(resolve(landingDir, 'memory-opening.js'), resolve(destDir, 'memory-opening.js'))
     const imgs = resolve(landingDir, 'images')
     if (existsSync(imgs)) {
       const destImgs = resolve(destDir, 'images')

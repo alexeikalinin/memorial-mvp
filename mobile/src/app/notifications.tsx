@@ -1,3 +1,4 @@
+import {target} from "../push/target";
 import {router,useFocusEffect} from "expo-router";
 import React,{useState,useCallback} from "react";
 import {ActivityIndicator,Text,View} from "react-native";
@@ -32,9 +33,7 @@ export default function Notifications(){
  }
  async function open(it:HubEvent){
    if(!it.read)await mark([it.id]);
-   if(it.action==="requests")router.push("/kin?tab=outbox");
-   else if(it.action==="review"&&it.kind!=="memory")router.push(`/kin?tab=inbox&ref=${it.ref||""}&kind=${it.kind}`);
-   else if(it.mid)router.push(`/m/${it.mid}?tab=${it.action}&ref=${it.ref||""}`);
+   router.push(target(it));
  }
  return <Screen title="Уведомления" onBack={()=>router.back()} onRefresh={()=>reload(v=>v+1)} refreshing={busy}>
    <Button secondary label={(filter?pages.get(filter)||"Мемориал":"Все мемориалы")+" ▾"} onPress={()=>setChoose(!choose)}/>

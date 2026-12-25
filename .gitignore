@@ -95,3 +95,8 @@ Thumbs.db
 /qdrant_storage/
 /backend/qdrant_storage/
 /.local-rollback/
+
+# Native push credentials stay outside the repository
+*.p8
+*firebase-adminsdk*.json
+google-services.json

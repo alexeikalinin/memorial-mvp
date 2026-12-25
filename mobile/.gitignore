@@ -45,3 +45,6 @@ yarn-error.*
 # Source audio helpers are code, not uploaded media.
 !src/media/
 !src/media/**
+
+# Native notification configuration supplied at build time
+google-services.json

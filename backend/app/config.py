@@ -16,6 +16,14 @@ _ENV_FILE = _BACKEND_DIR / ".env"
 class Settings(BaseSettings):
     """Настройки приложения из переменных окружения."""
     
+    # Optional native push. Personal Team and unconfigured installs remain inbox-only.
+    PUSH_ENABLED: bool = False
+    APNS_TEAM_ID: str = ""
+    APNS_KEY_ID: str = ""
+    APNS_PRIVATE_KEY: str = ""
+    APNS_ENVIRONMENT: str = "production"
+    FCM_SERVICE_ACCOUNT_JSON: str = ""
+
     # Database
     DATABASE_URL: str = "sqlite:///./memorial.db"
     

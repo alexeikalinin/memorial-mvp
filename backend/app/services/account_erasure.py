@@ -83,7 +83,8 @@ def wipe(db, user):
     remove(Profile, Profile.mid.in_(mids))
     for model in (Favorite, Notice):
         remove(model, model.uid == uid, model.mid.in_(mids))
-    for model in (Seen, Preferences):
+    from app.api.push import Device
+    for model in (Seen, Preferences, Device):
         remove(model, model.uid == uid)
     remove(m.FeaturedAvatarAnswer, m.FeaturedAvatarAnswer.cache_id.in_(cache_ids), m.FeaturedAvatarAnswer.memorial_id.in_(mids))
     remove(m.AvatarAnswerCache, m.AvatarAnswerCache.id.in_(cache_ids))
