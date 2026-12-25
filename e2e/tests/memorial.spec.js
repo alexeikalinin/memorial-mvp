@@ -46,6 +46,7 @@ test.describe("Создание и управление мемориалами",
     await page.goto("/memorials/new");
     await page.check('[name="voice_gender"][value="male"]');
     await page.fill('[name="name"]', "Публичный мемориал E2E");
+    await page.fill('#birth_city', 'Минск');
     const publicCheckbox = page.locator('[name="is_public"]');
     await publicCheckbox.check();
     await page.click('button[type="submit"]');
@@ -71,6 +72,7 @@ test.describe("Публичная страница (анонимный дост�
     await page.goto("/memorials/new");
     await page.check('[name="voice_gender"][value="male"]');
     await page.fill('[name="name"]', "Открытый мемориал");
+    await page.fill('#birth_city', 'Минск');
     const publicCheckbox = page.locator('[name="is_public"]');
     await publicCheckbox.check();
     await page.click('button[type="submit"]');
@@ -95,6 +97,7 @@ test.describe("Публичная страница (анонимный дост�
     await page.goto("/memorials/new");
     await page.check('[name="voice_gender"][value="male"]');
     await page.fill('[name="name"]', "Приватный мемориал");
+    await page.fill('#birth_city', 'Минск');
     await page.click('button[type="submit"]');
     await page.waitForURL(/\/memorials\/\d+/, { timeout: 20000 });
     const id = page.url().match(/\/memorials\/(\d+)/)?.[1];
@@ -142,6 +145,7 @@ test.describe("Мобильная адаптация", () => {
     await page.goto("/memorials/new");
     await page.check('[name="voice_gender"][value="male"]');
     await page.fill('[name="name"]', "Мобильный новый");
+    await page.fill('#birth_city', 'Минск');
     await page.click('button[type="submit"]');
     await page.waitForURL(/\/memorials\/\d+/, { timeout: 20000 });
     expect(page.url()).toMatch(/\/memorials\/\d+/);
@@ -158,6 +162,7 @@ test.describe("Мобильная адаптация", () => {
     await page.goto("/memorials/new");
     await page.check('[name="voice_gender"][value="male"]');
     await page.fill('[name="name"]', "Мобильный публичный");
+    await page.fill('#birth_city', 'Минск');
     const publicCheckbox = page.locator('[name="is_public"]');
     await publicCheckbox.check();
     await page.click('button[type="submit"]');

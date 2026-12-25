@@ -9,7 +9,7 @@ Google Cloud project ID memorial-491610, number547197616113. Google Auth Platfor
 - Support/developer email, scopes, audience, client secrets не менялись. Home/privacy/terms были пустыми, пока не заполнялись вымышленными URL.
 - Статус приложения Testing, Google в UI сообщил verification not required for current Testing status.
 - Откат: Branding → App name Memorial; при полном отказе от нового домена удалить только vspomin.ai, оставить действующий callback domain. Секреты не вращать.
-- Снимок: artifacts/domain-migration/google-branding.jpg.
+- Снимок: previews/artifacts/domain-migration/google-branding.jpg.
 
 ## 2. Отображаемое имя Google Cloud проекта — применено
 
@@ -17,7 +17,7 @@ IAM & Admin → Settings → Project name. Google отклонил vspomin.ai и
 
 - ID memorial-491610 и project number547197616113 сохранены. Название OAuth приложения остаётся vspomin.ai.
 - Откат: Project name → Memorial → Save. Идентификатор и ресурсы менять не требуется.
-- Снимок: artifacts/domain-migration/google-project-name.jpg.
+- Снимок: previews/artifacts/domain-migration/google-project-name.jpg.
 
 ## 3. API domain и callback — в работе
 
@@ -45,7 +45,7 @@ CLI Railway domain api.vspomin.ai дважды вернул Unauthorized; mutati
 
 ## Шаг3б — API DNS добавлен, переключение ещё не выполнено
 
-В Hoster.by зоне141952 добавлены api CNAME r4rlxw4k.up.railway.app. и _railway-verify.api TXT с выданным Railway значением, TTL3600. Итоговая таблица и прямые запросы u1 подтвердили записи. Снимок artifacts/domain-migration/hoster-api-dns.jpg. Railway UI пока Waiting for DNS update.
+В Hoster.by зоне141952 добавлены api CNAME r4rlxw4k.up.railway.app. и _railway-verify.api TXT с выданным Railway значением, TTL3600. Итоговая таблица и прямые запросы u1 подтвердили записи. Снимок previews/artifacts/domain-migration/hoster-api-dns.jpg. Railway UI пока Waiting for DNS update.
 
 Страница конкретного Google OAuth клиента547197616113-bhplutasgos6r5s85g54s3262qrtrl4u.apps.googleusercontent.com не загрузилась: Failed to load; выполнен один Retry. Проверки HTTPS нового API/главной зависли по timeout, отдельное чтение Railway env тоже network timeout. Поэтому PUBLIC_API_URL/Google callbacks/удаление старого domain не выполнялись. Не считать этот этап завершённым удалением Railway из входа.
 
@@ -61,7 +61,7 @@ Google UI подтвердил OAuth client saved. Railway CLI variable set по
 
 ## Шаг6 — проверено после deployment
 
-10.10.2026 02:32 UTC: deployment 019ec38e-a010-470c-9c5e-2cbece541c02 SUCCESS; предыдущий успешный 374e5b3a-c8da-4689-9407-1ef0a6b6b21e. Новый /api/v1/auth/google возвращает307 с redirect_uri=https://api.vspomin.ai/api/v1/auth/google/callback. В Chrome экран Google «Выберите аккаунт» показывает **vspomin.ai**, без Railway. Снимок artifacts/domain-migration/google-login-vspomin.jpg. Кратковременная502 во время обновления исчезла после успешного deployment/перезагрузки.
+10.10.2026 02:32 UTC: deployment 019ec38e-a010-470c-9c5e-2cbece541c02 SUCCESS; предыдущий успешный 374e5b3a-c8da-4689-9407-1ef0a6b6b21e. Новый /api/v1/auth/google возвращает307 с redirect_uri=https://api.vspomin.ai/api/v1/auth/google/callback. В Chrome экран Google «Выберите аккаунт» показывает **vspomin.ai**, без Railway. Снимок previews/artifacts/domain-migration/google-login-vspomin.jpg. Кратковременная502 во время обновления исчезла после успешного deployment/перезагрузки.
 
 Полный вход с выбором аккаунта пока должен завершить владелец; аккаунт за него не выбирался. Поэтому старый Google callback/authorized domain сохранены для немедленного отката. Старый публичный Railway endpoint не удалять: frontend пока использует его. FRONTEND_URL/CORS и база не менялись.
 

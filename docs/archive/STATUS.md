@@ -83,5 +83,5 @@ curl http://localhost:8000/api/v1/health/
 
 - Backend: `backend/README.md`
 - Frontend: `frontend/README.md`
-- Быстрый старт: `QUICK_START.md`
+- Быстрый старт: `docs/guides/QUICK_START.md`
 

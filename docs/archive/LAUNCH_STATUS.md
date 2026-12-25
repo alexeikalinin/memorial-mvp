@@ -77,7 +77,7 @@ pkill -f "vite"
 
 - Backend README: `backend/README.md`
 - Frontend README: `frontend/README.md`
-- Быстрый старт: `QUICK_START.md`
+- Быстрый старт: `docs/guides/QUICK_START.md`
 
 ## 🎯 Следующие шаги для тестирования
 

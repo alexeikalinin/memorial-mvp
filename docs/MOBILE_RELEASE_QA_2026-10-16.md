@@ -44,7 +44,7 @@
 - Дополнительно Home, создание мемориала, owner memories/media/chat, Pricing и собранный production landing проверены на320/375/390/430/768/1024/1440: без горизонтальной прокрутки и JS exceptions. Проверка ширины страниц не доказывает исполнение каждого элемента/оплаты/сторонней интеграции.
 - Предыдущий выпуск уже подтвердил интеграционным тестом submit→pending→approve→chat retrieval, а реальным OpenAI на вымышленных данных — корректное использование Николая как участника. В этой партии full backend318 passed покрывает эти регрессии. Частная production история1494 во внешний AI повторно не отправлялась.
 
-Скриншоты: `artifacts/mobile-qa-2026-10-16/` в рабочем проекте: webkit-candle-dialog, webkit-signs-saved, webkit-guest-memory-cta, webkit-chat-memory-cta, chat-cta-detail, voice-transcript-mobile, owner-moderation-desktop, owner-approved-author-desktop, guest-five-limit-mobile.
+Скриншоты: `previews/artifacts/mobile-qa-2026-10-16/` в рабочем проекте: webkit-candle-dialog, webkit-signs-saved, webkit-guest-memory-cta, webkit-chat-memory-cta, chat-cta-detail, voice-transcript-mobile, owner-moderation-desktop, owner-approved-author-desktop, guest-five-limit-mobile.
 
 ## Что остаётся перед объявлением полной production-готовности
 

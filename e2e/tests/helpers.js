@@ -19,7 +19,9 @@ export async function registerUser(page, user = TEST_USER) {
   await page.fill('[name="full_name"], [name="fullName"]', user.fullName);
   await page.fill('[name="password"], input[type="password"]', user.password);
   await page.click('button[type="submit"]');
-  await page.waitForURL("/memorials/new", { timeout: 40000 });
+  await page.waitForURL(/\/memorials\/new\?welcome=1$/, { timeout: 40000 });
+  await page.locator('.tutorial-skip').click();
+  await page.waitForURL('/memorials/new');
   await page.goto("/");
   return user;
 }
@@ -41,6 +43,7 @@ export async function loginUser(page, email, password) {
 export async function createMemorial(page, name = "E2E Test Memorial") {
   await page.goto("/memorials/new");
   await page.fill('[name="name"]', name);
+  await page.fill('#birth_city', 'Минск');
   await page.check('[name="voice_gender"][value="male"]');
   await page.click('button[type="submit"]');
   await page.waitForURL(/\/memorials\/\d+/, { timeout: 40000 });

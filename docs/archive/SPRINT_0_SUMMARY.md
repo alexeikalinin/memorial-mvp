@@ -146,7 +146,7 @@ uvicorn app.main:app --reload --port 8000
 
 ### Проверка работоспособности
 
-См. файл `CHECKLIST.md` для детального чек-листа.
+См. файл `docs/guides/CHECKLIST.md` для детального чек-листа.
 
 Быстрая проверка:
 ```bash

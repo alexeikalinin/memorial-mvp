@@ -1,7 +1,7 @@
 /** Synthetic UI audit. Requires readiness_server.py, Vite :5188 and Expo web :8081. */
 const {chromium,expect}=require('../../e2e/node_modules/@playwright/test');
 const fs=require('node:fs');const path=require('node:path');
-const out=path.resolve('artifacts/mobile-readiness-2026-10-30');fs.mkdirSync(out,{recursive:true});
+const out=path.resolve('previews/artifacts/mobile-readiness-2026-10-30');fs.mkdirSync(out,{recursive:true});
 (async()=>{const browser=await chromium.launch();const ctx=await browser.newContext();const p=await ctx.newPage();p.setDefaultTimeout(12000);const errors=[];p.on('pageerror',e=>errors.push(e.message));
 try{
  await p.setViewportSize({width:390,height:844});await p.goto('http://localhost:8081');

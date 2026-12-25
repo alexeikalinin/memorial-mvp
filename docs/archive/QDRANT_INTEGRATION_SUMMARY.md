@@ -18,9 +18,9 @@
 - Старый код с Pinecone продолжит работать
 
 ### 4. ✅ Обновлена документация
-- `QDRANT_SETUP.md` - инструкции по настройке
-- `API_KEYS_GUIDE.md` - обновлен с информацией о Qdrant
-- `PINECONE_ALTERNATIVES.md` - сравнение альтернатив
+- `docs/setup/QDRANT_SETUP.md` - инструкции по настройке
+- `docs/setup/API_KEYS_GUIDE.md` - обновлен с информацией о Qdrant
+- `docs/archive/PINECONE_ALTERNATIVES.md` - сравнение альтернатив
 
 ---
 
@@ -118,9 +118,9 @@ VECTOR_DB_PROVIDER=pinecone
 
 ## 📚 Дополнительная информация:
 
-- Инструкции по настройке: `QDRANT_SETUP.md`
-- Сравнение альтернатив: `PINECONE_ALTERNATIVES.md`
-- Руководство по API ключам: `API_KEYS_GUIDE.md`
+- Инструкции по настройке: `docs/setup/QDRANT_SETUP.md`
+- Сравнение альтернатив: `docs/archive/PINECONE_ALTERNATIVES.md`
+- Руководство по API ключам: `docs/setup/API_KEYS_GUIDE.md`
 
 ---
 

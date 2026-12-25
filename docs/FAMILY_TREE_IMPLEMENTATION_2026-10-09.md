@@ -57,7 +57,7 @@
 - Временный сбой сохранения связи при создании мемориала: повтор без второго создания страницы.
 - Использована отдельная копия 43 старых демо-мемориалов в `/tmp/vspomin-family-review.db`. Исходная база проекта и продакшен не менялись; реальные AI/email-сервисы не вызывались.
 
-Снимки интерфейса: `artifacts/family-tree-review/demo-selection-desktop.png`, `own-family-desktop.png`, `own-family-mobile.png`.
+Снимки интерфейса: `previews/artifacts/family-tree-review/demo-selection-desktop.png`, `own-family-desktop.png`, `own-family-mobile.png`.
 
 ## Следующие отдельные улучшения
 

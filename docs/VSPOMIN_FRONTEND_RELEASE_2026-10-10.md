@@ -22,6 +22,6 @@
 
 ## Итоговая проверка
 
-Vercel dpl_Dn1cJp5qafTFbsP8E6iD1FUP4oj2 READY, alias vspomin.ai. Главная и /app/pricing HTTP200; HTML/SPA bundle не содержат backend-production-e1e8, JS использует https://api.vspomin.ai/api/v1 и новый каталог. Chrome на ширине320: scrollWidth314, hero display block, все изображения загружены, demo links0. Снимок портрета artifacts/domain-migration/mobile-landing-vspomin.jpg. Полный Google login после нового frontend return требует повторного входа владельца на новом origin; предыдущее Google API переключение уже проверено им.
+Vercel dpl_Dn1cJp5qafTFbsP8E6iD1FUP4oj2 READY, alias vspomin.ai. Главная и /app/pricing HTTP200; HTML/SPA bundle не содержат backend-production-e1e8, JS использует https://api.vspomin.ai/api/v1 и новый каталог. Chrome на ширине320: scrollWidth314, hero display block, все изображения загружены, demo links0. Снимок портрета previews/artifacts/domain-migration/mobile-landing-vspomin.jpg. Полный Google login после нового frontend return требует повторного входа владельца на новом origin; предыдущее Google API переключение уже проверено им.
 
 Точный cumulative patch относительно12324d3: VSPOMIN_FRONTEND_RELEASE_2026-10-10.patch. Это позволяет повторить выпуск без остальных рабочих изменений.

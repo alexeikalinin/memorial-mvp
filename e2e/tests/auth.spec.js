@@ -13,8 +13,10 @@ test.describe("Аутентификация", () => {
     await page.fill('[name="password"], input[type="password"]', "testpassword123");
     await page.click('button[type="submit"]');
 
-    // После регистрации сразу показываем форму первого мемориала.
-    await page.waitForURL("/memorials/new", { timeout: 30000 });
+    // После регистрации открывается вступление поверх формы первого мемориала.
+    await page.waitForURL(/\/memorials\/new\?welcome=1$/, { timeout: 30000 });
+    await page.locator('.tutorial-skip').click();
+    await page.waitForURL('/memorials/new');
     await expect(page).toHaveURL("/memorials/new");
   });
 
@@ -29,7 +31,9 @@ test.describe("Аутентификация", () => {
     await page.fill('[name="full_name"], [name="fullName"]', "Test User");
     await page.fill('[name="password"], input[type="password"]', "testpassword123");
     await page.click('button[type="submit"]');
-    await page.waitForURL("/memorials/new", { timeout: 20000 });
+    await page.waitForURL(/\/memorials\/new\?welcome=1$/, { timeout: 20000 });
+    await page.locator('.tutorial-skip').click();
+    await page.waitForURL('/memorials/new');
 
     await page.locator('.account-menu > summary').click();
     await page.getByTestId('logout-btn').click();
@@ -68,7 +72,9 @@ test.describe("Аутентификация", () => {
     await page.fill('[name="full_name"], [name="fullName"]', "Logout User");
     await page.fill('[name="password"], input[type="password"]', "logoutpass123");
     await page.click('button[type="submit"]');
-    await page.waitForURL("/memorials/new", { timeout: 20000 });
+    await page.waitForURL(/\/memorials\/new\?welcome=1$/, { timeout: 20000 });
+    await page.locator('.tutorial-skip').click();
+    await page.waitForURL('/memorials/new');
 
     await page.locator('.account-menu > summary').click();
     const logoutBtn = page.locator("[data-testid='logout-btn']").first();

@@ -115,20 +115,20 @@ Facebook: отдельный этап после Google/Яндекса; пред
 - `.claude/commands/session-log.md` — строки 1, 4
 - `.claude/commands/test-and-fix.md` — строки 8, 9, 10, 126
 - `.claude/commands/test-rag.md` — строки 1
-- `API_KEYS_GUIDE.md` — строки 170, 243
-- `CHECKLIST.md` — строки 51
+- `docs/setup/API_KEYS_GUIDE.md` — строки 170, 243
+- `docs/guides/CHECKLIST.md` — строки 51
 - `CLAUDE.md` — строки 13
-- `DEPLOY_CHECKLIST.md` — строки 5, 15, 22, 33, 34, 50, 53, 62, 67, 121
+- `docs/guides/DEPLOY_CHECKLIST.md` — строки 5, 15, 22, 33, 34, 50, 53, 62, 67, 121
 - `HANDOFF.md` — строки 1
-- `QUICK_START.md` — строки 54
+- `docs/guides/QUICK_START.md` — строки 54
 - `README.md` — строки 48, 69
-- `RUN_LOCAL.md` — строки 73
+- `docs/guides/RUN_LOCAL.md` — строки 73
 - `SESSION_LOG.md` — строки 3, 19, 23, 204, 206, 208, 229, 1173
-- `SPRINT_0_SUMMARY.md` — строки 7
-- `START_GUIDE.md` — строки 8, 23, 39, 54
-- `START_INSTRUCTIONS.md` — строки 12, 34, 57, 170, 175, 180
-- `STATUS.md` — строки 28
-- `TEST_RESULTS.md` — строки 19
+- `docs/archive/SPRINT_0_SUMMARY.md` — строки 7
+- `docs/guides/START_GUIDE.md` — строки 8, 23, 39, 54
+- `docs/guides/START_INSTRUCTIONS.md` — строки 12, 34, 57, 170, 175, 180
+- `docs/archive/STATUS.md` — строки 28
+- `docs/archive/TEST_RESULTS.md` — строки 19
 - `backend/.env.example` — строки 18, 23, 27
 - `backend/app/api/health.py` — строки 14
 - `backend/app/config.py` — строки 170

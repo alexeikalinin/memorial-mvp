@@ -86,3 +86,11 @@ build/
 Thumbs.db
 
 .vercel
+
+# Local QA captures can contain private data. Versioned examples stay tracked.
+/previews/*
+!/previews/README.md
+/.playwright-mcp/
+/mobile/qa/
+/qdrant_storage/
+/backend/qdrant_storage/

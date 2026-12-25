@@ -1,13 +1,14 @@
 import { test, expect } from '@playwright/test'
 import { createMemorial, uniqueEmail, uniqueUsername } from './helpers.js'
 
-// The current first-run flow opens creation directly, with no home checklist.
+// Close the introduction before exercising the creation form.
 test.beforeEach(async ({ page }) => {
   await page.goto('/register')
   await page.fill('[name=email]', uniqueEmail())
   await page.fill('[name=username]', uniqueUsername())
   await page.fill('[name=password]', 'TestPass123!')
   await page.click('button[type=submit]')
+  await page.locator('.tutorial-skip').click()
   await page.waitForURL('/memorials/new')
 })
 

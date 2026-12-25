@@ -38,4 +38,4 @@ Free вынесен отдельно: одна страница, до 15 тек�
 
 Опубликовано: https://memorial-mvp.vercel.app/ . Vercel READY, deployment dpl_5LiPYWC3zXn9k7sLehZ7wArxvvKc, https://memorial-20phv7r23-1alexeikalinin1-3683s-projects.vercel.app. HTML сборки точно совпал с проверенным исходником с корректной production API-подстановкой. Основной домен переключён через promote.
 
-Повторная проверка основного публичного домена в Chrome прошла: RU/EN на1440/390/320px, изображения, якоря, FAQ, формы с mock и отсутствие JS ошибок. Снимки artifacts/landing-pricing/desktop.png и mobile.png.
+Повторная проверка основного публичного домена в Chrome прошла: RU/EN на1440/390/320px, изображения, якоря, FAQ, формы с mock и отсутствие JS ошибок. Снимки previews/artifacts/landing-pricing/desktop.png и mobile.png.

@@ -46,11 +46,17 @@ vspomin.ai позволяет пользователям:
 
 ```
 memorial-mvp/
-├── backend/          # FastAPI приложение
-├── frontend/         # React приложение
-├── infrastructure/   # Deploy скрипты
-└── README.md
+├── backend/          # FastAPI, модели и серверные тесты
+├── frontend/         # Сайт, лендинг и веб-тесты
+├── mobile/           # Expo для iOS и Android, интеграционные тесты
+├── e2e/              # Сценарии Playwright
+├── design/           # Исходники фирменного стиля
+├── previews/         # Снимки, макеты и локальная галерея
+├── scripts/          # Служебные команды
+└── docs/             # Документация, план работ и архив
 ```
+
+[Документация](docs/README.md) · [Как открыть галерею и добавить превью](previews/README.md) · [План работ](docs/ROADMAP.md)
 
 ## 🚀 Быстрый старт
 

@@ -1,171 +1,68 @@
 import { test, expect } from '@playwright/test'
-import path from 'path'
+import { uniqueEmail, uniqueUsername } from './helpers.js'
 
-const SS_DIR = path.resolve('test-results/tutorial-audit')
-
-// Очищаем demo_tutorial_v1 перед каждым тестом, чтобы туториал начинался заново
-test.beforeEach(async ({ context }) => {
-  await context.addInitScript(() => {
-    localStorage.removeItem('demo_tutorial_v1')
-  })
+// The old /demo route now redirects home. Test the real registration journey.
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/register')
+  await page.fill('[name=email]', uniqueEmail())
+  await page.fill('[name=username]', uniqueUsername())
+  await page.fill('[name=password]', 'TestPass123!')
+  await page.click('button[type=submit]')
+  await expect(page.locator('dialog.cinema')).toBeVisible()
 })
 
-test('Step 1 — overlay on /demo (first visit)', async ({ page }) => {
-  await page.goto('/demo')
-  await page.waitForLoadState('networkidle')
-
-  const overlay = page.locator('.dt-overlay')
-  await expect(overlay).toBeVisible({ timeout: 5000 })
-
-  const card = page.locator('.dt-card')
-  await expect(card).toBeVisible()
-
-  // Проверяем контент
-  await expect(card.locator('.dt-emoji')).toHaveText('👨‍👩‍👧‍👦')
-  await expect(card.locator('.dt-title')).toHaveText('4 families. 5 generations.')
-  await expect(card.locator('.dt-btn-primary')).toHaveText("Let's go →")
-  await expect(card.locator('.dt-btn-skip')).toHaveText('Skip tutorial')
-
-  await page.screenshot({ path: `${SS_DIR}/step1-overlay.png`, fullPage: false })
+test('Welcome has eight frames, a visible brand and a loaded cover', async ({ page }) => {
+  await expect(page.locator('.cinema-meter b')).toHaveCount(8)
+  await expect(page.locator('.cinema-row img')).toBeVisible()
+  await expect.poll(() => page.locator('.cinema-scene img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0)
 })
 
-test('Step 2 — hint after clicking family card', async ({ page }) => {
-  await page.goto('/demo')
-  await page.waitForLoadState('networkidle')
-
-  // Шаг 1 видим — кликаем "Let's go"
-  await page.locator('.dt-btn-primary').click()
-  await expect(page.locator('.dt-overlay')).not.toBeVisible()
-
-  // Кликаем на первую семью
-  const familyCard = page.locator('.demo-family-card').first()
-  await expect(familyCard).toBeVisible({ timeout: 5000 })
-  await familyCard.click()
-
-  // Шаг 2 — hint в секции членов семьи
-  const hint = page.locator('.dt-hint')
-  await expect(hint).toBeVisible({ timeout: 3000 })
-  await expect(hint.locator('.dt-hint-title')).toHaveText('Meet the family')
-
-  await page.screenshot({ path: `${SS_DIR}/step2-hint.png`, fullPage: false })
+test('All seven chapters lead to the blank form', async ({ page }) => {
+  for (let i = 1; i <= 7; i++) {
+    await page.locator('.tutorial-next').click()
+    await expect(page.locator('.cinema-meter .past')).toHaveCount(i)
+    await expect(page.locator('#cinema-title')).not.toBeEmpty()
+  }
+  await page.locator('.tutorial-next').click()
+  await expect(page).toHaveURL('/memorials/new')
+  await expect(page.locator('[name=name]')).toHaveValue('')
 })
 
-test('Step 3 — hint on memorial page (chat section)', async ({ page }) => {
-  await page.goto('/demo')
-  await page.waitForLoadState('networkidle')
-
-  // Шаг 1 → кликаем Let's go
-  await page.locator('.dt-btn-primary').click()
-
-  // Кликаем семью
-  await page.locator('.demo-family-card').first().click()
-  await page.waitForSelector('.demo-member-card', { timeout: 5000 })
-
-  // Кликаем на первого члена семьи → переходим на /m/:id?demo_step=3
-  await page.locator('.demo-member-card').first().click()
-  await page.waitForLoadState('networkidle')
-
-  // Убеждаемся что мы на странице мемориала
-  await expect(page).toHaveURL(/\/m\/\d+/)
-
-  // Шаг 3 hint должен быть виден в секции chat
-  const hint = page.locator('.dt-hint')
-  await expect(hint).toBeVisible({ timeout: 5000 })
-  await expect(hint.locator('.dt-hint-title')).toHaveText('Chat with the avatar')
-
-  // Scroll hint into view for screenshot (scrollIntoView fires async via useEffect)
-  await hint.scrollIntoViewIfNeeded()
-  await page.waitForTimeout(400)
-  await page.screenshot({ path: `${SS_DIR}/step3-chat-hint.png`, fullPage: false })
+test('Previous returns to the introduction', async ({ page }) => {
+  const title = page.locator('#cinema-title')
+  const intro = await title.innerText()
+  await page.locator('.tutorial-next').click()
+  await page.locator('.tutorial-prev').click()
+  await expect(title).toHaveText(intro)
 })
 
-test('Step 4 — hint on memories tab', async ({ page }) => {
-  await page.goto('/demo')
-  await page.waitForLoadState('networkidle')
-
-  await page.locator('.dt-btn-primary').click()
-  await page.locator('.demo-family-card').first().click()
-  await page.waitForSelector('.demo-member-card', { timeout: 5000 })
-  await page.locator('.demo-member-card').first().click()
-  await page.waitForLoadState('networkidle')
-
-  // Закрываем шаг 3 кликом "Got it →"
-  await expect(page.locator('.dt-hint')).toBeVisible({ timeout: 5000 })
-  await page.locator('.dt-hint-close').click()
-
-  // Кликаем вкладку Memories
-  const memoriesTab = page.locator('.public-nav button', { hasText: /Memories/ })
-  await expect(memoriesTab).toBeVisible()
-  await memoriesTab.click()
-
-  // Шаг 4 hint
-  const hint = page.locator('.dt-hint')
-  await expect(hint).toBeVisible({ timeout: 3000 })
-  await expect(hint.locator('.dt-hint-title')).toHaveText('Memories power the avatar')
-
-  await page.screenshot({ path: `${SS_DIR}/step4-memories-hint.png`, fullPage: false })
+test('Arrow keys navigate both ways', async ({ page }) => {
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.cinema-meter .past')).toHaveCount(1)
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('.cinema-meter .past')).toHaveCount(0)
 })
 
-test('Step 5 — one big family hint', async ({ page }) => {
-  await page.goto('/demo')
-  await page.waitForLoadState('networkidle')
-
-  await page.locator('.dt-btn-primary').click()
-  await page.locator('.demo-family-card').first().click()
-  await page.waitForSelector('.demo-member-card', { timeout: 5000 })
-  await page.locator('.demo-member-card').first().click()
-  await page.waitForLoadState('networkidle')
-
-  // Step 3 → закрыть
-  await expect(page.locator('.dt-hint')).toBeVisible({ timeout: 5000 })
-  await page.locator('.dt-hint-close').click()
-
-  // Memories tab
-  await page.locator('.public-nav button', { hasText: /Memories/ }).click()
-
-  // Step 4 видим
-  await expect(page.locator('.dt-hint')).toBeVisible({ timeout: 3000 })
-  await expect(page.locator('.dt-hint .dt-hint-title')).toHaveText('Memories power the avatar')
-
-  // Step 4 → закрыть → step 5
-  await page.locator('.dt-hint-close').click()
-  await expect(page.locator('.dt-hint')).toBeVisible({ timeout: 2000 })
-  await expect(page.locator('.dt-hint .dt-hint-title')).toHaveText('One big family')
-  // Verify updated text (no hardcoded "Sean")
-  await expect(page.locator('.dt-hint .dt-hint-text')).toContainText('connected across generations')
-
-  await page.locator('.dt-hint').scrollIntoViewIfNeeded()
-  await page.waitForTimeout(300)
-  await page.screenshot({ path: `${SS_DIR}/step5-one-big-family.png`, fullPage: false })
+test('Reduced motion starts paused and playback can be toggled', async ({ page }) => {
+  const pause = page.locator('.cinema-pause')
+  await expect(pause).toHaveAccessibleName(/Продолжить|Resume/)
+  await pause.click()
+  await expect(pause).toHaveAccessibleName(/Пауза|Pause/)
+  await pause.click()
+  await expect(pause).toHaveAccessibleName(/Продолжить|Resume/)
 })
 
-test('Skip tutorial — overlay skip clears all steps', async ({ page }) => {
-  await page.goto('/demo')
-  await page.waitForLoadState('networkidle')
-
-  await page.locator('.dt-btn-skip').click()
-
-  // Overlay должен исчезнуть
-  await expect(page.locator('.dt-overlay')).not.toBeVisible()
-
-  // localStorage должен быть "done"
-  const val = await page.evaluate(() => localStorage.getItem('demo_tutorial_v1'))
-  expect(val).toBe('done')
-
-  await page.screenshot({ path: `${SS_DIR}/skip-tutorial.png`, fullPage: false })
+test('Skip returns to creation with privacy enabled', async ({ page }) => {
+  await page.locator('.tutorial-skip').click()
+  await expect(page).toHaveURL('/memorials/new')
+  await expect(page.locator('[name=is_public]')).not.toBeChecked()
 })
 
-test('No tutorial on /demo when already done', async ({ page }) => {
-  // page.addInitScript runs AFTER context.addInitScript (beforeEach clears),
-  // so setting "done" here wins on first navigation
-  await page.addInitScript(() => {
-    localStorage.setItem('demo_tutorial_v1', 'done')
-  })
-  await page.goto('/demo')
-  await page.waitForLoadState('networkidle')
-
-  await expect(page.locator('.dt-overlay')).not.toBeVisible()
-  await expect(page.locator('.dt-hint')).not.toBeVisible()
-
-  await page.screenshot({ path: `${SS_DIR}/no-tutorial-when-done.png`, fullPage: false })
+test('Finished introduction stays closed on refresh', async ({ page }) => {
+  await page.locator('.tutorial-skip').click()
+  await expect(page).toHaveURL('/memorials/new')
+  await page.reload()
+  await expect(page.locator('[name=name]')).toBeVisible()
+  await expect(page.locator('dialog.cinema')).toHaveCount(0)
 })

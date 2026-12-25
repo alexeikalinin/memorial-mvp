@@ -1,3 +1,5 @@
+25.12.2026 — Поиск проверен на двух аккаунтах с учётом даты ухода и приватности. Снимки и прототипы в previews, навигация в docs/README.md. Подробности в SESSION_LOG.md.
+
 25.12.2026 — Синхронизированы исходники Expo и раскладка дерева на сайте. Статус автоматической публикации проверять по main.
 
 24.12.2026 — Подготовлено к публикации. Серверные тесты 460 прошли, 11 пропущены. Повторный вход через Google после удаления двух выбранных тестовых аккаунтов проверен на синтетической базе. Тег отката service-before-mobile-onboarding-20261224. Реальную регистрацию проходит владелец.
@@ -70,7 +72,7 @@
 
 16.10: локальный fix Fish <270s готов,15tests passed; не опубликован. Новый фокус — качество клона мамы через Fish кабинет и подключение voiceID; ждём исходные записи или выбранный voiceID. Production65c6b52. Подробности SESSION_LOG.md.
 
-16.10:65c6b52 pushed/deployed; Railway8671d948SUCCESS, VercelDfp2znskicQJg6kKwBMKsTaq8ocU success/vspomin.ai,CI38820690142green.318backend/14frontend/build, Chromium+WebKit8sizes, guest5/auth15, invitevoice→moderation/author, realRU/ENWhisper, all46signs API passed. Liveguestprivacy/transcribe401/footerpassed. docs/MOBILE_RELEASE_QA_2026-10-16.md +artifacts/mobile-qa-2026-10-16. PhysicaliPhone/mic и newpaidcheckout не проверены; newplans заявки, legacyquotas прежние. RootHEAD12324d3 сохранён, releaseclone65c6b52clean;SESSION_LOG.md.
+16.10:65c6b52 pushed/deployed; Railway8671d948SUCCESS, VercelDfp2znskicQJg6kKwBMKsTaq8ocU success/vspomin.ai,CI38820690142green.318backend/14frontend/build, Chromium+WebKit8sizes, guest5/auth15, invitevoice→moderation/author, realRU/ENWhisper, all46signs API passed. Liveguestprivacy/transcribe401/footerpassed. docs/MOBILE_RELEASE_QA_2026-10-16.md +previews/artifacts/mobile-qa-2026-10-16. PhysicaliPhone/mic и newpaidcheckout не проверены; newplans заявки, legacyquotas прежние. RootHEAD12324d3 сохранён, releaseclone65c6b52clean;SESSION_LOG.md.
 
 16.10 mobileQA browser passed Chromium/WebKit8sizes, guest5/auth15, invite voice→pending→approve/author; real syntheticWhisperMP4 passed.318backend/14front/buildpassed. New fixes ready forcommit/deploy, isolated/private/tmp/memorial-moderated-release-20261015; rootHEADunchanged. docs/MOBILE_RELEASE_QA_2026-10-16.md;SESSION_LOG.md.
 
@@ -130,23 +132,23 @@ v11: добавлен минимальный зазор 28px между имен
 
 Контрольная точка по запросу владельца: checkpoint-2026-10-09-2305. 293backend/11frontendtests,build/flake8passed. Текущее состояние подготовлено кpush/deploy; инструкция отката docs/CHECKPOINT_2026-10-09_2305.md. Подробности SESSION_LOG.md.
 
-Локально готов inlineeditor композиции (стрелки/drag/resize/font/size, desktop/mobilelayout), подсказки и API знаков памяти24ч +ownerjournal «⋯ → Знаки памяти». 16backendtests/UIреальныхReactcomponents прошли. Durablepreview memorial-carnations-preview.html используетdemoadapter; app сохраняетнасервер. Production не опубликован. Документ docs/MEMORIAL_APPEARANCE_DESIGN.md; снимки artifacts/memorial-carnations/inline-editor-*.png/signs-journal.png. Подробности SESSION_LOG.md.
+Локально готов inlineeditor композиции (стрелки/drag/resize/font/size, desktop/mobilelayout), подсказки и API знаков памяти24ч +ownerjournal «⋯ → Знаки памяти». 16backendtests/UIреальныхReactcomponents прошли. Durablepreview memorial-carnations-preview.html используетdemoadapter; app сохраняетнасервер. Production не опубликован. Документ docs/MEMORIAL_APPEARANCE_DESIGN.md; снимки previews/artifacts/memorial-carnations/inline-editor-*.png/signs-journal.png. Подробности SESSION_LOG.md.
 
-Реализовано локально «⋯ → Оформление»: фраза, red/white/none цветы,5свечей/лампадка/фонарь и none; сохранениеpermemorial и public. Центрирование фото в preview/quote исправлены. 13backendtests +6повторно,build/3frontendtests/UIharness прошли. Production не опубликован. Документ docs/MEMORIAL_APPEARANCE_DESIGN.md, снимки artifacts/memorial-carnations/settings-ui*.png. Подробности SESSION_LOG.md.
+Реализовано локально «⋯ → Оформление»: фраза, red/white/none цветы,5свечей/лампадка/фонарь и none; сохранениеpermemorial и public. Центрирование фото в preview/quote исправлены. 13backendtests +6повторно,build/3frontendtests/UIharness прошли. Production не опубликован. Документ docs/MEMORIAL_APPEARANCE_DESIGN.md, снимки previews/artifacts/memorial-carnations/settings-ui*.png. Подробности SESSION_LOG.md.
 
-Первый вариант с гвоздиками выбран. Интерактивное превью свечи/цветов: memorial-carnations-preview.html?v=4; demo24ч, переключение времени, история и сброс. Срок пока предложение; API/production не менялись. Снимки artifacts/memorial-carnations/demo-*.png. Подробности SESSION_LOG.md.
+Первый вариант с гвоздиками выбран. Интерактивное превью свечи/цветов: memorial-carnations-preview.html?v=4; demo24ч, переключение времени, история и сброс. Срок пока предложение; API/production не менялись. Снимки previews/artifacts/memorial-carnations/demo-*.png. Подробности SESSION_LOG.md.
 
-Новое превью с генерированными красными гвоздиками, внешней свечой и ⋯: frontend/public/memorial-carnations-preview.html (3варианта). PNG preview-carnations/red-carnations-v1.png; снимки artifacts/memorial-carnations/. Desktop/mobile проверены; production не менялся, ждём оценку. Подробности SESSION_LOG.md.
+Новое превью с генерированными красными гвоздиками, внешней свечой и ⋯: frontend/public/memorial-carnations-preview.html (3варианта). PNG preview-carnations/red-carnations-v1.png; снимки previews/artifacts/memorial-carnations/. Desktop/mobile проверены; production не менялся, ждём оценку. Подробности SESSION_LOG.md.
 
-Каталог20 разных шапок готов: frontend/public/memorial-compositions-preview.html?v=3 (фильтры/избранное/desktop-mobile/⋯). Mobile190–272px; menus и overflow проверены. Production не менялся; следующий шаг выбор номеров. Снимки artifacts/memorial-compositions/catalog-20-*.png. Подробности SESSION_LOG.md.
+Каталог20 разных шапок готов: frontend/public/memorial-compositions-preview.html?v=3 (фильтры/избранное/desktop-mobile/⋯). Mobile190–272px; menus и overflow проверены. Production не менялся; следующий шаг выбор номеров. Снимки previews/artifacts/memorial-compositions/catalog-20-*.png. Подробности SESSION_LOG.md.
 
-Превью композиций шапки уплотнено по замечанию пользователя: крупнее свечи/цветы/альбом, широкие соединённые ветви. Новый снимок artifacts/memorial-compositions/first-hero.png; HTML прежний. Production не менялся. Подробности SESSION_LOG.md.
+Превью композиций шапки уплотнено по замечанию пользователя: крупнее свечи/цветы/альбом, широкие соединённые ветви. Новый снимок previews/artifacts/memorial-compositions/first-hero.png; HTML прежний. Production не менялся. Подробности SESSION_LOG.md.
 
 Логотипы обновлены и опубликованы: e65fd8f, Vercel READY. Горизонтальные на сайте/в шапке/hero, квадратные на auth, light/dark, крупная подпись. Чистый build и11 frontend-тестов OK, live проверено. Основа design/brand; остальные локальные правки не публиковались. Подробнее SESSION_LOG.md.
 
 Логотипы утверждённого набора подключены: горизонтальные для шапки/hero/footer, квадратные для auth, light/dark. Выпуск только логотипов в проверке/публикации. Основа design/brand. Детали SESSION_LOG.md.
 
-Четыре превью композиций шапки: frontend/public/memorial-compositions-preview.html (desktop/mobile), снимки artifacts/memorial-compositions/. В ROADMAP добавлены MEMORY-1–3 (авторские композиции, памятные даты, альбомы с фото/голосом). Ожидается выбор оформления; production не менялся. Подробности SESSION_LOG.md.
+Четыре превью композиций шапки: frontend/public/memorial-compositions-preview.html (desktop/mobile), снимки previews/artifacts/memorial-compositions/. В ROADMAP добавлены MEMORY-1–3 (авторские композиции, памятные даты, альбомы с фото/голосом). Ожидается выбор оформления; production не менялся. Подробности SESSION_LOG.md.
 
 Актуальная основа логотипа утверждена и сохранена в design/brand/ (master-reference + листы01–12 + README). Брать за основу этот каталог. Старый PDF от Claude удалён по запросу. Старые генерации остаются архивом; сайт этим действием не менялся. Подробнее SESSION_LOG.md.
 
@@ -154,15 +156,15 @@ v11: добавлен минимальный зазор 28px между имен
 
 Логотип: текущий raised-wordmark/large-RU принят как основа. Показаны12 превью форматов/палитр по структуре PDF. Ожидается оценка перед сохранением production-набора; сайт без изменений. Пути и детали SESSION_LOG.md.
 
-Логотип: женский профиль отвергнут. Новый preview прежнего знака с поднятым wordmark/крупной кириллицей: design-previews/current-logo-raised-wordmark-large-ru-v1.png. Production без новых изменений; положение V требует оценки. Детали SESSION_LOG.md.
+Логотип: женский профиль отвергнут. Новый preview прежнего знака с поднятым wordmark/крупной кириллицей: previews/design/current-logo-raised-wordmark-large-ru-v1.png. Production без новых изменений; положение V требует оценки. Детали SESSION_LOG.md.
 
-Финальный выпуск 4a45a29 отправлен: Vercel READY/Railway SUCCESS. Везде широкая подпись ВСПОМИНАЙ, light бронза/dark золото; live проверено. 284 backend/11 frontend,build/flake8/PG schema OK. GitHub CI пока in_progress. Женский профиль только preview design-previews/current-logo-feminine-hair-v1.png. Детали SESSION_LOG.md.
+Финальный выпуск 4a45a29 отправлен: Vercel READY/Railway SUCCESS. Везде широкая подпись ВСПОМИНАЙ, light бронза/dark золото; live проверено. 284 backend/11 frontend,build/flake8/PG schema OK. GitHub CI пока in_progress. Женский профиль только preview previews/design/current-logo-feminine-hair-v1.png. Детали SESSION_LOG.md.
 
 Золотой логотип выбран и опубликован на https://memorial-mvp.vercel.app (сайт + app), commit 5297844 локально. GitHub push требует восстановления авторизации. Старые активы/генерации сохранены в design-previews. Русская подпись ВСПОМИНАЙ пока в отдельном превью; последний запрос — на всю ширину vspomin.ai. Детали SESSION_LOG.md.
 
 # Семейное дерево — текущий рабочий этап (2026-10-09)
 
-Локально реализованы боковая панель выбранного человека, поиск/создание родственника, запросы связи между владельцами, защита приватности/циклов, запрос editor и передача владения с принятием получателем. Существующее портретное дерево и ручная расстановка сохранены. 94 backend-теста и8 frontend-тестов прошли, build успешен, два браузерных сценария проверены на отдельной копии демо-базы. Без публикации. Подробности и ограничения: docs/FAMILY_TREE_IMPLEMENTATION_2026-10-09.md и SESSION_LOG.md. Следующий шаг — пользовательский просмотр снимков artifacts/family-tree-review/ и staging-проверка PostgreSQL перед публикацией; модерация споров/полный журнал правок ещё отдельные задачи.
+Локально реализованы боковая панель выбранного человека, поиск/создание родственника, запросы связи между владельцами, защита приватности/циклов, запрос editor и передача владения с принятием получателем. Существующее портретное дерево и ручная расстановка сохранены. 94 backend-теста и8 frontend-тестов прошли, build успешен, два браузерных сценария проверены на отдельной копии демо-базы. Без публикации. Подробности и ограничения: docs/FAMILY_TREE_IMPLEMENTATION_2026-10-09.md и SESSION_LOG.md. Следующий шаг — пользовательский просмотр снимков previews/artifacts/family-tree-review/ и staging-проверка PostgreSQL перед публикацией; модерация споров/полный журнал правок ещё отдельные задачи.
 
 # Handoff — Memorial MVP
 > Обновлено: 2026-10-09
