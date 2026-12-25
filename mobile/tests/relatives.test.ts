@@ -102,7 +102,7 @@ test("oak joins a single couple, connects shared children at the heart and other
   assert.equal(descents.length,4);
   assert.equal(descents.find(b => b.x2===x(-3) && b.y2<tree.center.y)?.x1,(x(1)+x(2))/2);
   assert.equal(descents.find(b => b.x2===x(4) && b.y2<tree.center.y)?.x1,x(2));
-  assert.deepEqual(tree.rows.map(row => row.people.map(p => p.id)),[[6],[1,2,5],[-3,4]]);
+  assert.deepEqual(tree.rows.map(row => row.people.map(p => p.id)),[[6],[5,1,2],[-3,4]]);
   assert.ok(tree.width < 386);
   assert.equal(oakOffset(tree,386),tree.width/2);
   assert.ok(oakOffset(tree,320) + 160 >= x(2)+tileWidth/2);

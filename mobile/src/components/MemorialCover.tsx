@@ -9,22 +9,18 @@ import { sceneImages } from "./sceneImages";
 import { PrivateImage } from "./MediaPlayers";
 
 export function Ornament({ cell, flowers = false, size = flowers ? 86 : 68 }: { cell: number; flowers?: boolean; size?: number }) {
-  // White lilies, pink roses and purple asters share the new three-cell strip.
-  const freshIndex = flowers ? [19, 9, 28].indexOf(cell) : -1;
-  const fresh = freshIndex >= 0;
-  const index = fresh ? freshIndex : cell;
-  const cols = fresh ? 3 : flowers ? 6 : 5;
+  const cols = flowers ? 6 : 5;
   return (
     <View style={{ width: size, height: size, overflow: "hidden" }}>
       <Image
         accessible={false}
-        source={fresh ? require("../../assets/fresh.webp") : flowers ? require("../../assets/flowers-6x6-v2.png") : require("../../assets/candles-5x2-v1.png")}
+        source={flowers ? require("../../assets/flowers-6x6-v2.png") : require("../../assets/candles-5x2-v1.png")}
         resizeMode="stretch"
         style={{
           width: cols * size,
-          height: (fresh ? 1 : flowers ? 6 : 2) * size,
-          left: -(index % cols) * size,
-          top: -Math.floor(index / cols) * size,
+          height: (flowers ? 6 : 2) * size,
+          left: -(cell % cols) * size,
+          top: -Math.floor(cell / cols) * size,
           position: "absolute",
         }}
       />

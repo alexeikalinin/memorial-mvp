@@ -1,7 +1,26 @@
+import type { CenterItem, Privacy, KinSettings, KinProposal, KinResult, KinRequest, KinRole, KinRelation } from "../utils/kin";
 import { portraits } from "./portraitCache";
 import { appendUpload } from "./upload";
 /** Mobile transport only. The existing FastAPI service remains the source of truth. */
 export type Role = "owner" | "editor" | "viewer";
+export type SharedRole = Exclude<Role, "owner">;
+export interface AccessRequest {
+  id: number;
+  user_id: number;
+  user_email: string;
+  requested_role: SharedRole;
+  message?: string | null;
+}
+export interface OwnershipTransfer {
+  id: number;
+  memorial_id: number;
+  memorial_name: string | null;
+  from_user_id: number;
+  to_user_id: number;
+  recipient_email: string | null;
+  keep_editor: boolean;
+  status: "pending" | "accepted" | "rejected" | "cancelled";
+}
 export const relationLabels = {
   daughter: "Дочь", son: "Сын", mother: "Мать", father: "Отец",
   wife: "Жена", husband: "Муж", sister: "Сестра", brother: "Брат",
@@ -71,6 +90,7 @@ export interface Memorial {
   is_demo_seed?: boolean;
   portrait_settings?: { cover?: { crop?: unknown } | null; avatar?: { media_id?: number | null; crop?: unknown } | null } | null;
   appearance_settings?: MemorialAppearance | null;
+  tree_layout_json?: { oakRows?: unknown } | null;
   id: number;
   name: string;
   description?: string | null;
@@ -82,6 +102,7 @@ export interface Memorial {
   cover_photo_id?: number | null;
   cover_photo_url?: string | null;
   is_public: boolean;
+  allow_memories?: boolean;
   current_user_role?: Role | null;
   media?: Media[];
   memories?: Memory[];
@@ -110,6 +131,7 @@ export interface FamilyEdge {
   label?: string | null;
 }
 export interface RelativeProfile {
+  restricted?: boolean;
   generation?: number;
   neighbor_count?: number;
   maiden_name?: string | null;
@@ -214,6 +236,11 @@ export type MemorialSign = SignInput & {
 };
 
 export class MobileApi {
+  signJournal(id: number, offset = 0) {
+    return this.request<{ total: number; items: MemorialSign[] }>(
+      `/memorials/${id}/signs/journal?offset=${offset}&limit=100`,
+    );
+  }
   activeSigns(id: number) {
     return this.request<{ items: MemorialSign[]; candle_lit: boolean }>(`/memorials/${id}/signs`);
   }
@@ -281,7 +308,7 @@ export class MobileApi {
     const controller = new AbortController();
     const timeout = setTimeout(
       () => controller.abort(),
-      path.includes("/avatar/chat")
+      path.includes("/avatar/chat") || path === "/auth/me/delete"
         ? 120000
         : path.includes("/upload") || init.body instanceof FormData
           ? 120000
@@ -369,6 +396,26 @@ export class MobileApi {
     }
   }
 
+  yandexStatus() {
+    return this.retryUnavailable(() =>
+      this.request<{ enabled: boolean }>("/auth/yandex/mobile/status", {}, false),
+    );
+  }
+  async completeYandex(verifier: string, code: string) {
+    const revision = this.revision;
+    const { access_token } = await this.request<{ access_token: string }>(
+      "/auth/yandex/exchange",
+      { method: "POST", body: JSON.stringify({ verifier, code }) },
+      false,
+    );
+    if (!access_token) throw new Error("Яндекс не завершил вход. Повторите попытку.");
+    // Resolve the account with the new token before replacing any local session.
+    const user = await this.request<User>(
+      "/auth/me", { headers: { Authorization: `Bearer ${access_token}` } }, false,
+    );
+    await this.acceptSession(access_token, revision);
+    return user;
+  }
   startGoogle(challenge: string) {
     return this.retryUnavailable(() => this.beginGoogle(challenge));
   }
@@ -434,7 +481,7 @@ export class MobileApi {
   private async fetchAlbum(elevated: boolean) {
     const revision = this.revision;
     // Legacy list includes all public pages. Keep "My pages" restricted to actual ACL.
-    const pages = (await this.retryUnavailable(() => this.request<Memorial[]>("/memorials/")))
+    const pages = (await this.retryUnavailable(() => this.request<Memorial[]>("/memorials/?personal=true")))
       .filter(page => !page.is_demo_seed);
     if (pages.every(page => page.current_user_role !== undefined)) {
       return pages.filter(page => !!page.current_user_role);
@@ -471,6 +518,7 @@ export class MobileApi {
     return this.request<Memorial>(`/memorials/${id}`);
   }
   createMemorial(data: {
+    birth_city?: string;
     name: string;
     description?: string;
     maiden_name?: string | null;
@@ -570,6 +618,88 @@ export class MobileApi {
       body: form,
     });
   }
+  usage() {
+    return this.request<{
+      plan: string; period: string; chat_messages_used: number;
+      chat_messages_limit: number | null; plan_expires_at: string | null;
+    }>("/billing/usage");
+  }
+  joinWaitlist(email: string) {
+    return this.request<{already_registered: boolean}>("/waitlist/", {
+      method: "POST", body: JSON.stringify({email, source:"mobile-pricing"}),
+    });
+  }
+  deleteAccount(email: string, confirmation: string) {
+    return this.request<unknown>("/auth/me/delete", {
+      method: "POST", body: JSON.stringify({email, confirmation}),
+    });
+  }
+  privacy(id: number, changes?: Privacy) {
+    return this.request<Privacy>(`/kin/${id}/privacy`, changes ?
+      {method: "PUT", body: JSON.stringify(changes)} : {});
+  }
+  pageOptions(id:number) {
+    return this.request<Pick<Privacy,"allow_access"|"allow_memories"|"allow_family">>(`/kin/${id}/options`);
+  }
+  askToRead(id:number, note:string) {
+    return this.request<AccessRequest>(`/memorials/${id}/access/request`, {
+      method:"POST",body:JSON.stringify({requested_role:"viewer",message:note}),
+    });
+  }
+  sharePage(id: number) {
+    return this.request<{link: string; qr: string}>(`/kin/${id}/share`);
+  }
+  center() {
+    return this.request<CenterItem[]>("/kin/center");
+  }
+  reviewFamily(id: number, decision: "accept" | "reject" | "cancel") {
+    return this.request<unknown>(`/family/requests/${id}`+(decision==="cancel" ? "" : "/respond"),
+      decision==="cancel" ? {method:"DELETE"} : {method:"POST", body:JSON.stringify({decision})});
+  }
+  kinSearch(q: string, filters: {
+    birth_year?: string; death_year?: string; town?: string;
+    birth_approx?: boolean; death_approx?: boolean;
+  } = {}) {
+    const query = new URLSearchParams({q: q.trim()});
+    for (const key of ["birth", "death"] as const) {
+      const year = filters[`${key}_year`]?.trim();
+      if (year) {
+        query.set(`${key}_year`, year);
+        if (filters[`${key}_approx`]) query.set(`${key}_approx`, "true");
+      }
+    }
+    if (filters.town?.trim()) query.set("town", filters.town.trim());
+    return this.request<KinResult[]>("/kin/search?" + query.toString());
+  }
+  kinMatches(person: {name: string; birth_date: string; death_date: string; birth_city: string}) {
+    return this.request<KinResult[]>("/kin/matches", {method:"POST", body:JSON.stringify(person)});
+  }
+  kinMemory(id: number, content: string) {
+    return this.request<unknown>(`/kin/${id}/memory`, {method:"POST", body:JSON.stringify({ content: content.trim() })});
+  }
+  kinResolve(code: string) {
+    return this.request<KinResult[]>("/kin/resolve", {method:"POST", body:JSON.stringify({code})});
+  }
+  kinSettings(id:number, changes?: Pick<KinSettings,"mode"|"town"> & {rotate?:boolean}) {
+    return this.request<KinSettings>(`/kin/${id}/settings`, changes ?
+      {method:"PUT",body:JSON.stringify(changes)} : {});
+  }
+  kinRequests() { return this.request<KinRequest[]>("/kin/requests"); }
+  kinPropose(proposal:KinProposal) {
+    return this.request<unknown>("/kin/requests",{method:"POST",body:JSON.stringify(proposal)});
+  }
+  kinRespond(id:number,link:boolean,role:KinRole,block=false) {
+    return this.request<unknown>(`/kin/requests/${id}/respond`,{method:"POST",body:JSON.stringify({link,role,block})});
+  }
+  kinUnblock(id:number) { return this.request<unknown>(`/kin/requests/${id}/unblock`,{method:"POST"}); }
+  kinCancel(id:number) {
+    return this.request<unknown>(`/kin/requests/${id}`,{method:"DELETE"});
+  }
+  kinConnect(id:number,target:number,relation:KinRelation) {
+    return this.request<unknown>(`/family/memorials/${id}/relationships`,{method:"POST",body:JSON.stringify({
+      related_memorial_id:target,relationship_type:relation,is_public:false,
+    })});
+  }
   getRelationships(id: number) {
     return this.request<Relationship[]>(
       `/family/memorials/${id}/relationships`,
@@ -627,6 +757,38 @@ export class MobileApi {
   }
   chatMembers(id: number) {
     return this.request<ChatMember[]>(`/memorials/${id}/access`);
+  }
+  grantAccess(id: number, email: string, role: SharedRole) {
+    return this.request<ChatMember>(`/memorials/${id}/access`, {
+      method: "POST", body: JSON.stringify({ email: email.trim().toLowerCase(), role }),
+    });
+  }
+  updateAccess(id: number, userId: number, role: SharedRole) {
+    return this.request<ChatMember>(`/memorials/${id}/access/${userId}`, {
+      method: "PATCH", body: JSON.stringify({ role }),
+    });
+  }
+  revokeAccess(id: number, userId: number) {
+    return this.request<void>(`/memorials/${id}/access/${userId}`, { method: "DELETE" });
+  }
+  accessRequests(id: number) {
+    return this.request<AccessRequest[]>(`/memorials/${id}/access/requests`);
+  }
+  reviewAccess(id: number, requestId: number, decision: "approve" | "reject") {
+    return this.request<ChatMember | void>(`/memorials/${id}/access/requests/${requestId}/${decision}`, { method: "POST" });
+  }
+  ownershipTransfers() {
+    return this.request<OwnershipTransfer[]>("/memorials/ownership/transfers");
+  }
+  transferOwnership(id: number, email: string, keepEditor: boolean) {
+    return this.request<OwnershipTransfer>(`/memorials/${id}/ownership/transfer`, {
+      method: "POST", body: JSON.stringify({ email: email.trim().toLowerCase(), keep_editor: keepEditor }),
+    });
+  }
+  respondToTransfer(transferId: number, decision: "accept" | "reject" | "cancel") {
+    return this.request<OwnershipTransfer>(`/memorials/ownership/transfers/${transferId}/respond`, {
+      method: "POST", body: JSON.stringify({ decision }),
+    });
   }
   setChatRelation(id: number, userId: number, relation: ChatRelation) {
     return this.request<ChatMember>(`/memorials/${id}/access/${userId}/chat-relation`, {

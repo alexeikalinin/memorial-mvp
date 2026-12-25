@@ -1,0 +1,77 @@
+appId: ai.vspomin.mobile
+name: Native account, archive and chat smoke
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Продолжить с Google|Мои страницы"
+    timeout: 90000
+- runFlow:
+    when:
+      visible: "Мои страницы"
+    commands:
+      - tapOn: "Открыть профиль"
+      - scrollUntilVisible:
+          element: "Выйти из аккаунта"
+      - tapOn: "Выйти из аккаунта"
+      - tapOn: "Выйти"
+- extendedWaitUntil:
+    visible: "Продолжить с Google"
+    timeout: 90000
+- scrollUntilVisible:
+    element: "Электронная почта"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "field:Электронная почта"
+- eraseText: 80
+- inputText: "mobile-qa@example.com"
+- pressKey: Enter
+- waitForAnimationToEnd
+- inputText: "MobileTest123!"
+- waitForAnimationToEnd
+- tapOn: "Войти"
+- extendedWaitUntil:
+    visible: "Мои страницы"
+    timeout: 30000
+- takeScreenshot: native-home
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Мои страницы"
+    timeout: 30000
+- scrollUntilVisible:
+    element: ".*Соколова Александра Константиновна.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: ".*Соколова Александра Константиновна.*"
+- assertVisible: "Семейная страница · доступ ограничен"
+- scrollUntilVisible:
+    element: "Родные.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Родные.*"
+- assertVisible: ".*Соколов Константин Александрович.*"
+- takeScreenshot: native-family
+- tapOn: "Назад"
+- scrollUntilVisible:
+    element: "Разговор по воспоминаниям.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Разговор по воспоминаниям.*"
+- scrollUntilVisible:
+    element: "Ваш вопрос"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "field:Ваш вопрос"
+- inputText: "Tell me about the family"
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "Отправить"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Отправить"
+- extendedWaitUntil:
+    visible: ".*история найдена в тестовом семейном архиве.*"
+    timeout: 30000
+- takeScreenshot: native-chat

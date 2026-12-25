@@ -48,6 +48,7 @@ fs.mkdirSync(out, { recursive: true });
       .click();
     const name = "Михаил Соколов · проверка " + Date.now();
     await mobile.getByLabel("Имя и фамилия").fill(name);
+    await mobile.getByLabel("Город или село рождения").fill("Минск");
     await mobile
       .getByRole("button", { name: "Создать страницу", exact: true })
       .click();

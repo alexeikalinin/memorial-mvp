@@ -106,3 +106,29 @@ def test_unlisted_and_public(families):
     b("PUT",f"kin/{y}/settings",dict(mode="private"))
     assert not a("GET","kin/search?q=второй")
     a("GET",f"memorials/{y}",status=403)
+
+
+def test_exact_duplicates_and_moderated_contribution(families):
+    a, b, _, y = families
+    match = dict(name="Семья Второй", birth_date="1960-01-01", death_date="2020-02-02", birth_city="Орёл")
+    settings = f"kin/{y}/settings"
+    b("PUT", settings, dict(mode="private", town="Орел"))
+    assert not a("POST", "kin/matches", match)
+    a("POST", f"kin/{y}/memory", dict(content="Праздник"), 404)
+    b("PUT", settings, dict(mode="search", town="Орел"))
+    assert [item["id"] for item in a("POST", "kin/matches", match)] == [y]
+    assert not a("POST", "kin/matches", {**match, "death_date": "2020-02-03"})
+    assert not a("POST", "kin/matches", {**match, "birth_city": "Омск"})
+    query = "kin/search?q=второй&birth_year=1955&birth_approx=true&death_year=2025&death_approx=true"
+    assert [item["id"] for item in a("GET", query)] == [y]
+    assert not a("GET", query.replace("1955", "1954"))
+    assert not a("GET", query.replace("2025", "2026"))
+    assert not a("GET", query.replace("true", "false"))
+    a("POST", f"kin/{y}/memory", dict(content="Праздник"), 201)
+    path = f"memorials/{y}/memories"
+    a("GET", path + "/pending", status=403)
+    queue = b("GET", path + "/pending")
+    assert len(queue) == 1 and queue[0]["content"] == "Праздник"
+    b("POST", path + f"/{queue[0]['id']}/approve")
+    assert not b("GET", path + "/pending")
+    a("GET", f"memorials/{y}", status=403)

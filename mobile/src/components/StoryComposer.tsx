@@ -17,6 +17,7 @@ import {
 import { Button, ErrorText, Field, message } from "./UI";
 import { AudioPlayer } from "./MediaPlayers";
 import { styles as s } from "../theme";
+import { dictationError } from "../media/recording";
 
 type Story = StoryText & { audio: string | null; transcribed: boolean };
 const blank: Story = {
@@ -70,7 +71,13 @@ export function StoryComposer({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  // An in-flight draft save must not dismiss a failed transcription.
+  const [transcribing, setTranscribing] = useState(false);
+  const [speechError, setSpeechError] = useState("");
   const fileName = useRef("");
+  // Browser multipart uploads normalize paragraph breaks to CRLF. Publish the
+  // exact text returned for the saved revision so the API can compare it.
+  const draftContent = useRef("");
   const version = useRef(""),
     saved = useRef(blank),
     conflict = useRef(false);
@@ -100,9 +107,11 @@ export function StoryComposer({
         saved.current = item;
         fileName.current = d?.file_name || "";
         version.current = d?.revision || "";
+        draftContent.current = item.content;
         conflict.current = false;
         setAudioVersion(version.current);
         setStory(item);
+        setSpeechError("");
         setError("");
         setPhase("ready");
         setNotice(
@@ -146,6 +155,7 @@ export function StoryComposer({
             file,
           );
           version.current = d.revision;
+          draftContent.current = d.content;
           saved.current = next;
           setAudioVersion(d.revision);
           if (latest.current !== next) return;
@@ -195,6 +205,65 @@ export function StoryComposer({
       setBusy(false);
     }
   };
+  const transcribe = async (audio: string) => {
+    if (audio !== remote)
+      return api.transcribe(id, await recording(audio));
+    await persist(latest.current);
+    const source = api.storySource(id, version.current);
+    const name = fileName.current;
+    if (!/^voice\.(mp4|wav|webm|mp3|ogg)$/.test(name))
+      throw Error("Этот формат можно прослушать. Напишите текст вручную.");
+    if (Platform.OS === "web") {
+      const response = await fetch(source.uri, {
+        headers: source.headers,
+        cache: "no-store",
+      });
+      if (!response.ok)
+        throw Error("Не удалось открыть запись. Проверьте сохранённую версию.");
+      return api.transcribe(id, {
+        uri: source.uri,
+        file: await response.blob(),
+        name,
+      });
+    }
+    const temp = new File(Paths.cache, `draft-${Date.now()}-${name}`);
+    try {
+      await File.downloadFileAsync(source.uri, temp, {
+        headers: source.headers,
+      });
+      return await api.transcribe(id, {
+        uri: temp.uri,
+        name,
+        type: temp.type || "application/octet-stream",
+      });
+    } finally {
+      if (temp.exists) temp.delete();
+    }
+  };
+  const addTranscript = async () => {
+    const { audio, transcribed } = latest.current;
+    if (!audio || transcribed) return;
+    setSpeechError("");
+    setTranscribing(true);
+    try {
+      const text = (await transcribe(audio)).text?.trim();
+      if (latest.current.audio !== audio || conflict.current) return;
+      if (!text) {
+        setSpeechError("Не удалось разобрать речь. Попробуйте ещё раз или введите текст вручную.");
+        return;
+      }
+      setStory({
+        ...latest.current,
+        content: [latest.current.content, text].filter(Boolean).join("\n\n"),
+        transcribed: true,
+      });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) throw e;
+      setSpeechError(e instanceof ApiError ? dictationError(e.status) : message(e));
+    } finally {
+      setTranscribing(false);
+    }
+  };
   const toggle = async () => {
     if (capturing) {
       try {
@@ -205,6 +274,8 @@ export function StoryComposer({
         setCapturing(false);
         await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined);
       }
+      // setStory updates the ref synchronously, before React renders the new audio.
+      await addTranscript();
       return;
     }
     if (!(await AudioModule.requestRecordingPermissionsAsync()).granted)
@@ -246,7 +317,7 @@ export function StoryComposer({
       return;
     }
     await api.createMemory(id, {
-      content: story.content,
+      content: draftContent.current,
       title: story.title || undefined,
       event_date: story.event_date
         ? story.event_date + "T00:00:00Z"
@@ -254,41 +325,6 @@ export function StoryComposer({
       draft_revision: version.current,
     });
     onSaved();
-  };
-  const transcribe = async () => {
-    if (story.audio !== remote)
-      return api.transcribe(id, await recording(story.audio!));
-    await persist(story);
-    const source = api.storySource(id, version.current);
-    const name = fileName.current;
-    if (!/^voice\.(mp4|wav|webm|mp3|ogg)$/.test(name))
-      throw Error("Этот формат можно прослушать. Напишите текст вручную.");
-    if (Platform.OS === "web") {
-      const response = await fetch(source.uri, {
-        headers: source.headers,
-        cache: "no-store",
-      });
-      if (!response.ok)
-        throw Error("Не удалось открыть запись. Проверьте сохранённую версию.");
-      return api.transcribe(id, {
-        uri: source.uri,
-        file: await response.blob(),
-        name,
-      });
-    }
-    const temp = new File(Paths.cache, `draft-${Date.now()}-${name}`);
-    try {
-      await File.downloadFileAsync(source.uri, temp, {
-        headers: source.headers,
-      });
-      return await api.transcribe(id, {
-        uri: temp.uri,
-        name,
-        type: temp.type || "application/octet-stream",
-      });
-    } finally {
-      if (temp.exists) temp.delete();
-    }
   };
   const locked = busy || capturing;
   React.useImperativeHandle(leave, () => () => {
@@ -350,15 +386,18 @@ export function StoryComposer({
         {notice}
       </Text>
       {!story.audio ? (
-        <Button
-          label={
-            capturing
-              ? `Остановить · ${Math.floor(status.durationMillis / 1000)} сек`
-              : "Записать голосом"
-          }
-          disabled={busy}
-          onPress={() => void run(toggle)}
-        />
+        <>
+          <Text style={s.small}>После остановки запись автоматически отправится на расшифровку в OpenAI. Текст можно будет исправить до сохранения.</Text>
+          <Button
+            label={
+              capturing
+                ? `Остановить · ${Math.floor(status.durationMillis / 1000)} сек`
+                : "Записать голосом"
+            }
+            disabled={busy}
+            onPress={() => void run(toggle)}
+          />
+        </>
       ) : (
         <>
           <AudioPlayer
@@ -372,26 +411,17 @@ export function StoryComposer({
             После сохранения голос смогут слушать вы и владелец страницы.
           </Text>
           {!story.transcribed && (
-            <Button
-              label="Перевести в текст"
-              disabled={busy}
-              onPress={() =>
-                void run(async () => {
-                  const result = await transcribe();
-                  if (!result.text?.trim())
-                    throw Error(
-                      "Не удалось разобрать речь. Попробуйте ещё раз.",
-                    );
-                  setStory({
-                    ...story,
-                    content: [story.content, result.text]
-                      .filter(Boolean)
-                      .join("\n\n"),
-                    transcribed: true,
-                  });
-                })
-              }
-            />
+            <>
+              {transcribing ? (
+                <Text style={s.text} accessibilityLiveRegion="polite">Переводим запись в текст…</Text>
+              ) : !busy ? (
+                <Button
+                  label={speechError ? "Повторить расшифровку" : "Перевести в текст"}
+                  onPress={() => void run(addTranscript)}
+                />
+              ) : null}
+              <ErrorText error={speechError} />
+            </>
           )}
           {!story.content.trim() && story.audio !== remote && (
             <>
@@ -420,9 +450,10 @@ export function StoryComposer({
             secondary
             disabled={busy}
             label="Убрать запись"
-            onPress={() =>
-              setStory({ ...story, audio: null, transcribed: false })
-            }
+            onPress={() => {
+              setSpeechError("");
+              setStory({ ...story, audio: null, transcribed: false });
+            }}
           />
         </>
       )}
@@ -449,7 +480,7 @@ export function StoryComposer({
       <ErrorText error={error} />
       <Button
         label="Сохранить"
-        busy={busy}
+        busy={busy && !transcribing}
         disabled={locked || !story.content.trim()}
         onPress={() => void run(() => finish(true))}
       />

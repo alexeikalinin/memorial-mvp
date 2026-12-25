@@ -11,13 +11,16 @@ import {
   TextInputProps,
   View,
   Image,
+  useWindowDimensions,
 } from "react-native";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, styles as s } from "../theme";
 export function Screen({
   children,
   title,
   onBack,
+  scrollEnabled = true,
   refreshing,
   onRefresh,
   right,
@@ -25,12 +28,15 @@ export function Screen({
   children: React.ReactNode;
   title?: string;
   onBack?: () => void;
+  scrollEnabled?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
   right?: React.ReactNode;
 }) {
+  const { width, height, fontScale } = useWindowDimensions();
+  const compact = width / fontScale < 360 || height < 420;
   return (
-    <SafeAreaView style={s.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={s.screen}>
       <KeyboardAvoidingView
         style={s.grow}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -40,8 +46,9 @@ export function Screen({
             style={[
               s.row,
               {
-                paddingHorizontal: 18,
-                paddingVertical: 12,
+                paddingHorizontal: compact ? 10 : 18,
+                paddingVertical: compact ? 6 : 12,
+                gap: compact ? 8 : 14,
                 borderBottomWidth: 1,
                 borderColor: colors.border,
               },
@@ -52,15 +59,15 @@ export function Screen({
                 accessibilityRole="button"
                 accessibilityLabel="Назад"
                 onPress={onBack}
-                style={{ padding: 8, minHeight: 44, justifyContent: "center" }}
+                style={{ padding: 8, minWidth: 44, minHeight: 44, justifyContent: "center" }}
               >
-                <Text style={{ fontSize: 17, color: colors.primary }}>
+                {compact ? <MaterialCommunityIcons accessible={false} name="chevron-left" size={28} color={colors.primary} /> : <Text style={{ fontSize: 17, color: colors.primary }}>
                   ‹ Назад
-                </Text>
+                </Text>}
               </Pressable>
             )}
             <Text
-              numberOfLines={1}
+              numberOfLines={height < 420 ? 1 : 2}
               style={[s.text, s.grow, { fontWeight: "600" }]}
             >
               {title}
@@ -69,11 +76,13 @@ export function Screen({
           </View>
         )}
         <ScrollView
+          scrollEnabled={scrollEnabled}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={s.content}
           refreshControl={
             onRefresh ? (
               <RefreshControl
+                enabled={scrollEnabled}
                 refreshing={!!refreshing}
                 onRefresh={onRefresh}
                 tintColor={colors.primary}
@@ -108,6 +117,7 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => ({
         minHeight: 50,
+        maxWidth: "100%",
         paddingHorizontal: 18,
         paddingVertical: 13,
         borderRadius: 13,

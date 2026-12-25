@@ -1,4 +1,5 @@
 import type { FamilyEdge, RelativeProfile } from "../api/client";
+import { buildOak, oakColumns } from "./oakGraph.js";
 import { branchLinks, groupRelatives, roleLabel, reverseRole } from "./relatives";
 
 export type Graph = { nodes: RelativeProfile[]; edges: FamilyEdge[] };
@@ -38,22 +39,6 @@ export function joinOak(root: number, part: Graph, previous?: Graph): Graph {
   return { nodes, edges: [...links.values()].filter(e => visible.has(e.source) && visible.has(e.target)) };
 }
 
-function levelsFor(graph: Graph, root: number) {
-  const next = new Map(graph.nodes.map(n => [n.memorial_id, [] as [number, number][]]));
-  for (const {source, target, type} of graph.edges) {
-    if (!Object.hasOwn(direction, type)) continue;
-    next.get(source)?.push([target, direction[type]]);
-    next.get(target)?.push([source, -direction[type]]);
-  }
-  const levels = new Map([[root, 0]]);
-  for (const [id, level] of levels) {
-    for (const [other, delta] of next.get(id) ?? []) {
-      if (!levels.has(other)) levels.set(other, level + delta);
-    }
-  }
-  return levels;
-}
-
 export const tileWidth = 108, tileHeight = 126, rowStep = 169;
 type Spot = { x: number; y: number; person: Member };
 type Bridge = { x1: number; y1: number; x2: number; y2: number; type: string };
@@ -87,8 +72,15 @@ export function compactName(name:string) {
   return surname+" "+words.flatMap(w => w.split(".")).filter(Boolean).map(w => w[0].toUpperCase()+".").join("");
 }
 
-export function layoutOak(graph: Graph, focus: number) {
-  const levels = levelsFor(graph, focus);
+export function layoutOak(graph: Graph, focus: number, oakRows?: unknown) {
+  const model = buildOak({ ...graph, root_id: graph.nodes[0]?.memorial_id ?? focus }, oakRows);
+  const pitch = tileWidth + 24;
+  const { centers, rows } = oakColumns(model.ordered, new Set(), pitch, 0);
+  const order = [...rows.keys()];
+  const focusLevel = model.byPerson.get(String(focus))!.level;
+  // A custom label has no known generation. Keep the original reference
+  // for named generations rather than collapsing every heading into one.
+  const reference = Number.isFinite(focusLevel) ? focusLevel : model.root.level;
   const direct = new Map(branchLinks(focus, graph.nodes, graph.edges).map(link => [link.related_memorial_id, link]));
   const labels = pathLabels(graph,focus);
   const members = groupRelatives(graph.nodes.map(n => direct.get(n.memorial_id) ?? {
@@ -96,66 +88,26 @@ export function layoutOak(graph: Graph, focus: number) {
     relationship_type: "indirect", custom_label: n.memorial_id === focus ? "В центре дерева" : labels.get(n.memorial_id),
   }), graph.nodes).flatMap(g => g.people);
   const byId = new Map(members.map(p => [p.id, p]));
-  const partners = new Map<number,Set<number>>();
   const parents = new Map<number,Set<number>>();
-  const children = new Map<number,Set<number>>();
   const add = (map: Map<number,Set<number>>, a: number, b: number) => {
     if (!map.has(a)) map.set(a,new Set());
     map.get(a)!.add(b);
   };
   for (const {source:a,target:b,type} of graph.edges) {
-    if (couple(type)) { add(partners,a,b); add(partners,b,a); }
     if (direction[type]) {
       const [parent,child] = direction[type] > 0 ? [a,b] : [b,a];
       add(parents,child,parent);
-      add(children,parent,child);
     }
   }
-  const mate = (id: number) => {
-    const options = partners.get(id);
-    if (options?.size !== 1) return;
-    const [other] = options;
-    if (partners.get(other)?.size === 1 && levels.get(other) === levels.get(id)) return other;
-  };
-  const rows = new Map<number,number[][]>();
-  const placed = new Set<number>();
-  for (const node of graph.nodes) {
-    const id = node.memorial_id;
-    if (placed.has(id)) continue;
-    const other = mate(id);
-    const group = other == null ? [id] : [id,other];
-    group.forEach(i => placed.add(i));
-    const level = levels.get(id) ?? Infinity;
-    if (!rows.has(level)) rows.set(level,[]);
-    rows.get(level)!.push(group);
-  }
-  const order = [...rows.keys()].sort((a,b) => a-b);
-  // The oak grows from ancestors at the roots towards younger generations.
-  // Keep the list in chronological generation order.
+  const mate = (id: number) => model.byPerson.get(String(id))?.members.find(n => n.memorial_id !== id)?.memorial_id;
   const rowY = (index:number) => (order.length - 1 - index) * rowStep;
   const spots = new Map<number, Spot>();
-  // Lay out the central row first, then align each family with its attachment
-  // points in the adjacent row. Space unrelated families apart.
-  const gap = 24, pitch = tileWidth + gap;
-  for (const level of [...order].sort((a,b) => Math.abs(a)-Math.abs(b))) {
-    const groups = rows.get(level)!.map(ids => {
-      const adjacent = level < 0 ? children : parents;
-      const anchors = ids.flatMap(id => [...adjacent.get(id) ?? []])
-        .map(id => spots.get(id)?.x).filter((x): x is number => x !== undefined);
-      const aim = anchors.length ? anchors.reduce((a,b) => a+b,0)/anchors.length : 0;
-      return { ids, aim, width: ids.length * pitch };
-    }).sort((a,b) => a.aim-b.aim);
-    let cursor = -Infinity;
-    const centers = groups.map(({aim,width}) => {
-      const x = Math.max(aim,cursor+width/2);
-      cursor = x + width/2;
-      return x;
+  for (const group of model.ordered) {
+    const y = rowY(order.indexOf(group.level));
+    group.members.forEach(({memorial_id:id}, j) => {
+      const x = centers.get(group)! + (j - (group.members.length - 1) / 2) * pitch;
+      spots.set(id, {x, y, person: byId.get(id)!});
     });
-    const shift = centers.reduce((sum,x,i) => sum + x - groups[i].aim,0)/centers.length;
-    groups.forEach(({ids},i) => ids.forEach((id,j) => {
-      const x = centers[i] - shift + (j-(ids.length-1)/2)*pitch;
-      spots.set(id,{x,y: rowY(order.indexOf(level)),person: byId.get(id)!});
-    }));
   }
   const points = [...spots.values()];
   const left = Math.min(...points.map(p => p.x)) - tileWidth/2;
@@ -185,7 +137,7 @@ export function layoutOak(graph: Graph, focus: number) {
   }
   return { points, bridges, center: spots.get(focus)!, width: Math.max(...points.map(p => p.x))+tileWidth/2,
     height: (order.length-1)*rowStep+tileHeight,
-    rows: order.map((level,i) => ({title:title(level), people:points.filter(p => p.y===rowY(i)).map(p => p.person)})) };
+    rows: order.map((level,i) => ({title:title(level - reference), people:points.filter(p => p.y===rowY(i)).map(p => p.person)})) };
 }
 
 // The canvas has half a viewport of scroll padding on each side. Prefer the

@@ -1,3 +1,4 @@
+import { DateField } from "./DateField";
 import React, { useRef, useState } from "react";
 import { Switch, Text, View } from "react-native";
 import { ApiError, type MobileApi, type RelativeProfile } from "../api/client";
@@ -119,7 +120,7 @@ export function CardForm({ api, node, editing, onSaved, onCancel }: {
           onPress={() => setRelation("")} />}
         <Field label="Имя и фамилия" value={name} onChangeText={setName} editable={!busy} maxLength={255} />
         <GenderSelect value={gender} onChange={setGender} />
-        <Field label="Дата рождения · необязательно" placeholder="ГГГГ-ММ-ДД" value={birth}
+        <DateField label="Дата рождения · необязательно" value={birth}
           onChangeText={setBirth} editable={!busy} />
         <Text style={s.text}>Человек жив?</Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -133,8 +134,8 @@ export function CardForm({ api, node, editing, onSaved, onCancel }: {
           <Switch accessibilityLabel="Согласие на добавление данных получено"
             value={consent} onValueChange={setConsent} disabled={busy} />
         </View>}
-        {living === false && <Field label="Дата ухода · необязательно" value={death}
-          onChangeText={setDeath} editable={!busy} placeholder="ГГГГ-ММ-ДД" />}
+        {living === false && <DateField label="Дата ухода · необязательно" value={death}
+          onChangeText={setDeath} editable={!busy} />}
         <ErrorText error={error} />
         <Button label={editing ? "Сохранить изменения" : "Добавить бесплатно"} busy={busy}
           disabled={!name.trim() || living == null || (living && !consent)} onPress={() => void save()} />

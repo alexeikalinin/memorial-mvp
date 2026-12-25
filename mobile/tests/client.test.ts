@@ -75,7 +75,7 @@ test("native login and JSON uploads use the SAME web API contract", async () => 
 
 test("my pages excludes public pages without ACL and preserves shared viewer pages", async () => {
   const { api } = harness((url) =>
-    url.endsWith("/memorials/")
+    url.endsWith("/memorials/?personal=true")
       ? json([
           { id: 1, name: "Own" },
           { id: 2, name: "Public" },
@@ -391,7 +391,7 @@ test("owner album shares one request and excludes public demo seeds on legacy se
 
 test("album respects server roles without requesting details", async () => {
   const { api } = harness(url => {
-    assert.ok(url.endsWith("/memorials/"));
+    assert.ok(url.endsWith("/memorials/?personal=true"));
     return json([{ id: 9, current_user_role: null }, { id: 8, current_user_role: "viewer" }]);
   });
   assert.deepEqual((await api.listMemorials()).map(m => m.id), [8]);
@@ -457,4 +457,27 @@ test("signs use the memorial endpoint and only pass a visitor ID for guests", as
   assert.deepEqual(JSON.parse(String(calls[1].body)), sign);
   assert.equal(new Headers(calls[1].headers).get("X-Memorial-Visitor"), "visitor-123");
   assert.equal(new Headers(calls[2].headers).has("X-Memorial-Visitor"), false);
+});
+
+test("private sharing, access and removal use authenticated account operations", async () => {
+  const calls: {url:string;method:string;body:unknown}[]=[];
+  const { api } = harness((url,init)=>{
+    calls.push({url:new URL(url).pathname,method:init.method||"GET",body:init.body?JSON.parse(String(init.body)):null});
+    return json({});
+  });
+  const privacy={is_public:false,listed:true,allow_access:true,allow_family:false,allow_memories:false,town:"Минск"};
+  await api.privacy(7,privacy);
+  await api.sharePage(7);
+  await api.center();
+  await api.askToRead(7,"Мы учились вместе");
+  await api.reviewFamily(3,"accept");
+  await api.deleteAccount("test@example.com","УДАЛИТЬ");
+  assert.deepEqual(calls,[
+    {url:"/api/v1/kin/7/privacy",method:"PUT",body:privacy},
+    {url:"/api/v1/kin/7/share",method:"GET",body:null},
+    {url:"/api/v1/kin/center",method:"GET",body:null},
+    {url:"/api/v1/memorials/7/access/request",method:"POST",body:{requested_role:"viewer",message:"Мы учились вместе"}},
+    {url:"/api/v1/family/requests/3/respond",method:"POST",body:{decision:"accept"}},
+    {url:"/api/v1/auth/me/delete",method:"POST",body:{email:"test@example.com",confirmation:"УДАЛИТЬ"}},
+  ]);
 });

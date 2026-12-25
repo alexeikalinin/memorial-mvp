@@ -21,7 +21,7 @@ const {chromium,expect}=require('../../e2e/node_modules/@playwright/test');
   await page.getByLabel('Пароль',{exact:true}).fill(credentials.password);
   await button('Войти').click();
   await page.getByRole('button').filter({hasText:'Соколова Александра'}).click();
-  await page.getByRole('button',{name:/^Воспоминания/}).click();
+  await button('Воспоминания').click();
    await button('+ Добавить воспоминание').click();
   const field=page.getByLabel('Ваше воспоминание',{exact:true});
   await expect(field).toHaveValue('С компьютера');

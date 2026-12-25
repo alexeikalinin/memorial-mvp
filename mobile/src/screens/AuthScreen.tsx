@@ -1,3 +1,4 @@
+import { ProviderButton } from "../components/ProviderButton";
 import React, { useState } from "react";
 import { Text, View, Linking, type TextInput } from "react-native";
 import type { MobileApi, User } from "../api/client";
@@ -11,14 +12,14 @@ import {
 } from "../components/UI";
 import { styles as s } from "../theme";
 import { signInWithGoogle } from "../auth/google";
+import { signInWithYandex } from "../auth/yandex";
+
 export function AuthScreen({
   api,
   onAuthenticated,
-  onRegistered,
 }: {
   api: MobileApi;
-  onAuthenticated: (account: User, google?: boolean) => void | Promise<void>;
-  onRegistered?: () => void;
+  onAuthenticated: (account: User) => void | Promise<void>;
 }) {
   const [register, setRegister] = useState(false),
     [email, setEmail] = useState(""),
@@ -26,18 +27,32 @@ export function AuthScreen({
     [name, setName] = useState(""),
     [username, setUsername] = useState(""),
     [error, setError] = useState(""),
+    [oauthError, setOAuthError] = useState(""),
     [busy, setBusy] = useState(false),
     [server, setServer] = useState(api.getBaseUrl()),
     [config, setConfig] = useState(false);
   const passwordInput = React.useRef<React.ComponentRef<typeof TextInput>>(null);
-  const finish = async (account: User, created = false, google = false) => {
-    await onAuthenticated(account, google);
-    // Only the home route opts in. A memorial sign-in keeps its own destination.
-    if (created) onRegistered?.();
+  const [provider, setProvider] = useState<"Google" | "Яндекс" | null>(null);
+  const oauth = async (name: "Google" | "Яндекс") => {
+    if (busy) return;
+    setBusy(true);
+    setProvider(name);
+    setError("");
+    setOAuthError("");
+    try {
+      const account = await (name === "Google" ? signInWithGoogle(api) : signInWithYandex(api));
+      if (account) await onAuthenticated(account);
+    } catch (e) {
+      setOAuthError(message(e));
+    } finally {
+      setProvider(null);
+      setBusy(false);
+    }
   };
   const submit = async () => {
     if (busy || !email.trim() || !password || (register && !username.trim())) return;
     setError("");
+    setOAuthError("");
     setBusy(true);
     try {
       if (register)
@@ -47,7 +62,7 @@ export function AuthScreen({
           password,
           name.trim(),
         );
-      await finish(await api.login(email.trim(), password), register);
+      await onAuthenticated(await api.login(email.trim(), password));
     } catch (e) {
       setError(message(e));
     } finally {
@@ -63,25 +78,11 @@ export function AuthScreen({
         Войдите в тот же аккаунт, что и на сайте. Ваши страницы и воспоминания
         будут рядом.
       </Text>
-      <Button
-        secondary
-        label="Продолжить с Google"
-        busy={busy}
-        onPress={() => {
-          void (async () => {
-            setBusy(true);
-            setError("");
-            try {
-              const account = await signInWithGoogle(api);
-              if (account) await finish(account, false, true);
-            } catch (e) {
-              setError(message(e));
-            } finally {
-              setBusy(false);
-            }
-          })();
-        }}
-      />
+      <ProviderButton provider="Google" disabled={busy}
+        busy={provider === "Google"} onPress={() => void oauth("Google")} />
+      <ProviderButton provider="Яндекс" disabled={busy}
+        busy={provider === "Яндекс"} onPress={() => void oauth("Яндекс")} />
+      <ErrorText error={oauthError} />
       <Text style={[s.small, { textAlign: "center" }]}>
         или по электронной почте
       </Text>
@@ -128,8 +129,8 @@ export function AuthScreen({
       <ErrorText error={error} />
       <Button
         label={register ? "Создать аккаунт" : "Войти"}
-        busy={busy}
-        disabled={!email.trim() || !password || (register && !username.trim())}
+        busy={busy && !provider}
+        disabled={busy || !email.trim() || !password || (register && !username.trim())}
         onPress={() => void submit()}
       />
       <Button
@@ -138,6 +139,7 @@ export function AuthScreen({
         label={register ? "У меня уже есть аккаунт" : "Создать аккаунт"}
         onPress={() => {
           setRegister(!register);
+          setOAuthError("");
           setError("");
         }}
       />

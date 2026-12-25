@@ -1,0 +1,93 @@
+appId: ai.vspomin.mobile
+name: Native create, validate dates and edit memories
+---
+- openLink: "vspomin:///"
+- extendedWaitUntil:
+    visible: "Мемориалы"
+    timeout: 30000
+- tapOn: '\+ Создать страницу'
+- tapOn:
+    id: "field:Имя и фамилия"
+- inputText: "${QA_NAME}"
+- tapOn: "Имя и фамилия"
+- tapOn: "Женщина"
+- tapOn:
+    id: "field:Девичья фамилия · необязательно"
+- inputText: "TestMaiden"
+- tapOn: "Девичья фамилия · необязательно"
+- scrollUntilVisible:
+    element: "Дата рождения · необязательно"
+    direction: DOWN
+- tapOn:
+    id: "field:Дата рождения · необязательно"
+- inputText: "30"
+- inputText: "02"
+- inputText: "2024"
+- tapOn: "Дата рождения · необязательно"
+- scrollUntilVisible:
+    element: "Создать страницу"
+    direction: DOWN
+- tapOn: "Создать страницу"
+- assertVisible: "Дата рождения указана неверно. Проверьте день, месяц и год."
+- scrollUntilVisible:
+    element: "Дата рождения · необязательно"
+    direction: UP
+- tapOn: "Очистить поле «Дата рождения»"
+- tapOn:
+    id: "field:Дата рождения · необязательно"
+- inputText: "17"
+- inputText: "05"
+- inputText: "1961"
+- tapOn: "Дата рождения · необязательно"
+- scrollUntilVisible:
+    element: "Создать страницу"
+    direction: DOWN
+- tapOn: "Создать страницу"
+- extendedWaitUntil:
+    visible: "Поделиться"
+    timeout: 30000
+- assertVisible: ".*${QA_NAME}.*"
+- scrollUntilVisible:
+    element: '\+ Добавить воспоминание'
+    direction: DOWN
+- tapOn: '\+ Добавить воспоминание'
+- tapOn:
+    id: "field:Название · необязательно"
+- inputText: "Native QA memory"
+- hideKeyboard
+- tapOn:
+    id: "field:Ваше воспоминание"
+- inputText: "A synthetic memory created from a native device."
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Сохранить"
+    direction: DOWN
+- tapOn: "Сохранить"
+- scrollUntilVisible:
+    element: "Native QA memory"
+    direction: DOWN
+- assertVisible: "Native QA memory"
+- scrollUntilVisible:
+    element: "Редактировать воспоминание"
+    direction: DOWN
+- tapOn: "Редактировать воспоминание"
+- tapOn:
+    id: "field:Ваше воспоминание"
+- eraseText
+- inputText: "Edited synthetic memory from the native app."
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Сохранить"
+    direction: DOWN
+- tapOn: "Сохранить"
+- scrollUntilVisible:
+    element: "Edited synthetic memory from the native app."
+    direction: DOWN
+- assertVisible: "Edited synthetic memory from the native app."
+- takeScreenshot: native-memory-edited
+- scrollUntilVisible:
+    element: "Удалить воспоминание"
+    direction: DOWN
+- tapOn: "Удалить воспоминание"
+- tapOn: "Оставить воспоминание"
+- assertVisible: "Edited synthetic memory from the native app."

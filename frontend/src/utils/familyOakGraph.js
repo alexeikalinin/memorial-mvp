@@ -80,7 +80,7 @@ export function buildOak({ nodes, edges, root_id }, oakRows) {
   const ordered = groups.slice().sort((a, b) => a.level - b.level)
   // Order each generation by its parents, with couples joining two
   // branches at their shared boundary. Keep this order when branches fold.
-  const rank = new Map()
+  const rank = new Map(), layers = []
   for (const level of new Set(ordered.map(g => g.level))) {
     const row = ordered.filter(g => g.level === level)
     const center = new Map()
@@ -130,15 +130,79 @@ export function buildOak({ nodes, edges, root_id }, oakRows) {
       blocks.splice(blocks.indexOf(anchor),1,pair)
       blocks.splice(blocks.indexOf(anchor === first ? second : first),1)
     }
+    layers.push(blocks)
     const natural = blocks.flat()
     natural.forEach((g,i) => rank.set(g,i))
   }
+  reduceCrossings(layers, rank, endpoints)
   ordered.sort((a,b) => a.level - b.level || rank.get(a) - rank.get(b))
   applyOakRows(ordered, byPerson, oakRows)
   const root = byPerson.get(String(root_id)) || ordered[0]
   return { ordered, byPerson, root, endpoints, crossLinks: [...crossLinks.values()] }
 }
 
+
+// Try ordering whole family blocks by their neighbours in both directions.
+// Keep the first layout on ties so unaffected trees do not jump on reload.
+function reduceCrossings(layers, rank, endpoints) {
+  const bands = []
+  for (const row of layers) {
+    const edges = []
+    for (const parent of row.flat()) for (const child of parent.children) {
+      if (child.level !== parent.level + 1) continue
+      const {from, to} = endpoints.get(parent.id + ':' + child.id)
+      // Reserve three slots per group: left portrait, centre and right portrait.
+      const slot = (g, ids) => g.members.length === 1 || ids.size > 1 ? 2 :
+        ids.has(String(g.members[0].memorial_id)) ? 1 : 3
+      edges.push({parent, child, start:slot(parent,from), end:slot(child,to)})
+    }
+    if (edges.length > 1) bands.push(edges)
+  }
+  function crossings() {
+    let total = 0
+    for (const edges of bands) {
+      const lines = edges.map(e => [rank.get(e.parent)*3 + e.start, rank.get(e.child)*3 + e.end])
+      lines.sort((a,b) => a[0]-b[0] || a[1]-b[1])
+      // Count inversions in O(E log V). Lines sharing either endpoint do not cross.
+      const counts = new Uint32Array(1 + lines.reduce((max,line) => Math.max(max,line[1]),0))
+      lines.forEach(([,x],seen) => {
+        total += seen
+        for (let i=x; i>0; i-=i&-i) total -= counts[i]
+        for (let i=x; i<counts.length; i+=i&-i) counts[i]++
+      })
+    }
+    return total
+  }
+  let best = crossings()
+  if (!best) return
+  let saved = new Map(rank)
+  for (let sweep=0; sweep<4 && best; sweep++) {
+    const upwards = sweep % 2 === 0
+    for (const row of upwards ? [...layers].reverse() : layers) {
+      if (row.length < 2) continue
+      const score = new Map()
+      for (const block of row) {
+        let sum = 0, count = 0
+        for (const g of block) for (const other of upwards ? g.children : g.parents) {
+          if (Math.abs(g.level-other.level) !== 1) continue
+          sum += rank.get(other)
+          count++
+        }
+        if (count) score.set(block,sum/count)
+      }
+      // Unconnected blocks keep their slots.
+      const next = [...score.keys()].sort((a,b) => score.get(a)-score.get(b))
+      let index = 0, position = 0
+      for (let i=0; i<row.length; i++) {
+        if (score.has(row[i])) row[i] = next[index++]
+        for (const group of row[i]) rank.set(group,position++)
+      }
+    }
+    const cost = crossings()
+    if (cost < best) { best = cost; saved = new Map(rank) }
+  }
+  saved.forEach((value,group) => rank.set(group,value))
+}
 
 // A saved layout can reorder known groups, never add people, move between
 // generations or separate couples. Leave new and private groups in place.

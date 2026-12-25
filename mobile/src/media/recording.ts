@@ -1,3 +1,16 @@
+/** Keep server diagnostics out of the recording form and offer a way forward. */
+export function dictationError(status: number): string {
+  if (status === 401 || status === 403)
+    return "Проверьте, что вы вошли в аккаунт с правом добавлять воспоминания.";
+  if (status === 413)
+    return "Запись больше 25 МБ. Запишите более короткую историю или введите текст вручную.";
+  if (status === 400 || status === 415)
+    return "Не удалось прочитать запись. Прослушайте её или запишите историю ещё раз.";
+  if (status === 0)
+    return "Проверьте подключение к интернету и снова нажмите «Перевести в текст».";
+  return "Не удалось перевести запись в текст. Попробуйте позже или введите текст вручную.";
+}
+
 /** Encode decoded microphone samples as a mono PCM16 WAV accepted by the API. */
 export function encodeMonoWav(
   channels: readonly Float32Array[],

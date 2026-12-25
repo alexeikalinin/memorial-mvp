@@ -1,63 +1,29 @@
-import React from "react";
-import { Alert, Linking, Platform, Text, View } from "react-native";
-import type { MobileApi, User } from "../api/client";
+import React, { useState } from "react";
+import { Alert, Platform, Text } from "react-native";
+import { router } from "expo-router";
+import type { User } from "../api/client";
+import { FamilyCinema } from "../components/FirstAlbum";
 import { Button, Row, Screen } from "../components/UI";
 import { styles as s } from "../theme";
-export function ProfileScreen({
-  api,
-  user,
-  onLogout,
-  onBack,
-}: {
-  api: MobileApi;
-  user: User;
-  onLogout: () => void;
-  onBack: () => void;
+
+export function ProfileScreen({user,onLogout,onCreate,onBack}: {
+  user: User; onLogout: () => void; onCreate: () => void; onBack: () => void;
 }) {
+  const [cinema, setCinema] = useState(false);
   return (
     <Screen title="Профиль" onBack={onBack}>
       <Text style={s.title}>{user.full_name || user.username}</Text>
       <Text style={s.subtitle}>{user.email}</Text>
-      <View style={s.card}>
-        <Text style={s.h2}>Один семейный архив</Text>
-        <Text style={s.text}>
-          Сохранённые материалы доступны на сайте и в приложении с этим
-          аккаунтом.
-        </Text>
-        <Text style={s.small}>
-          Для обновления вернитесь на страницу и потяните список вниз. Для продолжения истории на другом устройстве войдите в тот же аккаунт и нажмите «Добавить воспоминание».
-        </Text>
-      </View>
-      <Row
-        title="Аккаунт и подписка"
-        body="Управление в веб-версии"
-        onPress={() => void Linking.openURL(api.websiteUrl('/pricing'))}
-      />
-      <Row
-        title="Помощь"
-        body="Открыть сайт"
-        onPress={() => void Linking.openURL("https://vspomin.ai")}
-      />
-      {__DEV__ && <Text style={s.small}>Сервер: {api.getBaseUrl()}</Text>}
-      <Button
-        secondary
-        label="Выйти из аккаунта"
-        onPress={() =>
-          Platform.OS === "web"
-            ? onLogout()
-            : Alert.alert(
-                "Выйти из аккаунта?",
-                "Несохранённые черновики будут закрыты.",
-                [
-                  { text: "Отмена", style: "cancel" },
-                  {
-                    text: "Выйти",
-                    onPress: onLogout,
-                  },
-                ],
-              )
-        }
-      />
+      <Row title="Центр обращений" body="Заявки, приглашения и воспоминания" onPress={()=>router.push("/kin?tab=inbox")}/>
+      <Row title="Приватность" body="Кто видит страницы и может обратиться" onPress={()=>router.push("/kin?tab=settings")}/>
+      <Row title="Аккаунт и подписка" body="Тариф, лимиты и удаление аккаунта" onPress={()=>router.push("/account")}/>
+      <Row title="Помощь" body="Ответы на частые вопросы" onPress={()=>router.push("/help")}/>
+      <Row title="Семейное кино" body="Посмотреть знакомство с сервисом" onPress={() => setCinema(true)} />
+      {cinema && <FamilyCinema onClose={() => setCinema(false)} onCreate={onCreate} />}
+      <Button secondary label="Выйти из аккаунта" onPress={() =>
+        Platform.OS === "web" ? onLogout() : Alert.alert(
+          "Выйти из аккаунта?", "Несохранённые черновики будут закрыты.",
+          [{text:"Отмена",style:"cancel"},{text:"Выйти",onPress:onLogout}])}/>
     </Screen>
   );
 }

@@ -1,3 +1,5 @@
+import { roles } from "../utils/kin";
+import { FamilyCinema } from "../components/FirstAlbum";
 import { PrivateImage } from "../components/MediaPlayers";
 import React, { useCallback, useRef, useState } from "react";
 import {
@@ -11,11 +13,10 @@ import {
   useWindowDimensions,
 } from "react-native";
 import Icon from "@expo/vector-icons/MaterialCommunityIcons";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import type { MobileApi, User, Memorial } from "../api/client";
 import {
   Button,
-  Empty,
   ErrorText,
   Logo,
   Screen,
@@ -27,7 +28,7 @@ import { albumColumns, albumYears, filterMemorials, listDates, listName } from "
 function ListPortrait({ api, item, album = false }: { api: MobileApi; item: Memorial; album?: boolean }) {
   const [failed, setFailed] = useState(false);
   const initials = item.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase();
-  const fallback = <Text style={[styles.initials, album && styles.albumInitials]}>{initials}</Text>;
+  const fallback = <Text maxFontSizeMultiplier={1.15} style={[styles.initials, album && styles.albumInitials]}>{initials}</Text>;
   return (
     <View style={[styles.oval, album && styles.frame]}>
       <View style={[styles.portrait, album && styles.albumPortrait]}>
@@ -47,7 +48,6 @@ export function MemorialListScreen({
   onMemories,
   onCreate,
   onProfile,
-  onFirstLoad,
 }: {
   api: MobileApi;
   user: User;
@@ -55,12 +55,12 @@ export function MemorialListScreen({
   onMemories: (id: number) => void;
   onCreate: () => void;
   onProfile: () => void;
-  onFirstLoad?: (empty: boolean) => void;
 }) {
   const [items, setItems] = useState<Memorial[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [search, setSearch] = useState("");
+  const [cinema, setCinema] = useState<boolean | null>(null);
   const generation = useRef(0);
   const load = useCallback(async () => {
     const request = ++generation.current;
@@ -69,14 +69,14 @@ export function MemorialListScreen({
       const items = await api.listMemorials(user);
       if (request !== generation.current) return;
       setItems(items);
-      onFirstLoad?.(items.length === 0);
+      setCinema(current => current ?? !items.length);
       setError("");
     } catch (e) {
       if (request === generation.current) setError(message(e));
     } finally {
       if (request === generation.current) setLoading(false);
     }
-  }, [api, user, onFirstLoad]);
+  }, [api, user]);
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -110,14 +110,14 @@ export function MemorialListScreen({
             justifyContent: "center",
           }}
         >
-          <Text style={{ fontSize: 18, color: colors.primary }}>
+          <Text maxFontSizeMultiplier={1.5} style={{ fontSize: 18, color: colors.primary }}>
             {(user.full_name || user.email || "Я").slice(0, 1).toUpperCase()}
           </Text>
         </Pressable>
       </View>
       <View style={styles.controls}>
         <View style={[s.row, { justifyContent: "space-between", flexWrap: "wrap", gap: 6 }]}>
-          <View style={[s.row, {gap: 8}]}>
+          <View style={[s.row, { gap: 8, maxWidth: "100%", flexWrap: "wrap" }]}>
             <Text accessibilityRole="header" style={styles.heading}>Мемориалы</Text>
             {album && <Text style={styles.count}>{items.length}</Text>}
           </View>
@@ -142,10 +142,11 @@ export function MemorialListScreen({
           </View>
         )}
       </View>
+      <Button secondary label="Найти мемориал" onPress={()=>router.push("/kin")}/>
       <ErrorText error={error} />
       {loading && !items.length ? <View style={[s.row, {gap: 10}]}>
         <ActivityIndicator accessibilityLabel="Загрузка страниц" color={colors.primary} />
-        <Text style={s.small}>Загружаем семейный альбом…</Text>
+        <Text style={[s.small, s.grow]}>Загружаем семейный альбом…</Text>
       </View> : null}
       {Boolean(error) && (
         <Button
@@ -155,11 +156,13 @@ export function MemorialListScreen({
         />
       )}
       {!loading && !error && !items.length && (
-        <Empty
-          title="Первая семейная история"
-          body="Создайте страницу близкого. Материалы будут доступны в этом аккаунте и на сайте."
-        />
+        <View style={s.card}>
+          <Text style={s.h2}>С кого начнём?</Text>
+          <Button label="Создать страницу" onPress={onCreate} />
+          <Button secondary label="Смотреть знакомство" onPress={() => setCinema(true)} />
+        </View>
       )}
+      {cinema && <FamilyCinema onClose={() => setCinema(false)} onCreate={onCreate} />}
       {!!items.length && !visible.length && (
         <Text accessibilityLiveRegion="polite" style={s.text}>Совпадений нет. Попробуйте другую фамилию или год.</Text>
       )}
@@ -173,7 +176,7 @@ export function MemorialListScreen({
                 const years = albumYears(item);
                 const name = listName(item);
                 const role = item.current_user_role === "editor" ? "Редактор"
-                  : item.current_user_role === "viewer" ? "Просмотр" : "";
+                  : item.current_user_role === "viewer" ? roles.viewer : "";
                 const files = item.media_count || 0;
                 return (
                   <View key={item.id} style={styles.card}>
@@ -213,7 +216,7 @@ export function MemorialListScreen({
             const name = listName(item);
             const dates = listDates(item);
             const role = item.current_user_role === "editor" ? "Редактор"
-              : item.current_user_role === "viewer" ? "Просмотр" : "";
+              : item.current_user_role === "viewer" ? roles.viewer : "";
             return (
               <Pressable key={item.id} accessibilityRole="button"
                 accessibilityLabel={[name, dates, role].filter(Boolean).join(", ")}
@@ -252,7 +255,8 @@ const styles = StyleSheet.create({
   years: { color: colors.primary, fontSize: 14, lineHeight: 19, textAlign: "center" },
   files: { color: colors.muted, fontSize: 14, lineHeight: 19 },
   role: { color: colors.muted, fontSize: 14, textAlign: "center" },
-  book: { position: "absolute", right: 0, top: 0, minWidth: 44, minHeight: 44, paddingTop: 7, alignItems: "center", borderRadius: 12 },
+  book: { ...s.row, minHeight: 44, paddingVertical: 5, gap: 6, justifyContent: "center",
+    borderTopWidth: 1, borderTopColor: colors.border, flexWrap: "wrap" },
   heading: { ...s.h2, fontSize: 24 },
   create: { minHeight: 44, paddingHorizontal: 10, borderRadius: 12, justifyContent: "center" },
   action: { color: colors.primary, fontWeight: "600", fontSize: 16 },

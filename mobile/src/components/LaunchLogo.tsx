@@ -1,50 +1,91 @@
-import React, { useEffect, useState } from "react";
-import { AccessibilityInfo, Animated, Easing, StyleSheet } from "react-native";
-import { colors, serif } from "../theme";
-import { Logo } from "./UI";
+import React, { useCallback, useEffect, useState } from "react";
+import { AccessibilityInfo, Animated, Platform, StyleSheet, View } from "react-native";
+import { useVideoPlayer, VideoView } from "expo-video";
 
-// Keep the router and session hydration running beneath the opening logo.
+// Rendered from the “1 + 3” tab in previews/launch-dec24/together.html.
+// Keep the splash independent of the network and of session hydration.
+const launchClip = require("../../assets/launch-together.mp4");
+
 export function LaunchLogo() {
-  const [progress] = useState(() => new Animated.Value(0));
-  const [finished, setFinished] = useState(false);
+  const [phase, setPhase] = useState<"checking" | "playing" | "done">("checking");
+  const finish = useCallback(() => setPhase("done"), []);
+
   useEffect(() => {
-    let active = true;
-    const animation = Animated.timing(progress, {
-      toValue: 1, duration: 3000, easing: Easing.linear, useNativeDriver: true,
-    });
-    function finish() {
-      if (!active) return;
-      active = false;
-      setFinished(true);
-      animation.stop();
-    }
-    const timer = setTimeout(finish, 3500);
+    if (phase === "done") return;
     const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", reduced => {
       if (reduced) finish();
     });
-    void AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
-      if (!active) return;
-      if (reduced) finish();
-      else animation.start(finish);
-    }).catch(finish);
-    return () => { active = false; clearTimeout(timer); subscription.remove(); animation.stop(); };
-  }, [progress]);
-  if (finished) return null;
-  const opacity = (start: number, end: number, from = 0, to = 1) =>
-    progress.interpolate({ inputRange: [start, end], outputRange: [from, to], extrapolate: "clamp" });
+    let active = true;
+    if (phase === "checking") {
+      void AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
+        if (active) setPhase(reduced ? "done" : "playing");
+      }).catch(finish);
+    }
+    // A missing accessibility response or stalled decoder must never block the app.
+    // On Android the native view can mount much later than the JS component.
+    // Its playback timeout starts at layout. This is only a final safety net.
+    const limit = setTimeout(finish, phase === "checking" ? 600 : Platform.OS === "android" ? 8500 : 3500);
+    return () => {
+      active = false;
+      clearTimeout(limit);
+      subscription.remove();
+    };
+  }, [phase, finish]);
+
+  if (phase === "done") return null;
+  if (phase === "checking") return <View style={styles.backdrop} />;
+  return <OpeningFilm onFinish={finish} />;
+}
+
+// Unmount the player when the logo fades so the recorder can own the audio session.
+function OpeningFilm({ onFinish }: { onFinish: () => void }) {
+  const [opacity] = useState(() => new Animated.Value(1));
+  const [attached, setAttached] = useState(Platform.OS !== "android");
+  const player = useVideoPlayer(launchClip, instance => {
+    instance.muted = true;
+    instance.audioMixingMode = "mixWithOthers";
+    instance.timeUpdateEventInterval = 0.05;
+  });
+
+  useEffect(() => {
+    if (!attached) return;
+    const timeout = Platform.OS === "android" ? setTimeout(onFinish, 4000) : undefined;
+    let fading = false;
+    const fade = Animated.timing(opacity, {
+      toValue: 0, duration: 260, useNativeDriver: Platform.OS !== "web",
+    });
+    const time = player.addListener("timeUpdate", ({ currentTime }) => {
+      if (currentTime < 2.7 || fading) return;
+      fading = true;
+      fade.start(({ finished }) => { if (finished) onFinish(); });
+    });
+    const end = player.addListener("playToEnd", onFinish);
+    const status = player.addListener("statusChange", event => {
+      if (event.status === "error") onFinish();
+    });
+    if (player.status === "error") onFinish();
+    else player.play();
+    return () => {
+      clearTimeout(timeout);
+      status.remove();
+      time.remove();
+      end.remove();
+      fade.stop();
+    };
+  }, [attached, onFinish, opacity, player]);
+
   return (
-    <Animated.View pointerEvents="none" style={[styles.backdrop, { opacity: opacity(0.85, 1, 1, 0) }]}>
-      <Animated.View style={{ opacity: opacity(0, 0.18) }}><Logo /></Animated.View>
-      <Animated.Text textBreakStrategy="balanced" style={[styles.slogan, { opacity: opacity(0.2, 0.44) }]}>
-        Родные голоса остаются с нами
-      </Animated.Text>
+    <Animated.View style={[styles.backdrop, { opacity }]} accessibilityViewIsModal
+      accessible accessibilityLabel="Вспоминай" testID="launch-together">
+      <VideoView style={styles.film} player={player} nativeControls={false}
+        onLayout={Platform.OS === "android" ? () => setAttached(true) : undefined}
+        pointerEvents="none" contentFit="contain" surfaceType="textureView"
+        allowsVideoFrameAnalysis={false} />
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { ...StyleSheet.absoluteFill, justifyContent: "center", alignItems: "center",
-    backgroundColor: colors.bg, paddingHorizontal: 20, gap: 22 },
-  slogan: { fontFamily: serif, fontSize: 21, lineHeight: 29, color: colors.text,
-    textAlign: "center" },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: "#151412" },
+  film: { width: "100%", height: "100%" },
 });

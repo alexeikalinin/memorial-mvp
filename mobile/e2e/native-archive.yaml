@@ -1,0 +1,45 @@
+appId: ai.vspomin.mobile
+name: Native archive, persistent session and chat
+---
+- takeScreenshot: native-home
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Мои страницы"
+    timeout: 30000
+- scrollUntilVisible:
+    element: ".*Соколова Александра Константиновна.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: ".*Соколова Александра Константиновна.*"
+- assertVisible: "Семейная страница · доступ ограничен"
+- scrollUntilVisible:
+    element: "Родные.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Родные.*"
+- assertVisible: ".*Соколов Константин Александрович.*"
+- takeScreenshot: native-family
+- tapOn: "Назад"
+- scrollUntilVisible:
+    element: "Разговор по воспоминаниям.*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Разговор по воспоминаниям.*"
+- scrollUntilVisible:
+    element: "Ваш вопрос"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "field:Ваш вопрос"
+- inputText: "Tell me about the family"
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "Отправить"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Отправить"
+- extendedWaitUntil:
+    visible: ".*история найдена в тестовом семейном архиве.*"
+    timeout: 30000
+- takeScreenshot: native-chat

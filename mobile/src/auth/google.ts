@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import Constants from "expo-constants";
-import * as Crypto from "expo-crypto";
+import { createLoginProof } from "./pkce";
 import * as WebBrowser from "expo-web-browser";
 import { MobileApi, ApiError, type User } from "../api/client";
 import { GOOGLE_RETURN_URI, googleResult } from "./googleResult";
@@ -11,19 +11,7 @@ export async function signInWithGoogle(api: MobileApi): Promise<User | false> {
       "Вход через Google с возвратом в приложение доступен в собственной тестовой сборке. Expo Go и браузерный предпросмотр этот способ входа не поддерживают.",
     );
   const base = api.getBaseUrl();
-  const bytes = await Crypto.getRandomBytesAsync(32);
-  const verifier = Array.from(bytes, (value) =>
-    value.toString(16).padStart(2, "0"),
-  ).join("");
-  const digest = await Crypto.digestStringAsync(
-    Crypto.CryptoDigestAlgorithm.SHA256,
-    verifier,
-    { encoding: Crypto.CryptoEncoding.BASE64 },
-  );
-  const challenge = digest
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  const { verifier, challenge } = await createLoginProof();
   let start;
   try {
     start = await api.startGoogle(challenge);

@@ -185,3 +185,34 @@ def test_google_registration_after_account_removal_starts_with_empty_album(clien
     assert again['user']['id'] == fresh['user']['id']
     album = client.get('/api/v1/memorials/', headers={'Authorization': 'Bearer ' + again['access_token']})
     assert [(item['id'], item['current_user_role']) for item in album.json()] == [(page.json()['id'], 'owner')]
+
+
+def test_google_new_account_has_no_other_family_even_with_legacy_demo_flag(
+    client, registered_user, google, db_session, monkeypatch,
+):
+    from app.config import settings
+    from app.models import Memorial, MemorialAccess, UserRole
+
+    monkeypatch.setattr(settings, 'INVESTOR_DEMO_MODE', True)
+    for index in range(28):
+        db_session.add(Memorial(owner_id=registered_user['id'], name=f'Fixture {index}', is_public=index < 6))
+    db_session.commit()
+    private = db_session.query(Memorial).filter_by(is_public=False).first()
+    google[0].update(sub='second-identity', email='second-identity@example.org')
+    attempt, state = begin(client)
+    callback = finish(client, state)
+    result = client.post('/api/v1/auth/mobile/google/exchange', json={
+        'attempt_id': attempt, 'code': callback['code'][0], 'verifier': VERIFIER,
+    }).json()
+    headers = {'Authorization': 'Bearer ' + result['access_token']}
+    assert result['user']['id'] != registered_user['id']
+    album = '/api/v1/memorials/?personal=true'
+    assert client.get(album, headers=headers).json() == []
+    public = client.get('/api/v1/memorials/', headers=headers).json()
+    assert len(public) == 6 and all(row['current_user_role'] is None for row in public)
+    path = f'/api/v1/memorials/{private.id}'
+    assert client.get(path, headers=headers).status_code in (403, 404)
+    assert client.patch(path, json={'name':'Changed'}, headers=headers).status_code in (403, 404)
+    db_session.add(MemorialAccess(user_id=result['user']['id'], memorial_id=private.id, role=UserRole.VIEWER))
+    db_session.commit()
+    assert [(m['id'], m['current_user_role']) for m in client.get(album, headers=headers).json()] == [(private.id, 'viewer')]

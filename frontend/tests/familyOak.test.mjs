@@ -158,3 +158,38 @@ test('manual order never changes relationships or introduces hidden IDs', () => 
   assert.deepEqual(ids([['5','1','2']]),ids())
   assert.deepEqual(ids([null,{},['-3','99']]),ids())
 })
+
+function joinedFamilies(n) {
+  // Each couple joins two parent branches. Co-parent links in the next
+  // generation connect the families into a single graph.
+  const nodes = Array.from({length:5*n-1},(_,i)=>({memorial_id:i+1}))
+  const edges = []
+  const link = (source,target,type='child') => edges.push({source,target,type})
+  for (let i=1; i<=n; i++) {
+    link(i,2*n+i)
+    link(n+i,3*n+i)
+    link(2*n+i,3*n+i,'spouse')
+    if (i<n) {
+      link(2*n+i,4*n+i)
+      link(2*n+i+1,4*n+i)
+    }
+  }
+  return {nodes,edges,root_id:1}
+}
+
+test('growing interleaved families uncross parent links without overriding saved rows', () => {
+  for (const n of [3,20,100,200]) {
+    const tree = joinedFamilies(n)
+    const parentIds = model => model.ordered.filter(g=>g.level===0).map(g=>Number(g.id))
+    const model = buildOak(tree)
+    const order = parentIds(model)
+    const targets = model.ordered.filter(g=>g.level===1)
+      .flatMap(g=>g.members.map(m=>m.memorial_id))
+    // Increasing target positions mean no parent lines cross.
+    assert.deepEqual(order.map(id=>2*n+id), targets)
+    assert.deepEqual(parentIds(buildOak({...tree,nodes:[...tree.nodes].reverse(),
+      edges:[...tree.edges].reverse()})),order)
+    const manual = Array.from({length:2*n},(_,i)=>i+1)
+    assert.deepEqual(parentIds(buildOak(tree,[manual])), manual)
+  }
+})

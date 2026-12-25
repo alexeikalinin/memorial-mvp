@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import type { Memorial, MobileApi, RelativeProfile } from "../api/client";
 import { colors, styles as s } from "../theme";
 import { CardForm, ConvertCard, FamilySearch } from "./FamilyCards";
@@ -9,13 +9,14 @@ import { joinOak, layoutOak, type Graph, type Member } from "../utils/FamilyOak"
 import { FamilyOak } from "./FamilyOak";
 import { Button, Empty, ErrorText, message } from "./UI";
 
-export function Relatives({ api, rootId, person, onOpen, onBranch, onRetry, onConverted, listing, onChangeView }: {
+export function Relatives({ api, rootId, person, onOpen, onBranch, onRetry, onConverted, listing, onChangeView, onGesture }: {
+  onGesture: (active: boolean) => void;
   listing: boolean;
   onChangeView: (list: boolean) => void;
   api: MobileApi;
   rootId: number;
   onConverted: (id: number) => void;
-  person: Pick<Memorial, "id" | "name">;
+  person: Pick<Memorial, "id" | "name" | "tree_layout_json">;
   onBranch: (id: number, name: string) => void;
   onOpen: (id: number) => void;
   onRetry: () => void;
@@ -24,7 +25,6 @@ export function Relatives({ api, rootId, person, onOpen, onBranch, onRetry, onCo
   const [focus, setFocus] = useState(id);
   const [graph, setGraph] = useState<Graph>();
   const [error, setError] = useState("");
-  const [webError, setWebError] = useState("");
   const [form, setForm] = useState<"create" | "edit" | null>(null);
   const [legend, setLegend] = useState(false);
   const [search, setSearch] = useState(false);
@@ -107,7 +107,7 @@ export function Relatives({ api, rootId, person, onOpen, onBranch, onRetry, onCo
     if (busy) return;
     if (member.id === focus) {
       if (member.isCard) onBranch(member.id,member.fullName);
-      else onOpen(member.id);
+      else if (!node?.restricted) onOpen(member.id);
       return;
     }
     setFocus(member.id);
@@ -121,7 +121,7 @@ export function Relatives({ api, rootId, person, onOpen, onBranch, onRetry, onCo
         setForm(null);
       }} />;
   }
-  const tree = graph && layoutOak(graph,focus);
+  const tree = graph && layoutOak(graph,focus,person.tree_layout_json?.oakRows);
 
   return (<>
     {!!error && <>
@@ -148,9 +148,9 @@ export function Relatives({ api, rootId, person, onOpen, onBranch, onRetry, onCo
       </Pressable>
     </View>}
     {legend && <View style={[s.card,{gap:5}]}>
-      <Text style={s.text}>Перемещайте дерево пальцем. Нажмите на портрет, чтобы выбрать человека. Повторное нажатие откроет его страницу.</Text>
+      <Text style={s.text}>Разведите два пальца, чтобы приблизить дерево, или сведите их, чтобы отдалить. Перемещайте дерево одним пальцем. Нажмите на портрет, чтобы выбрать человека. Повторное нажатие откроет его страницу.</Text>
       <Text style={s.text}>Плюс открывает следующую ветвь. Старшие поколения у корней, дети выше. Сердце соединяет супругов и партнёров, разбитое сердце — бывших супругов.</Text>
-      <Text style={s.text}>Приглушённый портрет означает, что известен год ухода.</Text>
+      <Text style={s.text}>Приглушённый портрет означает, что известен год ухода. Родство не даёт доступа к закрытым материалам.</Text>
     </View>}
     {search && <FamilySearch api={api} root={rootId} onSelect={(target,name) => void load(target,name,true)} />}
     {tree && <>
@@ -160,7 +160,7 @@ export function Relatives({ api, rootId, person, onOpen, onBranch, onRetry, onCo
       </View>
       {tree.points.length === 1
         ? <Empty title="Здесь пока нет родных" body={node?.can_add_card ? "Начните с одного человека. Достаточно указать родство и имя." : "Здесь появятся доступные вам родственники."} />
-        : <FamilyOak api={api} tree={tree} listing={listing} busy={busy} onSelect={select}
+        : <FamilyOak onGesture={onGesture} api={api} tree={tree} listing={listing} busy={busy} onSelect={select}
             onExpand={p => void load(p.id,p.fullName,false)} />}
       {focus !== id && <Button secondary label={"В центр · " + person.name} onPress={() => setFocus(id)} />}
     </>}
@@ -172,25 +172,20 @@ export function Relatives({ api, rootId, person, onOpen, onBranch, onRetry, onCo
         {node.can_add_card && <Button secondary label="Изменить карточку" onPress={() => setForm("edit")} />}
         <ConvertCard api={api} node={node} onOpen={onConverted} />
       </>}
-      {node && focus > 0 && focus !== rootId &&
+      {node?.restricted&&<Text style={s.subtitle}>Родство подтверждено. Для просмотра страницы нужен отдельный доступ.</Text>}
+      {node && !node.restricted && focus > 0 && focus !== rootId &&
         <Button secondary label="Открыть страницу" onPress={() => onOpen(focus)} />}
       {node?.can_add_card && <>
+        {focus>0&&<Button secondary label="Найти мемориал" onPress={()=>router.push(`/kin?source=${focus}`)}/>}
         <Text style={s.text}>Карточку видите только вы. Она бесплатна и не занимает место для мемориала.</Text>
         <Button label="Добавить родственника" onPress={() => setForm("create")} />
       </>}
-      <Button secondary label="Открыть семейное дерево на сайте" onPress={() => {
-        setWebError("");
-        void Linking.openURL(api.websiteUrl(`/memorials/${rootId}?tab=family`))
-          .catch(() => setWebError("Не удалось открыть сайт. Повторите попытку."));
-      }} />
-      <ErrorText error={webError} />
-      <Text style={s.small}>На сайте может потребоваться вход. Родство не даёт доступа к закрытым материалам.</Text>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  toolbar: { ...s.row, gap: 6, marginHorizontal: -8, flexWrap: "wrap" },
+  toolbar: { ...s.row, gap: 6, marginHorizontal: -6, flexWrap: "wrap", paddingTop: 4 },
   mode: { alignSelf: "stretch", paddingHorizontal: 8, justifyContent: "center", minHeight: 46, borderRadius: 13, backgroundColor: colors.surface },
   treeMode: { flex: 1, minWidth: 104 },
   modeLabel: { textAlign: "center", lineHeight: 21, paddingVertical: 4 },

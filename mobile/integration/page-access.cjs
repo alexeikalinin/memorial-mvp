@@ -1,0 +1,71 @@
+// Expo Web with preview_server.py, synthetic sign-in. No access mutations leave the browser.
+const { chromium, expect } = require("../../e2e/node_modules/@playwright/test");
+(async () => {
+  const b = await chromium.launch();
+  const p = await b.newPage({ viewport: { width: 360, height: 780 } });
+  p.setDefaultTimeout(25000);
+  const button = name => p.getByRole("button", { name, exact: true }).last();
+  const member = { user_id: 7, user_email: "family@example.com", role: "viewer" };
+  const proposal = { id: 8, memorial_id: 1, from_user_id: 1, to_user_id: 7, recipient_email: member.user_email, keep_editor: true, status: "pending" };
+  const calls = [];
+  const failures = [];
+  p.on("pageerror", e => failures.push(e.message));
+  await p.route("**/api/v1/**", async route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (!["127.0.0.1", "localhost"].includes(url.hostname)) return route.abort();
+    const path = url.pathname.replace("/api/v1/memorials/", "");
+    if (!path.includes("access") && !path.includes("ownership")) return route.continue();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204 });
+    const data = req.postDataJSON();
+    calls.push([path, req.method(), data]);
+    if (path === "ownership/transfers") return route.fulfill({ json: [{ ...proposal, id: 9, from_user_id: 7, to_user_id: 1, memorial_id: 2, memorial_name: "Тест приглашения" }] });
+    if (path === "1/access/requests") return route.fulfill({ json: [{ id: 5, user_id: 5, user_email: "reader@example.com", requested_role: "viewer", message: "Тестовый запрос" }] });
+    if (path === "1/access/requests/5/approve") return route.fulfill({ json: { ...member, user_id: 5, user_email: "reader@example.com" } });
+    if (path === "1/access" && req.method() === "GET") return route.fulfill({ json: [{ user_id: 1, role: "owner", user_email: "mobile-qa@example.com" }] });
+    if (path === "1/access" && req.method() === "POST") return route.fulfill({ json: member });
+    if (path === "1/access/7" && req.method() === "PATCH") return route.fulfill({ json: { ...member, role: data.role } });
+    if (path === "1/access/7" && req.method() === "DELETE") return route.fulfill({ status: 204 });
+    if (path === "1/ownership/transfer" || path.endsWith("/respond")) return route.fulfill({ json: proposal });
+    return route.fulfill({ status: 404 });
+  });
+  try {
+    await p.goto("http://127.0.0.1:8081", { timeout: 120000 });
+    await p.getByLabel("Электронная почта").fill("mobile-qa@example.com", { timeout: 120000 });
+    await p.getByLabel("Пароль", { exact: true }).fill("MobileTest123!");
+    await button("Войти").click();
+    await p.getByRole("button").filter({ hasText: "Анна Соколова" }).first().click();
+    await button("Управление страницей").click();
+    await p.getByRole("button").filter({ hasText: "Управление доступом" }).first().click();
+    await button("Открыть доступ").click();
+    await p.getByLabel("Почта участника", { exact: true }).fill(member.user_email);
+    await button("Дать доступ").click();
+    await button("Разрешить редактирование").click();
+    await expect(button("Оставить только просмотр")).toBeVisible();
+    await button("Отозвать доступ").click();
+    await button("Подтвердить отзыв").click();
+    await button("Одобрить запрос").click();
+    await expect(p.getByText("Запросы на доступ · 0")).toBeVisible();
+    await button("Передать владение").click();
+    await p.getByLabel("Почта нового владельца", { exact: true }).fill(member.user_email);
+    await button("Продолжить").click();
+    expect(calls.some(([path]) => path === "1/ownership/transfer")).toBe(false);
+    await button("Подтвердить передачу").click();
+    await button("Отменить передачу").click();
+    await expect(button("Передать владение")).toBeVisible();
+    await button("Назад").click();
+    await expect(button("Открыть доступ")).toHaveCount(0);
+    await button("Назад").click();
+    await expect(button("Управление страницей")).toBeVisible();
+    await button("Назад").click();
+    await button("Открыть профиль").click();
+    await button("Принять владение").click();
+    await expect(p.getByText("Страница добавлена в ваши мемориалы.")).toBeVisible();
+    expect(calls.filter(([path]) => path.endsWith("/respond")).map(([, , d]) => d.decision)).toEqual(["cancel", "accept"]);
+    expect(failures).toEqual([]);
+    console.log("PASS access, change, revoke, approve, transfer, cancel, receive");
+  } catch (e) {
+    console.error((await p.locator("body").innerText()).slice(-900));
+    throw e;
+  } finally { await b.close(); }
+})().catch(e => { console.error(e); process.exitCode = 1; });
