@@ -385,7 +385,7 @@ export default {
     access_title: 'Memorial access',
     access_email: 'User email',
     access_role: 'Role',
-    role_viewer: 'Viewer',
+    role_viewer: 'View only',
     role_editor: 'Editor',
     grant_access: 'Grant access',
     granting: 'Granting…',

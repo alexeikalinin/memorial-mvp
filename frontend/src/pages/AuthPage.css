@@ -123,26 +123,27 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
+  gap: 10px;
+  box-sizing: border-box;
   width: 100%;
-  padding: 0.7rem 1rem;
-  background: #fff;
-  color: #3c4043;
-  border: 1px solid #dadce0;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  font-weight: 500;
-  font-family: inherit;
+  min-height: 48px;
+  padding: 10px 12px;
+  background: #1f1f1f;
+  color: white;
+  border: 1px solid #717171;
+  border-radius: 999px;
+  font: 500 16px/1.35 system-ui, sans-serif;
   cursor: pointer;
-  text-decoration: none;
-  transition: background 0.15s ease, box-shadow 0.15s ease;
-  margin-bottom: 0.25rem;
+  margin-bottom: 12px;
+  transition: background 150ms;
 }
-.btn-google-auth:hover {
-  background: #f8f9fa;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.18);
-  color: #3c4043;
-  text-decoration: none;
+.btn-google-auth > * { flex-shrink: 0; }
+.btn-google-auth:hover { background: #303030; }
+.btn-google-auth:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.btn-google-auth:disabled { opacity: .65; cursor: wait; }
+@media (max-width: 400px) {
+  .auth-card { padding: 24px 14px; min-width: 0; }
+  .btn-google-auth { font-size: 14px; padding-inline: 6px; gap: 7px; }
 }
 
 .auth-demo-divider {

@@ -6,7 +6,7 @@ import {useAuth} from '../context/AuthContext'
 import './Kin.css'
 
 const relation = {sibling:['Брат или сестра','Sibling'],parent:['Родитель','Parent'],child:['Сын или дочь','Child'],spouse:['Супруг или супруга','Spouse']}
-const permission = {viewer:['Просмотр','View'],editor:['Редактирование','Edit']}
+const permission = {viewer:['Только просмотр','View only'],editor:['Редактирование','Edit']}
 function choices(values, t) {
   return Object.entries(values).map(([key,names])=><option key={key} value={key}>{t(...names)}</option>)
 }

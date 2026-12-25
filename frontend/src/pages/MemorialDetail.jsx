@@ -733,7 +733,7 @@ function MemorialDetail() {
                         <div style={{ flex: 1 }}>
                           <span className="invite-item-label">{req.user_email}</span>
                           <span style={{ color: '#888', fontSize: '12px', marginLeft: '6px' }}>
-                            → {req.requested_role}
+                            → {t(req.requested_role === 'editor' ? 'detail.role_editor' : 'detail.role_viewer')}
                           </span>
                           {req.message && (
                             <p style={{ margin: '2px 0 0', fontSize: '12px', color: '#aaa' }}>{req.message}</p>

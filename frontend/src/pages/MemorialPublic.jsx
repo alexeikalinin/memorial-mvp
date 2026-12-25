@@ -384,8 +384,8 @@ function PublicPage() {
             <>
               <p className="request-access-hint">{lang === 'ru' ? 'Знали этого человека? Оставить воспоминание можно без прав редактора. Для постоянного доступа отправьте запрос владельцу.' : 'You can share a memory without editing rights. Request ongoing access from the owner here.'}</p>
               <label>{lang === 'ru' ? 'Какой доступ нужен?' : 'Requested access'}<select value={memorial.current_user_role==='viewer'?'editor':requestRole} onChange={e => setRequestRole(e.target.value)}>
-                <option value="editor">{lang === 'ru' ? 'Редактировать и дополнять' : 'Edit and contribute'}</option>
-                {!memorial.current_user_role && <option value="viewer">{lang === 'ru' ? 'Просматривать' : 'View'}</option>}
+                <option value="editor">{lang === 'ru' ? 'Редактирование' : 'Edit and contribute'}</option>
+                {!memorial.current_user_role && <option value="viewer">{lang === 'ru' ? 'Только просмотр' : 'View only'}</option>}
               </select></label>
               <label>{lang === 'ru' ? 'Кем вы приходитесь человеку? Пояснение для владельца' : 'Your relationship to this person / message to owner'}<textarea maxLength={2000} value={requestMessage} onChange={e => setRequestMessage(e.target.value)} /></label>
               {requestError && <p className="request-access-error">{requestError}</p>}

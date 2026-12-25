@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
+import googleIcon from './google-g.png'
 import apiClient from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -62,8 +63,13 @@ export default function OAuthProviderButton({ provider, from = '/', link = false
   return (
     <>
       <button type="button" className={link ? 'nav-logout' : 'btn-google-auth'} onClick={start} disabled={busy}>
-        {!link && <span aria-hidden="true" style={{ color: provider === 'google' ? '#4285f4' : '#fc3f1d', fontSize: 22, fontWeight: 700 }}>{provider === 'google' ? 'G' : 'Я'}</span>}
-        {busy ? (en ? 'Opening…' : 'Открываем…') : link ? (en ? `Connect ${name}` : `Подключить ${name}`) : (en ? `Sign in with ${name}` : `Войти с ${name}${provider === 'yandex' ? ' ID' : ''}`)}
+        {!link && (provider === 'google' ?
+          <img src={googleIcon} width="22" height="22" alt="" /> :
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="12" fill="#fc3f1d" />
+            <path fill="white" d="M16.2 19h-2.45V6.94h-1.18c-2.16 0-3.26 1.07-3.26 2.67 0 1.81.79 2.65 2.41 3.73l1.24.83L9.4 19H6.6l3.21-4.24c-1.97-1.4-3-2.7-3-5.02C6.81 6.83 8.82 5 12.55 5h3.65Z" />
+          </svg>)}
+        {busy ? (en ? 'Opening…' : 'Открываем…') : link ? (en ? `Connect ${name}` : `Подключить ${name}`) : (en ? `Continue with ${name}` : `Продолжить с ${name}${provider === 'yandex' ? ' ID' : ''}`)}
       </button>
       {error && <p className="auth-error" role="alert">{error}</p>}
     </>
