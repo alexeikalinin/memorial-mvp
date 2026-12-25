@@ -30,6 +30,7 @@ for (const [engine, profile, label] of [
     // Inspect the canvas directly, independently of external landing fonts.
     await page.waitForFunction(() => {
       const film = document.getElementById('memory-opening')
+      if (film instanceof HTMLImageElement) return film.naturalWidth === 384 && film.getAnimations().some(a=>a.currentTime>300)
       const sheet = film?.querySelector('img')
       if (sheet) return sheet.naturalWidth === 3072 && sheet.getAnimations().some(a=>a.currentTime>400)
       if (!film?.width) return false
@@ -43,6 +44,8 @@ for (const [engine, profile, label] of [
       }
       return false
     }, null, {timeout:5000})
+    const variant = await page.locator('#memory-opening').evaluate(el=>el.tagName)
+    console.log(label, 'opening', variant)
     await opened(page)
     await page.reload({waitUntil:'domcontentloaded'})
     await opened(page)

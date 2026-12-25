@@ -17,6 +17,7 @@
       background: radial-gradient(ellipse at 50% 51%, #32251a, #1c1712 32%, #100e0d 73%);
       opacity: var(--opening-opacity, 1); pointer-events: none;
     }
+    html.memory-opening.memory-short::before { transition: opacity .7s ease .42s; opacity: 0; }
     .memory-opening .nav-logo img { opacity: 0; }
     #memory-opening { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2147483646; pointer-events: none; }
   </style>
@@ -38,14 +39,38 @@
       const events = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'pagehide', 'hashchange', 'visibilitychange', 'orientationchange']
       function finish() {
         clearTimeout(timer)
-        root.classList.remove('memory-opening')
+        root.classList.remove('memory-opening', 'memory-short')
         root.style.removeProperty('--opening-opacity')
         document.getElementById('memory-opening')?.remove()
         events.forEach(type => window.removeEventListener(type, finish, true))
         motion.removeEventListener('change', finish)
         delete window.finishMemoryOpening
       }
-      const timer = setTimeout(finish, 2400)
+      // A slow network must not hold the page until the full scene downloads.
+      // Use the small inline copy and the same destination, without another request.
+      function shortOpening() {
+        const logo = document.querySelector('.nav-logo .brand-motion')
+        if (!logo?.offsetWidth || scrollY > 0 || !Element.prototype.animate) return finish()
+        delete window.finishMemoryOpening
+        const mark = new Image()
+        mark.id = 'memory-opening'
+        mark.alt = ''
+        mark.src = '/images/memory-small.webp'
+        const rect = logo.getBoundingClientRect()
+        const width = Math.min(460, innerWidth * .77, innerHeight * 1.45)
+        const x = innerWidth / 2, y = innerHeight * .45
+        const dx = rect.left + rect.width / 2 - x, dy = rect.top + rect.height / 2 - y
+        mark.style.cssText = `inset:auto;left:${x-width/2}px;top:${y-width*205/2088}px;width:${width}px;height:auto`
+        document.body.append(mark)
+        root.classList.add('memory-short')
+        timer = setTimeout(finish, 1400)
+        mark.animate([
+          { opacity: 0, transform: 'scale(.93)' },
+          { opacity: 1, transform: 'scale(1)', offset: .31, easing: 'ease-in-out' },
+          { opacity: 1, transform: `translate(${dx}px,${dy}px) scale(${rect.width/width})` }
+        ], {duration: 1150, fill: 'both'}).finished.then(finish, finish)
+      }
+      let timer = setTimeout(shortOpening, 2400)
       events.forEach(type => window.addEventListener(type, finish, {capture:true, passive:true}))
       motion.addEventListener('change', finish)
       window.finishMemoryOpening = () => {

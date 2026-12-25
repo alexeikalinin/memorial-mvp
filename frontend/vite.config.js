@@ -101,6 +101,8 @@ const landingToDist = () => ({
       const api = process.env.VITE_LANDING_API_URL || process.env.VITE_API_URL || ''
       let html = readFileSync(destIndex, 'utf8')
       html = html.replace('__INJECT_LANDING_API__', JSON.stringify(api))
+      const fallback = readFileSync(resolve(imgs, 'memory-small.webp')).toString('base64')
+      html = html.replace('/images/memory-small.webp', 'data:image/webp;base64,' + fallback)
       writeFileSync(destIndex, html)
     }
     console.log('[landing] copied to dist/index.html + images + video ✓ (API base injected)')
