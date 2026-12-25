@@ -4,7 +4,7 @@ import FamilyNotifications from '../components/FamilyNotifications'
 import BrandVisual from '../components/BrandVisual'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { memorialsAPI } from '../api/client'
+import api, { memorialsAPI } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import ApiMediaImage from '../components/ApiMediaImage'
@@ -95,7 +95,16 @@ function Home() {
     ['evening', ru ? 'Вечер' : 'Evening'],
   ]
 
-  const visibleMemorials = nonDemoMemorials.filter(m => matchesMemorial(m, search))
+  const [group,choose]=useState('all')
+  const [favorites,save]=useState([])
+  useEffect(()=>{
+    let current=true
+    save([])
+    if(group==='saved'&&user)api.get('/hub/favorites').then(r=>{if(current)save(r.data)}).catch(()=>{if(current)save(null)})
+    return ()=>{current=false}
+  },[user?.id,group])
+  const directory=group==='saved'?favorites||[]:nonDemoMemorials.filter(m=>group==='all'||(group==='mine')===(m.current_user_role==='owner'))
+  const visibleMemorials = directory.filter(m => matchesMemorial(m, search))
   const renderMemorialCard = (memorial, i) => {
     const name = memorialName(memorial)
     const initials = memorial.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('')
@@ -189,11 +198,13 @@ function Home() {
       <FamilyNotifications />
       <div id="home-memorials-panel" className="home-content">
           <KinShortcut/>
+          <div className="hub-tools">{Object.entries({all:ru?'Все':'All',mine:ru?'Мои':'Mine',shared:ru?'Доступные мне':'Shared with me',saved:ru?'Избранное':'Saved'}).map(([key,title])=><button key={key} aria-pressed={group===key} onClick={()=>choose(key)}>{title}</button>)}</div>
+          {!favorites&&<p role="alert">{ru?'Не удалось загрузить избранное':'Could not load favorites'}</p>}
           <div className="section-header">
             <h2 className="section-title">{t('home.section_title')}</h2>
             {!loading && !loadFailed && nonDemoMemorials.length > 0 && (
               <span className="section-count">
-                {search.trim() ? visibleMemorials.length + ' / ' + nonDemoMemorials.length : nonDemoMemorials.length}
+                {visibleMemorials.length}
               </span>
             )}
             {!loading && !loadFailed && nonDemoMemorials.length > 1 && (
@@ -227,7 +238,7 @@ function Home() {
           ) : (
             <>
               <div className="memorials-grid" data-view={nonDemoMemorials.length > 1 ? view : 'grid'}>
-                {nonDemoMemorials.length === 0 ? (
+                {group!=='all'&&!directory.length?<p>{ru?'Здесь пока нет мемориалов':'No pages yet'}</p>:group==='saved'?visibleMemorials.map(m=><Link className="hub-pill" key={m.id} to={'/memorials/'+m.id}>★ {m.name}</Link>):nonDemoMemorials.length === 0 ? (
                   <div className="home-empty">
                     <div className="home-empty-icon">🕯</div>
                     <p>{t('home.empty')}</p>

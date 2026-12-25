@@ -9,14 +9,14 @@ const actions = [
   ['share', 'Поделиться', 'Share', 'M9 10.5l6-4M9 13.5l6 4M9 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
 ]
 
-export default function MemorialActions({ active, onSelect, onShare, showFamily = false, hasPhotos = true, pending = 0, children }) {
+export default function MemorialActions({ chat=true, active, onSelect, onShare, showFamily = false, hasPhotos = true, pending = 0, children }) {
   const { lang } = useLanguage()
   const en = lang === 'en'
   return (
     <nav className="memorial-shortcuts" aria-label={en ? 'Memorial sections' : 'Разделы мемориала'}>
       <div className="memorial-shortcuts-grid">
         {actions.map(([key, ru, english, path]) => {
-          if ((key === 'family' && !showFamily) || (key === 'share' && !onShare) || (key === 'media' && !hasPhotos)) return null
+          if ((key==='chat'&&!chat)||(key === 'family' && !showFamily) || (key === 'share' && !onShare) || (key === 'media' && !hasPhotos)) return null
           return (
             <button type="button" key={key} data-tour={`tab-${key}`}
               aria-pressed={key === 'share' ? undefined : key === active}

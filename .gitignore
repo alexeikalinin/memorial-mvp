@@ -94,3 +94,4 @@ Thumbs.db
 /mobile/qa/
 /qdrant_storage/
 /backend/qdrant_storage/
+/.local-rollback/

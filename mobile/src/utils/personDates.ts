@@ -36,6 +36,6 @@ export function personDates(birth: string, death: string) {
   return {birth_date:birth ? `${birth}T00:00:00` : null, death_date:death ? `${death}T00:00:00` : null};
 }
 
-export function fullLifeDates(person: {birth_date?: string | null; death_date?: string | null}) {
- return [person.birth_date,person.death_date].filter(Boolean).map(value=>{const match=value!.match(/^(\d{4})-(\d{2})-(\d{2})/);return match?`${match[3]}.${match[2]}.${match[1]}`:value}).join(" — ");
+export function fullLifeDates(person: {birth_date?: string | null; death_date?: string | null; birth_year_only?:number|null; death_year_only?:number|null}) {
+ return [person.birth_date||person.birth_year_only?.toString(),person.death_date||person.death_year_only?.toString()].filter(Boolean).map(value=>{const match=value!.match(/^(\d{4})-(\d{2})-(\d{2})/);return match?`${match[3]}.${match[2]}.${match[1]}`:value}).join(" — ");
 }

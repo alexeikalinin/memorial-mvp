@@ -1,3 +1,5 @@
+import { Bell, Favorite } from "../components/Hub";
+import { Choices } from "../components/KinSearch";
 import { roles } from "../utils/kin";
 import { FamilyCinema } from "../components/FirstAlbum";
 import { PrivateImage } from "../components/MediaPlayers";
@@ -13,7 +15,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import Icon from "@expo/vector-icons/MaterialCommunityIcons";
-import { router, useFocusEffect } from "expo-router";
+import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
 import type { MobileApi, User, Memorial } from "../api/client";
 import {
   Button,
@@ -56,6 +58,10 @@ export function MemorialListScreen({
   onCreate: () => void;
   onProfile: () => void;
 }) {
+  const {album:initial}=useLocalSearchParams<{album?:string}>();
+  const [mode,setMode]=useState<"mine"|"shared"|"favorites"|"all">(initial==="favorites"?"favorites":"all");
+  const [favorites,setFavorites]=useState<{id:number;name:string}[]>([]);
+  const [favoriteError,setFavoriteError]=useState("");
   const [items, setItems] = useState<Memorial[]>([]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -66,17 +72,19 @@ export function MemorialListScreen({
     const request = ++generation.current;
     setLoading(true);
     try {
+      void api.favorites().then(rows=>{if(request===generation.current){setFavorites(rows);setFavoriteError("")}})
+        .catch(e=>{if(request===generation.current){setFavorites([]);setFavoriteError(message(e))}});
       const items = await api.listMemorials(user);
       if (request !== generation.current) return;
       setItems(items);
-      setCinema(current => current ?? !items.length);
+      setCinema(current => current ?? (!items.length&&initial!=="favorites"));
       setError("");
     } catch (e) {
       if (request === generation.current) setError(message(e));
     } finally {
       if (request === generation.current) setLoading(false);
     }
-  }, [api, user]);
+  }, [api, user, initial]);
   useFocusEffect(
     useCallback(() => {
       void load();
@@ -89,7 +97,7 @@ export function MemorialListScreen({
       };
     }, [load]),
   );
-  const visible = filterMemorials(items, search);
+  const visible = filterMemorials(items.filter(p=>mode==="all"||(mode==="mine"?p.current_user_role==="owner":mode==="shared"&&p.current_user_role!=="owner")), search);
   const { width, fontScale } = useWindowDimensions();
   const columns = albumColumns(width, fontScale);
   const album = items.length > 1;
@@ -97,6 +105,7 @@ export function MemorialListScreen({
     <Screen refreshing={loading && items.length > 0} onRefresh={() => void load()}>
       <View style={[s.row, { justifyContent: "space-between" }]}>
         <Logo />
+        <Bell/>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Открыть профиль"
@@ -115,6 +124,7 @@ export function MemorialListScreen({
           </Text>
         </Pressable>
       </View>
+      <Button secondary label="Найти мемориал" onPress={()=>router.push("/kin")}/>
       <View style={styles.controls}>
         <View style={[s.row, { justifyContent: "space-between", flexWrap: "wrap", gap: 6 }]}>
           <View style={[s.row, { gap: 8, maxWidth: "100%", flexWrap: "wrap" }]}>
@@ -126,7 +136,8 @@ export function MemorialListScreen({
             <Text style={styles.action}>+ Создать</Text>
           </Pressable>
         </View>
-        {!!items.length && (
+        <Choices<typeof mode> label="Альбом" options={[["all","Все"],["mine","Мои"],["shared","Доступные"],["favorites","Избранное"]]} value={mode} onSelect={v=>{setMode(v);setSearch("")}}/>
+        {!!items.length && mode!=="favorites" && (
           <View style={[s.input, styles.search]}>
             <Icon name="magnify" size={20} color={colors.primary} />
             <TextInput keyboardAppearance="dark" accessibilityLabel="Поиск по имени, девичьей фамилии или году"
@@ -142,7 +153,15 @@ export function MemorialListScreen({
           </View>
         )}
       </View>
-      <Button secondary label="Найти мемориал" onPress={()=>router.push("/kin")}/>
+      {mode==="favorites"&&<>
+        <ErrorText error={favoriteError}/>
+        {!!favoriteError&&<Button label="Обновить избранное" onPress={()=>void load()}/>}
+        {!loading&&!favoriteError&&!favorites.length&&<Text style={s.text}>Сохраняйте мемориалы из поиска или со страницы близкого.</Text>}
+        {favorites.map(row=><View key={row.id} style={s.card}>
+          <Button label={row.name} onPress={()=>onOpen(row.id)}/>
+          <Favorite id={row.id} initial onChange={()=>setFavorites(rows=>rows.filter(item=>item.id!==row.id))}/>
+        </View>)}
+      </>}
       <ErrorText error={error} />
       {loading && !items.length ? <View style={[s.row, {gap: 10}]}>
         <ActivityIndicator accessibilityLabel="Загрузка страниц" color={colors.primary} />
@@ -155,7 +174,7 @@ export function MemorialListScreen({
           onPress={() => void load()}
         />
       )}
-      {!loading && !error && !items.length && (
+      {!loading && !error && !items.length && mode!=="favorites" && (
         <View style={s.card}>
           <Text style={s.h2}>С кого начнём?</Text>
           <Button label="Создать страницу" onPress={onCreate} />
@@ -163,7 +182,7 @@ export function MemorialListScreen({
         </View>
       )}
       {cinema && <FamilyCinema onClose={() => setCinema(false)} onCreate={onCreate} />}
-      {!!items.length && !visible.length && (
+      {mode!=="favorites" && !!items.length && !visible.length && (
         <Text accessibilityLiveRegion="polite" style={s.text}>Совпадений нет. Попробуйте другую фамилию или год.</Text>
       )}
       {album && !!visible.length && (
@@ -189,7 +208,7 @@ export function MemorialListScreen({
                       {(!!years || files > 0) && (
                         <View style={styles.metadata}>
                           {!!years && <Text style={styles.years}>
-                            {!!item.death_date && <Icon name="candle" size={14} />} {years}
+                            {!!(item.death_date||item.death_year_only) && <Icon name="candle" size={14} />} {years}
                           </Text>}
                           {files > 0 && <Text style={styles.files}><Icon name="image-outline" size={14} /> {files}</Text>}
                         </View>

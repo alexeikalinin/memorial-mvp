@@ -76,7 +76,10 @@ def active_signs(memorial_id: int, db: Session = Depends(get_db),
 def leave_sign(request: Request, memorial_id: int, body: SignCreate,
                visitor: Optional[str] = Header(None, alias='X-Memorial-Visitor'),
                db: Session = Depends(get_db), current_user: Optional[User] = Depends(get_optional_authenticated_user)):
-    require_memorial_access(memorial_id, current_user, db, allow_public=True)
+    page = require_memorial_access(memorial_id, current_user, db, allow_public=True)
+    from app.api.hub import profile, emit
+    if not profile(db,memorial_id).get("allow_signs",True):
+        raise HTTPException(403,"Семья отключила знаки памяти")
     if current_user:
         identity = f'user:{current_user.id}'
     else:
@@ -101,6 +104,8 @@ def leave_sign(request: Request, memorial_id: int, body: SignCreate,
                         variant=body.variant, display_name=body.display_name, comment=body.comment,
                         flower_type=body.flower_type, flower_color=body.flower_color,
                         created_at=now, expires_at=now + timedelta(hours=24))
+    if not current_user or current_user.id != page.owner_id:
+        emit(db,page.owner_id,memorial_id,"sign","Новый знак памяти","signs")
     db.add(sign)
     db.commit()
     db.refresh(sign)

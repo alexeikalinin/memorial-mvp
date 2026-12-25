@@ -115,7 +115,16 @@ class MemorialBase(BaseModel):
     language: str = "ru"  # "ru" | "en"
 
 
-class MemorialCreate(MemorialBase):
+class StructuredIdentity(BaseModel):
+    surname: Optional[str] = Field(None, max_length=125)
+    given_name: Optional[str] = Field(None, max_length=125)
+    patronymic: Optional[str] = Field(None, max_length=125)
+    no_patronymic: Optional[bool] = None
+    birth_year_only: Optional[int] = Field(None, ge=1, le=9999)
+    death_year_only: Optional[int] = Field(None, ge=1, le=9999)
+
+
+class MemorialCreate(MemorialBase, StructuredIdentity):
     birth_city: str = Field("", max_length=100)
 
 
@@ -172,7 +181,8 @@ class MemorialAppearance(BaseModel):
         extra = 'forbid'
 
 
-class MemorialUpdate(BaseModel):
+class MemorialUpdate(StructuredIdentity):
+    birth_city: Optional[str] = Field(None,max_length=100)
     name: Optional[str] = Field(None, min_length=1, max_length=255)
     gender: Optional[Literal["male", "female"]] = None
     maiden_name: Optional[str] = Field(None, max_length=255)
@@ -188,7 +198,11 @@ class MemorialUpdate(BaseModel):
     tree_layout_json: Optional[Dict[str, Any]] = None
 
 
-class MemorialResponse(MemorialBase):
+class MemorialResponse(MemorialBase, StructuredIdentity):
+    birth_city: str = ""
+    allow_chat: bool = True
+    allow_family_context: bool = False
+    allow_signs: bool = True
     id: int
     owner_id: int
     voice_id: Optional[str] = None
@@ -300,6 +314,8 @@ class MemorialDetailResponse(MemorialResponse):
 
 
 class MemorialListItem(BaseModel):
+    birth_year: Optional[int] = None
+    death_year: Optional[int] = None
     current_user_role: Optional[str] = None
     gender: Optional[str] = None
     maiden_name: Optional[str] = None

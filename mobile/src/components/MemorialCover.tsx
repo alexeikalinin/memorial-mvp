@@ -44,7 +44,7 @@ function SceneArtwork({ scene, background }: { scene: string; background: string
   );
 }
 
-export function MemorialCover({ person, api }: { person: Memorial; api: MobileApi }) {
+export function MemorialCover({ person, api,guest }: { guest?:boolean; person: Memorial; api: MobileApi }) {
   const { scene, theme, familyPhoto, quote, flowers, candle } = memorialCover(person);
   const version = [person.cover_photo_id, person.updated_at].join("-");
   const [unavailable, setUnavailable] = React.useState<string | null>(null);
@@ -61,7 +61,7 @@ export function MemorialCover({ person, api }: { person: Memorial; api: MobileAp
           accessibilityLabel={person.name}
           key={version}
           onError={() => setUnavailable(version)}
-          source={api.coverPortraitSource(person.id, version)}
+          source={guest?{uri:api.coverPortraitSource(person.id,version+"-guest").uri}:api.coverPortraitSource(person.id, version)}
           style={scene ? styles.scenePortrait : portrait ? styles.full : album ? styles.arch : styles.round}
         />
       ) : (

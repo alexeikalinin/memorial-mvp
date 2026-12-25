@@ -1,13 +1,16 @@
-import { DateField } from "../components/DateField";
+import { PersonFields } from "../components/PersonFields";
+import { personDraft,personPayload } from "../utils/personForm";
+import { VoiceManager } from "../components/VoiceManager";
+import { Bell,Favorite } from "../components/Hub";
 import { MemorialSigns } from "../components/MemorialSigns";
 import { MemorialMenu } from "../components/MemorialMenu";
 import { memorialActions } from "../utils/memorialActions";
-import { personDates } from "../utils/personDates";
-import { GenderSelect } from "../components/GenderSelect";
+
+
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
-  Linking,
+
 
   Text,
   View,
@@ -31,7 +34,7 @@ import {
   Button,
   Empty,
   ErrorText,
-  Field,
+
   Row,
   Screen,
   message,
@@ -59,7 +62,7 @@ type Section =
   | "chat"
   | "relatives"
   | "timeline"
-  | "manage";
+  | "manage" | "voice" | "review" | "signs" | "details" | "appearance" | "dialog";
 const labels: Record<Section, string> = {
   overview: "Страница близкого",
   share: "Поделиться",
@@ -68,16 +71,19 @@ const labels: Record<Section, string> = {
   chat: "Разговор",
   relatives: "Семейное дерево",
   timeline: "История жизни",
-  manage: "Управление",
+  manage: "Управление", voice:"Голос",review:"На рассмотрении",signs:"Знаки памяти",
+  details:"Сведения",appearance:"Оформление",dialog:"Настройки диалога",
 };
 function MemorialContent({
   api,
   id,
   onBack,
   onOpen,
+  initialTab,focus,
   welcome = false,
   startInMemories = false,
 }: {
+  initialTab?:string;focus?:number;
   welcome?: boolean;
   startInMemories?: boolean;
   api: MobileApi;
@@ -102,12 +108,7 @@ function MemorialContent({
     [branches, setBranches] = useState<Pick<Memorial, "id" | "name">[]>([]),
     [timeline, setTimeline] = useState<TimelineItem[]>([]),
     [pending, setPending] = useState<Memory[]>([]),
-    [editName, setEditName] = useState(""),
-    [editDescription, setEditDescription] = useState(""),
-    [editBirth, setEditBirth] = useState(""),
-    [editDeath, setEditDeath] = useState(""),
-    [editGender, setEditGender] = useState<"male"|"female"|null>(null),
-    [editMaiden, setEditMaiden] = useState(""),
+    [draft,setDraft]=useState(personDraft()),
     [saving, setSaving] = useState(false),
     [savedAnswers, setSavedAnswers] = useState<SavedAnswer[]>([]),
     [audioMemoryId, setAudioMemoryId] = useState<number | null>(null);
@@ -121,7 +122,9 @@ function MemorialContent({
     setEditError("");
     setSaved(false);
   };
-  const pendingShortcut = useRef(startInMemories);
+  const pendingShortcut = useRef(startInMemories?"memories":initialTab);
+  const [fromManage,setFromManage]=useState(false);
+  const [context,setContext]=useState(false);
   const [accessRevision, setAccessRevision] = useState(0);
   const openSection = useCallback(async (next: Section, owner: boolean) => {
     const request=++sectionRequest.current;
@@ -129,7 +132,7 @@ function MemorialContent({
     try {
       if(next==="relatives") setFamilyRevision(value => value + 1);
       if(next==="timeline"){const data=await api.getTimeline(id);if(request===sectionRequest.current)setTimeline(data)}
-      if((next==="manage"||next==="memories")&&owner){const data=await api.getPendingMemories(id);if(request===sectionRequest.current)setPending(data)}
+      if((next==="manage"||next==="review"||next==="memories")&&owner){const data=await api.getPendingMemories(id);if(request===sectionRequest.current)setPending(data)}
     }catch(e){if(request===sectionRequest.current)setError(message(e))}
     finally{if(request===sectionRequest.current)setSectionLoading(false)}
   }, [api, id]);
@@ -141,10 +144,13 @@ function MemorialContent({
       if (request !== generation.current) return;
       setDenied(false);
       setPerson(result);
-      if (pendingShortcut.current) {
-        pendingShortcut.current = false;
-        if (result.current_user_role) void openSection("memories", result.current_user_role === "owner");
-      }
+      const owner=result.current_user_role==="owner";
+      if(owner) void api.privacy(id).then(p=>{if(request===generation.current)setContext(!!p.allow_family_context)}).catch(()=>{if(request===generation.current)setContext(false)});
+      const tab=pendingShortcut.current;
+      pendingShortcut.current=undefined;
+      if(tab==="memories"&&result.current_user_role) void openSection("memories",owner);
+      if(tab==="signs"&&(owner||result.allow_signs!==false))void openSection("signs",owner);
+      if(owner&&(tab==="review"||tab==="voice"||tab==="manage")) void openSection(tab,true);
       if (result.current_user_role === "owner" || result.current_user_role === "editor") {
         // The list endpoint includes private recording permissions, unlike the overview.
         void api.listMemories(id).then(memories => {
@@ -152,12 +158,7 @@ function MemorialContent({
         }).catch(() => { if (request === generation.current) setError("Не удалось обновить записи. Потяните страницу вниз, чтобы повторить."); });
       }
       if (!editDirty.current) {
-        setEditName(result.name);
-        setEditDescription(result.description || "");
-        setEditBirth(result.birth_date?.slice(0,10) || "");
-        setEditDeath(result.death_date?.slice(0,10) || "");
-        setEditGender(result.gender || null);
-        setEditMaiden(result.maiden_name || "");
+        setDraft(personDraft(result));
       }
       setError("");
     } catch (e) {
@@ -187,9 +188,10 @@ function MemorialContent({
     if(compose && leaveStory.current){leaveStory.current();return}
     if (section === "relatives" && branches.length) setBranches(path => path.slice(0, -1));
     else if (compose) setCompose(false);
-    else if (section !== "overview") setSection("overview");
+    else if(fromManage&&section!=="manage"){setFromManage(false);setSection("manage")}
+    else if (section !== "overview"){setFromManage(false); setSection("overview")}
     else onBack();
-  }, [compose, section, onBack, branches.length]);
+  }, [fromManage, compose, section, onBack, branches.length]);
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       if (section === "overview" && !compose) return false;
@@ -199,6 +201,7 @@ function MemorialContent({
     return () => sub.remove();
   }, [back, section, compose]);
   const open = (next: Section) => openSection(next, person?.current_user_role === "owner");
+  const manage=(next:Section)=>{setFromManage(true);void open(next)};
   const upload = async (kind: "photos" | "file") => {
     setError("");
     try {
@@ -249,24 +252,18 @@ function MemorialContent({
     }
   };
   const { width, fontScale } = useWindowDimensions();
-  const compactHeader = width < 360 || fontScale > 1.15;
+  const compactHeader = width < 430 || fontScale > 1.15;
   const canRead = !!person?.current_user_role;
   const actions = memorialActions(person);
   const canEdit = actions.edit;
   const save = async () => {
-    if (saving || !editName.trim()) return;
+    if (saving) return;
     setEditError("");
     setSaved(false);
     setSaving(true);
     setError("");
     try {
-      await api.updateMemorial(id, {
-        name: editName.trim(),
-        description: editDescription.trim(),
-        gender: editGender,
-        maiden_name: editGender === "female" ? editMaiden.trim() || null : null,
-        ...personDates(editBirth, editDeath),
-      });
+      await api.updateMemorial(id,personPayload(draft));
       editDirty.current = false;
       setSaved(true);
       await load();
@@ -291,7 +288,7 @@ function MemorialContent({
   };
   const menu = person && <>
     <MemorialMenu person={person} onOpen={next => void open(next)} />
-    {(canRead || person.is_public) && <MemorialSigns key={person.id} api={api} id={person.id} ownerId={person.owner_id} />}
+    {(canRead || person.is_public) && person.allow_signs!==false && <MemorialSigns key={person.id} api={api} id={person.id} ownerId={person.owner_id} />}
   </>;
   const shareButton = section === "overview" && actions.share
     ? <Button secondary label="Поделиться" onPress={() => void open("share")} />
@@ -303,7 +300,7 @@ function MemorialContent({
         section === "overview" ? person?.name || "Страница" : labels[section]
       }
       onBack={back}
-      right={compactHeader ? undefined : shareButton}
+      right={section==="overview"?<View style={s.row}>{!compactHeader&&shareButton}<Bell/></View>:<Bell/>}
       scrollEnabled={section !== "relatives" || !treeGesture}
       refreshing={loading}
       onRefresh={() => void load().then(()=>open(section))}
@@ -343,6 +340,7 @@ function MemorialContent({
                 <MemorialCover person={person} api={api} />
                 {menu}
               </>}
+              <Favorite id={id}/>
               <Text style={s.small}>
                 {person.is_public
                   ? "Публичная страница"
@@ -473,7 +471,7 @@ function MemorialContent({
               ))}
             </>
           )}
-          {section === "chat" && <ChatPanel api={api} id={id} ownerId={person.owner_id} />}
+          {section === "chat" && person.allow_chat!==false && <ChatPanel context={context} api={api} id={id} ownerId={person.owner_id} />}
           {section === "relatives" && canRead && (
             <Relatives
               key={`${familyRevision}:${branches.at(-1)?.id ?? id}`}
@@ -523,50 +521,43 @@ function MemorialContent({
               ))}
             </>
           )}
-          {section === "manage" && canEdit && (
-            <>
-              <Text style={s.title}>Управление</Text>
-              {person.current_user_role==="owner" ?
-                <Button secondary label="Приватность страницы" onPress={()=>router.push(`/kin?source=${id}&tab=settings`)}/> : null}
-              {person.current_user_role === "owner" && (
-                <PageAccess key={id} api={api} id={id} ownerId={person.owner_id} name={person.name}
-                  onChange={() => setAccessRevision(value => value + 1)} />
-              )}
-              <Field
-                label="Имя" maxLength={255} editable={!saving}
-                value={editName}
-                onChangeText={(value) => {
-                  markEdited();
-                  setEditName(value);
-                }}
-              />
-              <Field
-                label="О человеке" editable={!saving}
-                multiline
-                value={editDescription}
-                onChangeText={(value) => {
-                  markEdited();
-                  setEditDescription(value);
-                }}
-              />
-              <GenderSelect value={editGender} onChange={value => {markEdited();setEditGender(value)}} />
-              {editGender === "female" ? <Field label="Девичья фамилия · необязательно" maxLength={255} editable={!saving} value={editMaiden} onChangeText={value => {markEdited();setEditMaiden(value)}} /> : null}
-              <DateField editable={!saving} label="Дата рождения · необязательно" value={editBirth} onChangeText={value => {markEdited();setEditBirth(value)}} />
-              <DateField editable={!saving} label="Дата ухода · если применимо" value={editDeath} onChangeText={value => {markEdited();setEditDeath(value)}} />
-              <Text style={s.small}>Для живого человека оставьте дату ухода пустой. Чтобы убрать неверную дату, очистите поле.</Text>
-              <ErrorText error={editError} />
-              {saved && <Text accessibilityLiveRegion="polite" style={[s.text, {color: colors.green}]}>Изменения сохранены</Text>}
-              <Button
-                label="Сохранить изменения"
-                busy={saving}
-                disabled={!editName.trim()}
-                onPress={() => void save()}
-              />
-              {person.current_user_role === "owner" && (
-                <>
-                  <ChatRelations key={id + "-" + accessRevision} api={api} id={id} ownerId={person.owner_id} />
-                  <Text style={s.h2}>На рассмотрении · {pending.length}</Text>
-                  {pending.map((memory) => (
+          {section==="manage"&&canEdit&&<>
+            <Text style={s.h2}>Мемориал</Text>
+            {person.current_user_role==="owner"&&<Row title="Голос" body="Записи, копии голоса и примеры звучания" onPress={()=>manage("voice")}/>}
+            <Row title="Оформление" body="Фон и обложка страницы" onPress={()=>manage("appearance")}/>
+            <Row title="Сведения" body="ФИО, даты, место рождения и биография" onPress={()=>manage("details")}/>
+            {person.current_user_role==="owner"&&<>
+              <Row title="Диалог" body="Семейные воспоминания и обращения" onPress={()=>manage("dialog")}/>
+              <Text style={s.h2}>Доступ и приглашения</Text>
+              <Row title="Приватность страницы" body="Видимость, поиск и предпросмотр для посетителя" onPress={()=>router.push(`/kin?source=${id}&tab=settings`)}/>
+              <PageAccess key={id} api={api} id={id} ownerId={person.owner_id} name={person.name} onChange={()=>setAccessRevision(v=>v+1)}/>
+              <Row title="Ссылка и QR-код" body={"Номер мемориала · "+id} onPress={()=>manage("share")}/>
+              <Text style={s.h2}>От посетителей</Text>
+              <Row title={"На рассмотрении · "+pending.length} body="Проверить предложенные воспоминания" onPress={()=>manage("review")}/>
+              <Row title="Знаки памяти" body="Цветы, свечи и история" onPress={()=>manage("signs")}/>
+              <Row title="Центр обращений" body="Заявки и приглашения" onPress={()=>router.push(`/kin?tab=inbox&source=${id}`)}/>
+            </>}
+          </>}
+          {section==="details"&&canEdit&&<>
+            <PersonFields value={draft} onChange={v=>{markEdited();setDraft(v)}} busy={saving}/>
+            <ErrorText error={editError}/>
+            {saved&&<Text style={[s.text,{color:colors.green}]}>Изменения сохранены</Text>}
+            <Button label="Сохранить изменения" busy={saving} onPress={()=>void save()}/>
+            <Button secondary label="Отменить изменения" disabled={saving} onPress={()=>{setDraft(personDraft(person));editDirty.current=false;setEditError("");setSaved(false);back()}}/>
+          </>}
+          {section==="appearance"&&canEdit&&<SceneGallery api={api} person={person} onSaved={appearance=>setPerson(current=>current?{...current,appearance_settings:appearance}:current)}/>}
+          {section==="signs"&&<>{person.allow_signs===false&&<Text style={s.text}>Новые знаки отключены в настройках приватности.</Text>}
+            <MemorialSigns api={api} id={id} ownerId={person.owner_id} historyOnly={person.allow_signs===false}/></>}
+          {person.current_user_role==="owner"&&section==="voice"&&<VoiceManager api={api} id={id}/>}
+          {person.current_user_role==="owner"&&section==="dialog"&&<>
+            <Text style={s.text}>{person.allow_chat===false?"Диалог выключен":"Диалог включён"}</Text>
+            <Text style={s.small}>{context?"Можно использовать семейные воспоминания.":"Семейные воспоминания отключены."}</Text>
+            <Button secondary label="Настроить приватность диалога" onPress={()=>router.push(`/kin?source=${id}&tab=settings`)}/>
+            <ChatRelations key={id+"-"+accessRevision} api={api} id={id} ownerId={person.owner_id}/>
+          </>}
+          {person.current_user_role==="owner"&&section==="review"&&<>
+            <Text style={s.h2}>На рассмотрении · {pending.length}</Text>
+                  {[...pending].sort((a,b)=>Number(b.id===focus)-Number(a.id===focus)).map((memory) => (
                     <View key={memory.id} style={s.card}>
                       {memory.has_original && <><Text style={s.small}>Исходная запись голоса</Text><AudioPlayer source={api.storySource(id,memory.id)} /></>}
                       <Text style={s.small}>{memory.contributor_name}</Text>
@@ -584,17 +575,7 @@ function MemorialContent({
                       />
                     </View>
                   ))}
-                </>
-              )}
-              <Row
-                title="Оформление и настройка голоса"
-                body="Открыть полную веб-версию"
-                onPress={() =>
-                  void Linking.openURL(api.websiteUrl(`/memorials/${id}`))
-                }
-              />
-            </>
-          )}
+          </>}
         </>
       )}
     </Screen>

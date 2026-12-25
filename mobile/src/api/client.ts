@@ -85,7 +85,26 @@ export interface MemorialAppearance {
   flower_color?: string | null;
   candle?: string;
 }
-export interface Memorial {
+export interface PersonalDetails {
+  surname?:string|null;
+  given_name?:string|null;
+  patronymic?:string|null;
+  no_patronymic?:boolean;
+  birth_city?:string|null;
+  birth_year_only?:number|null;
+  death_year_only?:number|null;
+}
+export interface Preferences { birthday:string|null; greeting_mid:number|null; anniversaries:boolean; signs:boolean; updates:boolean }
+export interface HubEvent {
+ id:string; kind:"kin"|"memory"|"access"|"family"|"transfer"|"sign"|"birthday"|"anniversary"|"voice"|"material";
+ mid:number|null; name:string; text:string; action:"review"|"open"|"signs"|"requests"|"voice"|"none";
+ ref:number|null;read:boolean;created_at:string;
+}
+export interface Voice {id:number;name:string;provider:string;state:string;active:boolean;created_at:string|null}
+export interface Memorial extends PersonalDetails {
+  allow_signs?:boolean;
+  allow_chat?:boolean;
+  allow_family_context?:boolean;
   updated_at?: string | null;
   is_demo_seed?: boolean;
   portrait_settings?: { cover?: { crop?: unknown } | null; avatar?: { media_id?: number | null; crop?: unknown } | null } | null;
@@ -297,6 +316,7 @@ export class MobileApi {
     path: string,
     init: RequestInit = {},
     authenticated = true,
+    bytes = false,
   ): Promise<T> {
     const revision = this.revision;
     const token = authenticated ? this.token : null;
@@ -343,7 +363,7 @@ export class MobileApi {
         throw new ApiError(message, response.status);
       }
       if (response.status === 204) return undefined as T;
-      const data = await response.json() as T;
+      const data = (bytes ? new Uint8Array(await response.arrayBuffer()) : await response.json()) as T;
       if (revision !== this.revision)
         throw new ApiError("Сессия изменилась. Откройте страницу заново.", 401);
       return data;
@@ -517,7 +537,7 @@ export class MobileApi {
   getMemorial(id: number) {
     return this.request<Memorial>(`/memorials/${id}`);
   }
-  createMemorial(data: {
+  createMemorial(data: PersonalDetails & {
     birth_city?: string;
     name: string;
     description?: string;
@@ -545,7 +565,7 @@ export class MobileApi {
   }
   updateMemorial(
     id: number,
-    data: Partial<
+    data: PersonalDetails & Partial<
       Pick<
         Memorial,
         "name" | "description" | "is_public" | "birth_date" | "death_date" | "maiden_name" | "gender"
@@ -634,12 +654,33 @@ export class MobileApi {
       method: "POST", body: JSON.stringify({email, confirmation}),
     });
   }
+  guestPage(id:number){return this.request<Memorial>(`/memorials/${id}`,{},false)}
+  favorites(){return this.request<{id:number;name:string}[]>("/hub/favorites")}
+  favorite(id:number,save:boolean){return this.request<{ok:true}>(`/hub/favorites/${id}`,{method:save?"PUT":"DELETE"})}
+  notifications(){return this.request<{unread:number;items:HubEvent[]}>("/hub/notifications")}
+  markRead(ids:string[]){return this.request<{ok:true}>("/hub/read",{method:"POST",body:JSON.stringify({ids})})}
+  preferences(changes?:Preferences){return this.request<Preferences>("/hub/preferences",changes?{method:"PUT",body:JSON.stringify(changes)}:{})}
+  voices(id:number){return this.request<{voices:Voice[]}>(`/ai/voice/versions?memorial_id=${id}`)}
+  selectVoice(id:number,version:number){return this.request<Voice>(`/ai/voice/versions/${version}/select?memorial_id=${id}`,{method:"PATCH"})}
+  previewVoice(id:number,version:number){
+    return this.request<Uint8Array>(`/ai/voice/preview?memorial_id=${id}&version_id=${version}&model=s2-pro&language=ru`,{method:"POST"},true,true);
+  }
+  cleanVoice(id:number,file:UploadFile){
+    const body=new FormData();appendUpload(body,"audio_file",file);
+    return this.request<Uint8Array>(`/ai/voice/prepare?memorial_id=${id}`,{method:"POST",body},true,true);
+  }
+  uploadVoice(id:number,files:UploadFile[],name:string){
+    const body=new FormData();
+    for(const file of files)appendUpload(body,"audio_files",file);
+    if(name.trim())body.append("voice_name",name.trim());
+    return this.request<unknown>(`/ai/voice/upload?memorial_id=${id}`,{method:"POST",body});
+  }
   privacy(id: number, changes?: Privacy) {
     return this.request<Privacy>(`/kin/${id}/privacy`, changes ?
       {method: "PUT", body: JSON.stringify(changes)} : {});
   }
   pageOptions(id:number) {
-    return this.request<Pick<Privacy,"allow_access"|"allow_memories"|"allow_family">>(`/kin/${id}/options`);
+    return this.request<Pick<Privacy,"allow_access"|"allow_memories"|"allow_family"|"allow_signs"|"allow_chat">>(`/kin/${id}/options`);
   }
   askToRead(id:number, note:string) {
     return this.request<AccessRequest>(`/memorials/${id}/access/request`, {

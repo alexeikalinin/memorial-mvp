@@ -13,14 +13,14 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('Registration opens a blank first memorial', async ({ page }) => {
-  await expect(page.locator('[name=name]')).toHaveValue('')
+  await expect(page.locator('[name=surname]')).toHaveValue('')
   await expect(page.locator('[name=voice_gender]').first()).toBeAttached()
 })
 
 test('Returning home offers creation to a new account', async ({ page }) => {
   await page.goto('/')
   await page.locator('.hero-cta a[href="/memorials/new"]').click()
-  await page.locator('.tutorial-skip, [name=name]').first().waitFor({state:'attached'})
+  await page.locator('.tutorial-skip, [name=surname]').first().waitFor({state:'attached'})
   if (await page.locator('.tutorial-skip').isVisible()) await page.locator('.tutorial-skip').click()
   await expect(page).toHaveURL(/memorials\/new$/)
 })

@@ -1,3 +1,4 @@
+import {Favorite} from '../components/Hub'
 import MemorialShare from '../components/MemorialShare'
 import MemorialActions from '../components/MemorialActions'
 import { fullMemorialDate } from '../utils/memorialDates'
@@ -185,8 +186,8 @@ function PublicPage() {
   if (accessDenied) return <PrivateMemorialAccess key={id} memorialId={id}/>
   if (error || !memorial) return <div className="error-message">{error || t('public.not_found')}</div>
 
-  const birthDateLabel = fullMemorialDate(memorial.birth_date)
-  const deathDateLabel = fullMemorialDate(memorial.death_date)
+  const birthDateLabel = fullMemorialDate(memorial.birth_date) || memorial.birth_year_only || ''
+  const deathDateLabel = fullMemorialDate(memorial.death_date) || memorial.death_year_only || ''
 
   const chatLimitReached = !user && anonCount >= ANON_CHAT_LIMIT
 
@@ -209,9 +210,10 @@ function PublicPage() {
           dates={[birthDateLabel, deathDateLabel].filter(Boolean).join('\n')}
           settings={memorial.appearance_settings} lang={lang} signs={signs} />
 
-      <MemorialActions active={activeSection === 'photos' ? 'media' : activeSection === 'add' ? 'memories' : activeSection}
+      {user&&<Favorite key={id} mid={id}/>}
+      <MemorialActions chat={memorial.allow_chat!==false} active={activeSection === 'photos' ? 'media' : activeSection === 'add' ? 'memories' : activeSection}
         onShare={memorial.is_public ? () => setSharing(true) : undefined} hasPhotos={photos.length > 0} onSelect={selectSection} />
-      <MemorialSigns memorialId={id} lang={lang} onChange={setSigns} />
+      {memorial.allow_signs!==false&&<MemorialSigns memorialId={id} lang={lang} onChange={setSigns} />}
 
       {memorial.description && (
         <div className="public-description-wrap">
@@ -221,7 +223,7 @@ function PublicPage() {
 
       {/* ── Content ── */}
       <div className="public-content" id="chat" ref={chatRef}>
-        {activeSection === 'chat' && (
+        {memorial.allow_chat!==false && activeSection === 'chat' && (
           <>
             {/* Anonymous chat counter hint — shown before limit is reached */}
             {!user && !showAuthPrompt && !chatLimitReached && (

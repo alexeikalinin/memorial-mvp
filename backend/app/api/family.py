@@ -313,6 +313,8 @@ def respond_link_request(request_id: int, data: LinkDecision, current_user: User
         store_link(db, req.memorial_id, req.related_memorial_id, SimpleNamespace(
             relationship_type=req.relationship_type, custom_label=req.custom_label, notes=None,
             nickname_for_visitor=req.nickname_for_visitor, is_public=req.is_public))
+    from app.api.hub import emit
+    emit(db,req.source_owner_id,req.memorial_id,"family","Родство подтверждено" if data.decision=="accept" else "Родство не подтверждено")
     req.status = "accepted" if data.decision == "accept" else "rejected"
     req.reviewed_by = current_user.id
     req.reviewed_at = datetime.now(timezone.utc)

@@ -286,6 +286,12 @@ async def _avatar_chat_response(
             raise HTTPException(status_code=403, detail="Invalid or expired chat invitation")
     elif not memorial.is_public:
         require_memorial_access(memorial.id, current_user, db, min_role=UserRole.VIEWER)
+    from app.api.hub import profile
+    policy = profile(db,request.memorial_id)
+    if not policy.get("allow_chat",True):
+        raise HTTPException(403,"Диалог отключён")
+    if request.include_family_memories and policy.get("allow_family_context") is False:
+        raise HTTPException(403,"Семейный контекст отключён")
     # QR/invite visitors receive text chat only, even after registering.
     owner = False
     if current_user:
@@ -347,7 +353,7 @@ async def _avatar_chat_response(
             related = db.query(Memorial).filter(
                 Memorial.id == rel.related_memorial_id
             ).first()
-            if related:
+            if related and current_user and related.owner_id==current_user.id and profile(db,related.id).get("allow_chat", True):
                 search_memorial_ids.append(rel.related_memorial_id)
                 family_memorial_map[rel.related_memorial_id] = (
                     related.name,

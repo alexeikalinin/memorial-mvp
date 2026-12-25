@@ -45,7 +45,10 @@ test.describe("Создание и управление мемориалами",
   test("2.5 Отображение публичного мемориала /m/:id", async ({ page }) => {
     await page.goto("/memorials/new");
     await page.check('[name="voice_gender"][value="male"]');
-    await page.fill('[name="name"]', "Публичный мемориал E2E");
+    await page.fill('[name="surname"]', ("Публичный мемориал E2E").split(" ")[0]);
+    await page.fill('[name="given_name"]', ("Публичный мемориал E2E").split(" ").slice(1).join(" "));
+    await page.check('[name="no_patronymic"]');
+    for (const select of await page.locator('.form-row select').all()) await select.selectOption('unknown');
     await page.fill('#birth_city', 'Минск');
     const publicCheckbox = page.locator('[name="is_public"]');
     await publicCheckbox.check();
@@ -71,7 +74,10 @@ test.describe("Публичная страница (анонимный дост�
     });
     await page.goto("/memorials/new");
     await page.check('[name="voice_gender"][value="male"]');
-    await page.fill('[name="name"]', "Открытый мемориал");
+    await page.fill('[name="surname"]', ("Открытый мемориал").split(" ")[0]);
+    await page.fill('[name="given_name"]', ("Открытый мемориал").split(" ").slice(1).join(" "));
+    await page.check('[name="no_patronymic"]');
+    for (const select of await page.locator('.form-row select').all()) await select.selectOption('unknown');
     await page.fill('#birth_city', 'Минск');
     const publicCheckbox = page.locator('[name="is_public"]');
     await publicCheckbox.check();
@@ -96,7 +102,10 @@ test.describe("Публичная страница (анонимный дост�
     });
     await page.goto("/memorials/new");
     await page.check('[name="voice_gender"][value="male"]');
-    await page.fill('[name="name"]', "Приватный мемориал");
+    await page.fill('[name="surname"]', ("Приватный мемориал").split(" ")[0]);
+    await page.fill('[name="given_name"]', ("Приватный мемориал").split(" ").slice(1).join(" "));
+    await page.check('[name="no_patronymic"]');
+    for (const select of await page.locator('.form-row select').all()) await select.selectOption('unknown');
     await page.fill('#birth_city', 'Минск');
     await page.click('button[type="submit"]');
     await page.waitForURL(/\/memorials\/\d+/, { timeout: 20000 });
@@ -144,7 +153,10 @@ test.describe("Мобильная адаптация", () => {
     });
     await page.goto("/memorials/new");
     await page.check('[name="voice_gender"][value="male"]');
-    await page.fill('[name="name"]', "Мобильный новый");
+    await page.fill('[name="surname"]', ("Мобильный новый").split(" ")[0]);
+    await page.fill('[name="given_name"]', ("Мобильный новый").split(" ").slice(1).join(" "));
+    await page.check('[name="no_patronymic"]');
+    for (const select of await page.locator('.form-row select').all()) await select.selectOption('unknown');
     await page.fill('#birth_city', 'Минск');
     await page.click('button[type="submit"]');
     await page.waitForURL(/\/memorials\/\d+/, { timeout: 20000 });
@@ -161,7 +173,10 @@ test.describe("Мобильная адаптация", () => {
     });
     await page.goto("/memorials/new");
     await page.check('[name="voice_gender"][value="male"]');
-    await page.fill('[name="name"]', "Мобильный публичный");
+    await page.fill('[name="surname"]', ("Мобильный публичный").split(" ")[0]);
+    await page.fill('[name="given_name"]', ("Мобильный публичный").split(" ").slice(1).join(" "));
+    await page.check('[name="no_patronymic"]');
+    for (const select of await page.locator('.form-row select').all()) await select.selectOption('unknown');
     await page.fill('#birth_city', 'Минск');
     const publicCheckbox = page.locator('[name="is_public"]');
     await publicCheckbox.check();

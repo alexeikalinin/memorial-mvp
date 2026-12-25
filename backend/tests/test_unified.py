@@ -114,3 +114,41 @@ def test_cleanup_retry(accounts,db_session,monkeypatch):
     a("POST","auth/me/delete",dict(email="test@example.com",confirmation="УДАЛИТЬ"))
     pending=db_session.query(erasure.Cleanup).one()
     assert sorted(pending.tasks)==sorted([["prefix",f"memorials/{x}/"],["prefix",f"audio/chat_{x}_"]])
+
+
+def test_account_hub(accounts):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    a,b,x,y=accounts
+    a("PUT",f"kin/{x}/privacy",dict(is_public=True,listed=True,allow_access=True,allow_memories=True,
+                                   allow_family=True,allow_signs=False,allow_chat=False))
+    assert not b("GET",f"memorials/{x}")["allow_chat"]
+    b("PUT",f"hub/favorites/{x}")
+    assert b("GET","hub/favorites")==[dict(id=x,name="Альфа")]
+    assert not a("GET","hub/favorites")
+    b("POST",f"kin/{x}/memory",dict(content="Наш день рождения"),201)
+    item,=a("GET","hub/notifications")["items"]
+    assert item["action"]=="review"
+    b("POST","hub/read",dict(ids=[item["id"]]))
+    assert a("GET","hub/notifications")["unread"]==1
+    a("POST","hub/read",dict(ids=[item["id"]]))
+    assert not a("GET","hub/notifications")["unread"]
+    a("POST",f"memorials/{x}/memories/{item['ref']}/approve")
+    assert b("GET","hub/notifications")["items"][0]["kind"]=="memory"
+    birth=datetime.now(ZoneInfo("Europe/Minsk")).date().isoformat()
+    b("PUT","hub/preferences",dict(birthday=birth,greeting_mid=x),422)
+    a("PUT","hub/preferences",dict(birthday=birth,greeting_mid=x,updates=True))
+    assert any("Наш день" in n["text"] for n in a("GET","hub/notifications")["items"])
+    a("PUT",f"kin/{x}/privacy",dict(is_public=False,listed=False,allow_access=False,allow_memories=False,allow_family=False))
+    assert not b("GET","hub/favorites")
+    assert b("GET","hub/notifications")["items"][0]["action"]=="none"
+
+
+def test_identity(accounts):
+    a,b,x,y=accounts
+    page=dict(name="Name",surname="Семья",given_name="Пример",birth_year_only=1901,death_year_only=1998)
+    a("POST","memorials/",page,422)
+    mid=a("POST","memorials/",dict(page,no_patronymic=True),201)["id"]
+    result=a("GET",f"memorials/{mid}")
+    assert result["name"]=="Семья Пример" and result["birth_year_only"]==1901
+    b("GET",f"memorials/{mid}",status=403)

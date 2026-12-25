@@ -30,7 +30,7 @@ export function MemorialMenu({ person, onOpen }: {
     key: "materials", label: "Фото и записи", icon: "image-multiple-outline",
     hint: albumCount(person.media?.length ?? 0, "media"),
   });
-  items.push({
+  if(person.allow_chat!==false) items.push({
     key: "chat", label: "Поговорить", icon: "message-text-outline",
     hint: "Разговор по воспоминаниям с источниками и голосовыми ответами",
   });

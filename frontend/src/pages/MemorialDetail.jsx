@@ -1,3 +1,5 @@
+import {Favorite} from '../components/Hub'
+import {NameFields,PersonDate} from '../components/Identity'
 import MemorialDialog from '../components/MemorialDialog'
 import FirstSteps from '../components/FirstSteps'
 import MemorialShare from '../components/MemorialShare'
@@ -6,7 +8,7 @@ import { fullMemorialDate } from '../utils/memorialDates'
 import {memorialName} from '../utils/memorialName'
 import PrivateMemorialAccess from '../components/PrivateMemorialAccess'
 import { useState, useEffect } from 'react'
-import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
+import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { memorialsAPI, invitesAPI, accessAPI } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -47,6 +49,11 @@ function MemorialDetail() {
   const [showAppearance, setShowAppearance] = useState(false)
   const [signs, setSigns] = useState(null)
   const [showSignsJournal, setShowSignsJournal] = useState(false)
+  const [voice,setVoice]=useState(0)
+  useEffect(()=>{
+    if(searchParams.has('signs')) setShowSignsJournal(true)
+    if(searchParams.has('voice')) setVoice(n=>n+1)
+  },[id,searchParams.get('signs'),searchParams.get('voice')])
   const [editFormData, setEditFormData] = useState({
     name: '',
     description: '',
@@ -107,6 +114,8 @@ function MemorialDetail() {
     setPreviousLook(undefined)
     setShowAppearance(false)
     setSharing(false)
+    setShowSignsJournal(searchParams.has("signs"))
+    setVoice(searchParams.has("voice")?1:0)
   }, [id])
 
   useEffect(() => {
@@ -153,6 +162,8 @@ function MemorialDetail() {
       }
       // Заполняем форму редактирования
       setEditFormData({
+        id:response.data.id,
+        ...Object.fromEntries(['surname','given_name','patronymic','no_patronymic','birth_city','birth_year_only','death_year_only'].filter(k=>response.data[k]!=null).map(k=>[k,response.data[k]])),
         name: response.data.name || '',
         description: response.data.description || '',
         birth_date: response.data.birth_date
@@ -222,7 +233,12 @@ function MemorialDetail() {
         gender: editFormData.gender || null,
         maiden_name: editFormData.gender==='female' ? editFormData.maiden_name.trim() || null : null,
       }
-      if (!isActualOwner) delete submitData.voice_gender
+      delete submitData.id
+      delete submitData.is_public
+      if (!isActualOwner) {
+        delete submitData.voice_gender
+        delete submitData.birth_city
+      }
       await memorialsAPI.update(id, submitData)
       setEditing(false)
       await loadMemorial()
@@ -424,8 +440,8 @@ function MemorialDetail() {
     return <div className="error-message">{error || t('memorial.not_found')}</div>
   }
 
-    const birthDateLabel = fullMemorialDate(memorial.birth_date)
-  const deathDateLabel = fullMemorialDate(memorial.death_date)
+    const birthDateLabel = fullMemorialDate(memorial.birth_date) || memorial.birth_year_only || ''
+  const deathDateLabel = fullMemorialDate(memorial.death_date) || memorial.death_year_only || ''
 
   const role = memorial.current_user_role  // 'owner' | 'editor' | 'viewer' | null
   const isOwner = role === 'owner'
@@ -465,13 +481,21 @@ function MemorialDetail() {
       {showWelcome && <FirstSteps key={id} lang={lang} go={selectSection} portrait={()=>setPortraitEditor({kind:'cover'})}
         invite={openInviteModal} close={()=>{setShowWelcome(false);navigate(location.pathname+location.search,{replace:true,state:null})}}
         tour={()=>{setShowWelcome(false);setShowTour(true)}}/>}
-      <MemorialActions active={activeTab}
+      <MemorialActions chat={memorial.allow_chat!==false} active={activeTab}
         showFamily onSelect={selectSection}
         onShare={memorial.is_public || isOwner ? () => setSharing(true) : undefined}
         pending={isActualOwner ? pendingMemories.length : 0}>
+        <Favorite key={id} mid={id}/>
         <details className="memory-more">
-          <summary>{lang === 'en' ? 'More sections and settings' : 'Ещё разделы и настройки'}</summary>
-          <div className="memory-tools" onClick={e => { if (e.target.closest('button')) e.currentTarget.parentElement.open = false }}>
+          <summary>{canEdit?(lang==='en'?'Manage memorial':'Управление страницей'):t('tabs.timeline')}</summary>
+          <div className="memory-tools hub-tools" onClick={e => { if (e.target.closest('button')) e.currentTarget.parentElement.open = false }}>
+            {canEdit&&<>
+              <strong>{lang==='en'?'Voice and appearance':'Голос и оформление'}</strong>
+              {isActualOwner&&<button onClick={()=>{selectSection('chat');setVoice(n=>n+1)}}>{lang==='en'?'Set up voice':'Настроить голос'}</button>}
+              <button onClick={()=>{setShowAppearance(true);window.scrollTo(0,0)}}>{lang==='en'?'Appearance':'Оформление'}</button>
+              <strong>{lang==='en'?'Content':'Материалы'}</strong>
+              {['media','memories','family'].map((key,i)=><button key={key} onClick={()=>selectSection(key)}>{(lang==='en'?['Photos','Memories','Family tree']:['Фото и записи','Воспоминания','Семейное дерево'])[i]}</button>)}
+            </>}
             <button type="button" aria-pressed={activeTab === 'timeline'}
               data-tour="tab-timeline" onClick={() => selectSection('timeline')}>{t('tabs.timeline')}</button>
             {isActualOwner && <button type="button" className="btn-icon" onClick={() => setShowSignsJournal(true)}>{lang === 'ru' ? 'Знаки памяти' : 'Signs of remembrance'}</button>}
@@ -484,6 +508,12 @@ function MemorialDetail() {
                 ✎ {t('detail.btn_edit')}
               </button>
             )}
+            {isActualOwner&&<>
+              <strong>{lang==='en'?'Privacy and access':'Приватность и доступ'}</strong>
+              <Link to={'/kin?tab=settings&source='+id}>{lang==='en'?'Privacy and chat':'Приватность и диалог'}</Link>
+              <Link to="/kin?tab=requests">{lang==='en'?'Requests':'Обращения'}</Link>
+              <button onClick={()=>setSharing(true)}>{lang==='en'?'Link, QR and ID':'Ссылка, QR-код и ID'}</button>
+            </>}
             {isOwner && (
               <button
                 className="btn-icon"
@@ -499,9 +529,10 @@ function MemorialDetail() {
                 onClick={openAccessPanel}
                 title={t('detail.btn_access')}
               >
-                🔑 {t('detail.btn_access')}
+                {lang==="en"?"Members and ownership":"Участники и передача прав"}
               </button>
             )}
+            {isOwner&&<strong>{lang==='en'?'Delete page':'Удаление страницы'}</strong>}
             {isOwner && (
               <button
                 className="btn-danger"
@@ -524,23 +555,18 @@ function MemorialDetail() {
           </div>
         </details>
       </MemorialActions>
-      <MemorialSigns memorialId={id} lang={lang} onChange={setSigns} />
+      {memorial.allow_signs!==false&&<MemorialSigns memorialId={id} lang={lang} onChange={setSigns} />}
       {showSignsJournal && isActualOwner && <MemorialSignsJournal memorialId={id} lang={lang} onClose={() => setShowSignsJournal(false)} />}
       {/* ── Edit Form ── */}
       {editing && canEdit && (
         <div className="memorial-edit-wrap">
           <h2 className="edit-form-title">{t('detail.edit_title')}</h2>
           <form onSubmit={handleUpdate} className="edit-form" lang={lang === 'en' ? 'en' : 'ru'}>
-            <div className="form-group">
+            {memorial.surname?<NameFields data={editFormData} set={setEditFormData} en={lang==='en'}/>:<div className="form-group">
               <label htmlFor="name">{t('detail.label_name')}</label>
-              <input
-                type="text"
-                id="name"
-                value={editFormData.name}
-                onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
-                required
-              />
-            </div>
+              <input type="text" id="name" value={editFormData.name} onChange={e=>setEditFormData({...editFormData,name:e.target.value})} required/>
+            </div>}
+            {isActualOwner&&<div className="form-group"><label htmlFor="birth_city">{lang==='en'?'Birth town':'Город рождения'}</label><input type="text" id="birth_city" maxLength={100} value={editFormData.birth_city||''} onChange={e=>setEditFormData({...editFormData,birth_city:e.target.value})}/></div>}
             <div className="form-group">
               <label htmlFor="description">{t('detail.label_description')}</label>
               <textarea
@@ -550,46 +576,7 @@ function MemorialDetail() {
                 rows="3"
               />
             </div>
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="birth_date">{t('detail.label_birth')}</label>
-                <input
-                  type="text"
-                  id="birth_date"
-                  value={editFormData.birth_date}
-                  onChange={handleEditDateInput('birth_date')}
-                  placeholder={t('detail.date_placeholder')}
-                  autoComplete="off"
-                  inputMode="numeric"
-                  maxLength={10}
-                  spellCheck={false}
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="death_date">{t('detail.label_death')}</label>
-                <input
-                  type="text"
-                  id="death_date"
-                  value={editFormData.death_date}
-                  onChange={handleEditDateInput('death_date')}
-                  placeholder={t('detail.date_placeholder')}
-                  autoComplete="off"
-                  inputMode="numeric"
-                  maxLength={10}
-                  spellCheck={false}
-                />
-              </div>
-            </div>
-            <div className="form-group">
-              <label className="checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={editFormData.is_public}
-                  onChange={(e) => setEditFormData({ ...editFormData, is_public: e.target.checked })}
-                />
-                {t('detail.public_memorial')}
-              </label>
-            </div>
+            <div className="form-row">{['birth','death'].map(side=><PersonDate key={side} side={side} en={lang==='en'} data={editFormData} set={setEditFormData} onInput={handleEditDateInput(side+'_date')}/>)}</div>
             <div className="form-group"><label htmlFor="edit-person-gender">{lang === 'en' ? 'Gender' : 'Пол человека'}</label><select id="edit-person-gender" value={editFormData.gender} onChange={e=>setEditFormData({...editFormData,gender:e.target.value})}><option value="">{lang==='en'?'Unspecified':'Не указан'}</option><option value="male">{lang==='en'?'Male':'Мужской'}</option><option value="female">{lang==='en'?'Female':'Женский'}</option></select></div>
             {editFormData.gender==='female' && <div className="form-group"><label htmlFor="edit-maiden-name">{lang==='en'?'Birth surname (optional)':'Девичья / прежняя фамилия (необязательно)'}</label><input id="edit-maiden-name" maxLength={255} value={editFormData.maiden_name} onChange={e=>setEditFormData({...editFormData,maiden_name:e.target.value})}/></div>}
             {isActualOwner && (            <div className="form-group">
@@ -642,7 +629,7 @@ function MemorialDetail() {
         )}
         {mountedTabs.has('memories') && (
           <div style={{ display: activeTab === 'memories' ? 'block' : 'none' }}>
-            <MemoryList key={id} active={activeTab === 'memories'} onConversation={() => selectSection('chat')} memorialId={id} memorialName={memorialName(memorial)} onReload={loadMemorial} canEdit={canEdit} canModerate={isActualOwner} pendingMemories={pendingMemories} pendingLoading={pendingMemoriesLoading} onApprove={handleApproveMemory} onReject={handleRejectMemory} tourActive={showTour} showForm={composing && canEdit} setShowForm={setComposing} />
+            <MemoryList key={id} active={activeTab === 'memories'} onConversation={memorial.allow_chat===false?undefined:()=>selectSection('chat')} memorialId={id} memorialName={memorialName(memorial)} onReload={loadMemorial} canEdit={canEdit} canModerate={isActualOwner} pendingMemories={pendingMemories} pendingLoading={pendingMemoriesLoading} onApprove={handleApproveMemory} onReject={handleRejectMemory} tourActive={showTour} showForm={composing && canEdit} setShowForm={setComposing} />
           </div>
         )}
         {mountedTabs.has('chat') && (
@@ -652,6 +639,7 @@ function MemorialDetail() {
               coverPhotoId={memorial.cover_photo_id}
               memorialName={memorialName(memorial)}
               onAddMemory={canEdit ? () => selectSection('add') : undefined}
+              disabled={memorial.allow_chat===false} voiceRequest={voice} allowFamily={memorial.allow_family_context}
               canManageVoice={isActualOwner}
               textOnly={!isActualOwner}
               portraitSettings={memorial.portrait_settings}

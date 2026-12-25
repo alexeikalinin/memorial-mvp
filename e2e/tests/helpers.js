@@ -42,7 +42,10 @@ export async function loginUser(page, email, password) {
  */
 export async function createMemorial(page, name = "E2E Test Memorial") {
   await page.goto("/memorials/new");
-  await page.fill('[name="name"]', name);
+  await page.fill('[name="surname"]', (name).split(" ")[0]);
+    await page.fill('[name="given_name"]', (name).split(" ").slice(1).join(" "));
+    await page.check('[name="no_patronymic"]');
+    for (const select of await page.locator('.form-row select').all()) await select.selectOption('unknown');
   await page.fill('#birth_city', 'Минск');
   await page.check('[name="voice_gender"][value="male"]');
   await page.click('button[type="submit"]');

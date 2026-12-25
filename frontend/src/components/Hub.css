@@ -1,0 +1,31 @@
+.hub-bell,.hub-pill,.hub-sheet button,.hub-sheet a,.hub-sheet select,.hub-sheet input[type=date],.hub-tools>a,.hub-tools>button {
+  font:inherit; background:var(--color-surface,#29241f); color:var(--color-text,#fff2dc); border:1px solid #ac906b80; border-radius:14px; min-height:44px; padding:10px 14px; cursor:pointer; text-decoration:none; overflow-wrap:anywhere; white-space:normal; text-align:left;
+}
+.hub-bell {position:relative;display:grid;place-items:center;background:transparent;color:inherit;padding:6px;min-width:40px;border:none}
+.hub-bell b {position:absolute;right:-3px;top:0;font:700 12px/18px sans-serif;background:#fbce89;color:#201910;padding:0 5px;border-radius:20px}
+dialog.hub-sheet {position:fixed;inset:0;margin:auto;width:min(460px,94vw);max-height:88dvh;padding:0;border-radius:24px;border:1px solid #81674c;background:#1d1915;color:#fff2dc;white-space:normal;text-align:left;color-scheme:dark;--color-surface:#2a241f;--color-text:#fff2dc}
+.hub-sheet::backdrop {background:#110e0bc4}
+.hub-top {position:sticky;top:0;background:#1d1915;display:flex;align-items:center;justify-content:space-between;padding:14px 20px;font-size:19px}
+.hub-body,.hub-body form,.hub-sheet a,.hub-body button {display:grid;gap:12px;min-width:0;line-height:1.45}
+.hub-body {padding:0 20px 22px;grid-template-columns:minmax(0,1fr)}
+.hub-body small,.hub-body strong {display:block;color:#ffda99}
+.hub-body input:not([type=checkbox]),.hub-body select {width:100%;min-width:0;max-width:100%}
+.hub-body input[type=checkbox]{accent-color:#efc582;width:18px;height:18px}
+.hub-tools {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:8px;margin:12px 0}
+.hub-tools strong {grid-column:1/-1;margin-top:10px}
+.hub-tools button[aria-pressed=true],.hub-pill[aria-pressed=true] {background:#efc582;color:#211912}
+.layout .home .hub-tools {display:flex;gap:6px;flex-wrap:wrap}
+.layout .home .hub-tools button {border-radius:24px;text-align:center;flex:1 1 auto;font-weight:600}
+.layout .kin nav a {padding:12px 18px;border-radius:14px;text-decoration:none}
+.layout .kin nav [aria-current=page] {color:#251d15;background:#f3cd98}
+.layout .kin details summary {cursor:pointer;color:#f3cd98;padding-block:12px}
+.layout .kin details[open] label {margin-bottom:12px}
+.layout .hub-sheet a,.layout .hub-sheet button {font-size:16px;font-weight:500;line-height:1.45;white-space:normal;overflow-wrap:anywhere;letter-spacing:0;display:grid;text-transform:none}
+.layout .hub-sheet .hub-body a:hover,.layout .hub-sheet button:hover {border-color:#efc582}
+.layout .hub-sheet .hub-top button {min-width:44px;text-align:center;padding:6px;font-size:22px}
+.layout .hub-sheet label {display:block;line-height:1.6}
+.layout .memory-more .hub-tools>a {display:flex;align-items:center;border-radius:8px;color:var(--accent-dark,#efc582)}
+.layout .memory-more .hub-tools strong {text-align:left;color:var(--text-muted);padding:4px 8px}
+.layout .memorial-form .form-row>div,.layout .edit-form .form-row>div {min-width:0}
+.layout .memorial-form .form-row select,.layout .edit-form .form-row select {display:block;width:100%;max-width:100%;padding:10px;border-radius:12px;background:#29241f;color:#fff2dc;border:1px solid #ac906b80;font:inherit;min-height:44px}
+@media(max-width:540px){.layout .memorial-form .form-row,.layout .edit-form .form-row {display:grid;grid-template-columns:minmax(0,1fr)}}

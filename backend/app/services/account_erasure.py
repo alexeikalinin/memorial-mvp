@@ -79,6 +79,12 @@ def wipe(db, user):
     def remove(model, *conditions):
         db.query(model).filter(or_(*conditions)).delete(synchronize_session=False)
 
+    from app.api.hub import Favorite, Notice, Seen, Profile, Preferences
+    remove(Profile, Profile.mid.in_(mids))
+    for model in (Favorite, Notice):
+        remove(model, model.uid == uid, model.mid.in_(mids))
+    for model in (Seen, Preferences):
+        remove(model, model.uid == uid)
     remove(m.FeaturedAvatarAnswer, m.FeaturedAvatarAnswer.cache_id.in_(cache_ids), m.FeaturedAvatarAnswer.memorial_id.in_(mids))
     remove(m.AvatarAnswerCache, m.AvatarAnswerCache.id.in_(cache_ids))
     remove(m.StoryRecording, m.StoryRecording.user_id == uid, m.StoryRecording.memory_id.in_(stories))

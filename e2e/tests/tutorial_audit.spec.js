@@ -26,7 +26,7 @@ test('All seven chapters lead to the blank form', async ({ page }) => {
   }
   await page.locator('.tutorial-next').click()
   await expect(page).toHaveURL('/memorials/new')
-  await expect(page.locator('[name=name]')).toHaveValue('')
+  await expect(page.locator('[name=surname]')).toHaveValue('')
 })
 
 test('Previous returns to the introduction', async ({ page }) => {
@@ -63,6 +63,6 @@ test('Finished introduction stays closed on refresh', async ({ page }) => {
   await page.locator('.tutorial-skip').click()
   await expect(page).toHaveURL('/memorials/new')
   await page.reload()
-  await expect(page.locator('[name=name]')).toBeVisible()
+  await expect(page.locator('[name=surname]')).toBeVisible()
   await expect(page.locator('dialog.cinema')).toHaveCount(0)
 })

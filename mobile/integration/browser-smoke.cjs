@@ -46,8 +46,13 @@ fs.mkdirSync(out, { recursive: true });
     await mobile
       .getByRole("button", { name: "+ Создать страницу", exact: true })
       .click();
-    const name = "Михаил Соколов · проверка " + Date.now();
-    await mobile.getByLabel("Имя и фамилия").fill(name);
+    const given = "Михаил " + Date.now();
+    const name = "Соколов " + given;
+    await mobile.getByLabel("Фамилия",{exact:true}).fill("Соколов");
+    await mobile.getByLabel("Имя",{exact:true}).fill(given);
+    await mobile.getByRole("checkbox",{name:"Без отчества"}).click();
+    await mobile.getByLabel("Дата рождения, день").fill("17051961");
+    await mobile.getByLabel("Дата ухода, день").fill("25062023");
     await mobile.getByLabel("Город или село рождения").fill("Минск");
     await mobile
       .getByRole("button", { name: "Создать страницу", exact: true })

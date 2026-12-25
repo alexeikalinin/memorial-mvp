@@ -1,3 +1,4 @@
+import {Bell} from './Hub'
 import DeleteAccount from './DeleteAccount'
 import CreateMemorialTutorial from './CreateMemorialTutorial'
 import GoogleAuthButton from './GoogleAuthButton'
@@ -99,6 +100,7 @@ function Layout({ children }) {
                     onClick={() => setLang('en')}
                   >EN</button>
             </div>}
+            {user&&<Bell key={user.id}/>}
             {user ? (
               <details ref={account} className="account-menu">
                 <summary>{lang === 'en' ? 'Profile' : 'Профиль'}</summary>
@@ -108,7 +110,7 @@ function Layout({ children }) {
                   setCinema(true)
                 }}>{lang === 'en' ? 'Family cinema' : 'Семейное кино'}</button>
                 <Link to="/kin?tab=requests" onClick={()=>{account.current.open=false}}>{lang==='en'?'Request center':'Центр обращений'}</Link>
-                <Link to="/kin?tab=settings" onClick={()=>{account.current.open=false}}>{lang==='en'?'Privacy':'Приватность'}</Link>
+                <Link to="/kin" onClick={()=>{account.current.open=false}}>{lang==='en'?'Find a memorial':'Найти мемориал'}</Link>
                 <GoogleAuthButton link from={location.pathname + location.search} />
                 <YandexAuthButton link from={location.pathname + location.search} />
                 <button type="button" className="nav-logout" disabled={exportBusy} onClick={downloadArchive}>{exportBusy ? (lang === 'en' ? 'Preparing archive…' : 'Подготовка архива…') : (lang === 'en' ? 'Download archive' : 'Скачать архив')}</button>

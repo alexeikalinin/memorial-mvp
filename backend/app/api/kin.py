@@ -12,6 +12,7 @@ from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, or_, func, 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api import hub
 from app.auth import get_current_user, get_optional_user
 from app.db import Base, get_db
 from app.limiter import limiter
@@ -104,6 +105,9 @@ class Privacy(Base):
 
 
 class PrivacyInput(BaseModel):
+    allow_signs: bool | None = None
+    allow_chat: bool | None = None
+    allow_family_context: bool | None = None
     is_public: bool
     listed: bool
     allow_access: bool
@@ -118,7 +122,8 @@ def permissions(db, page):
     mode = row.mode if row else "private"
     listed = page.is_public or mode == "search"
     discoverable = listed or mode == "code"
-    return dict(is_public=page.is_public, town=row.town if row else "",
+    extra = hub.profile(db,page.id)
+    return dict(**{k:extra.get(k,v) for k,v in hub.SWITCHES.items()},is_public=page.is_public, town=row.town if row else "",
                 listed=bool(page.death_date and (pref.listed if pref else listed)),
                 allow_access=pref.allow_access if pref else bool(discoverable or not row),
                 allow_family=pref.allow_family if pref else bool(discoverable),
@@ -150,8 +155,13 @@ def save_privacy(mid: int, data: PrivacyInput, user=Depends(get_current_user), d
         db.add(pref)
     for key in ("listed", "allow_access", "allow_family", "allow_memories"):
         setattr(pref, key, getattr(data, key))
+    changes = {k:getattr(data,k) for k in hub.SWITCHES if getattr(data,k) is not None}
+    if changes:
+        hub.store(db,mid,changes)
     page.is_public = data.is_public
-    row.owner, row.town = page.owner_id, " ".join(data.town.split())
+    row.owner = page.owner_id
+    if "town" in data.model_fields_set or row.town is None:
+        row.town = " ".join(data.town.split())
     row.mode = "public" if data.is_public else "search" if data.listed else "private"
     row.code = None
     db.flush()
@@ -168,7 +178,7 @@ def options(mid: int, user=Depends(get_optional_user), db: Session = Depends(get
     prefs = permissions(db, page)
     if user and blocked(db, user.id).filter(Proposal.target == mid).first():
         return dict(allow_access=False, allow_family=False, allow_memories=False)
-    return {key:prefs[key] for key in ("allow_access","allow_family","allow_memories")}
+    return {key:prefs[key] for key in ("allow_access","allow_family","allow_memories","allow_signs","allow_chat")}
 
 
 @router.get("/{mid}/share")
@@ -189,7 +199,7 @@ def center(user=Depends(get_current_user), db: Session = Depends(get_db)):
     result = []
     def add(kind, row, page, detail, incoming=True, **extra):
         result.append(dict(kind=kind, id=row.id, mid=page.id, title=page.name,
-                           detail=detail, incoming=incoming, **extra))
+                           detail=detail, incoming=incoming, created=row.created_at, revision=str(row.created_at), **extra))
 
     for r in inbox(user, db):
         if r["status"] == "pending":
@@ -338,14 +348,18 @@ def search(request: Request, q: str = "", year: int | None = None, town: str = "
     rows = filter_names(db, directory_query(db, user.id), q, town)
     if target is not None:
         rows = rows.filter(Memorial.id == target)
+    rows = rows.outerjoin(hub.Profile, hub.Profile.mid == Memorial.id)
+    birth = func.coalesce(extract("year", Memorial.birth_date), hub.Profile.data["birth_year_only"].as_integer())
+    death = func.coalesce(extract("year", Memorial.death_date), hub.Profile.data["death_year_only"].as_integer())
     if year:  # compatibility with older clients
-        rows = rows.filter(or_(extract("year", Memorial.birth_date) == year, extract("year", Memorial.death_date) == year))
-    for column, value, approx in ((Memorial.birth_date, birth_year, birth_approx),
-                                  (Memorial.death_date, death_year, death_approx)):
+        rows = rows.filter(or_(birth == year, death == year))
+    for column, value, approx in ((birth, birth_year, birth_approx),
+                                  (death, death_year, death_approx)):
         if value:
             delta = 5 if approx else 0
-            rows = rows.filter(extract("year", column).between(value-delta, value+delta))
-    return [card(m, d, user.id, pref=p) for m, d, p in rows.order_by(Memorial.name, Memorial.id).limit(30)]
+            rows = rows.filter(column.between(value-delta, value+delta))
+    return [dict(card(m, d, user.id, pref=p), birth_year=by, death_year=dy)
+            for m, d, p, by, dy in rows.add_columns(birth, death).order_by(Memorial.name, Memorial.id).limit(30)]
 
 
 class Match(BaseModel):
@@ -512,6 +526,12 @@ def respond(rid: int, data: Decision, user=Depends(get_current_user), db: Sessio
                                        action="kin_grant_"+data.role))
         r.granted = acl.role.value
     r.status = "accepted" if data.link or data.role else "rejected"
+    result = []
+    if r.source:
+        result.append("Родство подтверждено" if data.link else "Родство не подтверждено")
+    if r.role:
+        result.append("Доступ предоставлен" if data.role else "Доступ не предоставлен")
+    hub.emit(db,r.sender,r.target,"family" if r.source else "access"," · ".join(result),"requests",r.id)
     r.pending = None
     r.blocked = data.block
     if data.block:
@@ -544,6 +564,7 @@ def cancel(rid: int, user=Depends(get_current_user), db: Session = Depends(get_d
         if not db.query(FamilyRelationship).filter_by(memorial_id=low, related_memorial_id=high).first():
             db.query(FamilyLinkPrivacy).filter_by(memorial_low=low, memorial_high=high).delete()
         r.linked = False
+        hub.emit(db,r.sender if r.recipient==user.id else r.recipient,r.target,"family","Родственная связь удалена","requests",r.id)
     else:
         raise HTTPException(409, "Заявка уже обработана")
     db.commit()

@@ -73,7 +73,7 @@ function AvatarChat(props) {
   return <ScopedChat key={scope} {...props} storageKey={scope} />
 }
 
-function ScopedChat({ storageKey, memorialId, coverPhotoId, memorialName, onMessageSent, portraitSettings, onEditPortrait, canManageVoice = false, textOnly = false, disabled = false, inviteToken, onAddMemory }) {
+function ScopedChat({ voiceRequest, allowFamily, storageKey, memorialId, coverPhotoId, memorialName, onMessageSent, portraitSettings, onEditPortrait, canManageVoice = false, textOnly = false, disabled = false, inviteToken, onAddMemory }) {
   const location = useLocation()
   const [quotaBlocked, setQuotaBlocked] = useState(false)
   const [chatUsage, setChatUsage] = useState(null)
@@ -137,7 +137,7 @@ function ScopedChat({ storageKey, memorialId, coverPhotoId, memorialName, onMess
   // Family RAG is a paid feature (Plus / Pro). Free users see a locked toggle.
   const hasFamilyRag = user && (user.is_admin || user.is_demo || ['plus', 'pro', 'lifetime_pro'].includes(user.subscription_plan))
   useEffect(()=>{setIncludeFamilyMemories(Boolean(hasFamilyRag))},[hasFamilyRag,user?.id])
-  const useFamilySearch=!textOnly && Boolean(hasFamilyRag) && includeFamilyMemories && !prepareForGuests
+  const useFamilySearch=allowFamily!==false && !textOnly && Boolean(hasFamilyRag) && includeFamilyMemories && !prepareForGuests
   const [uploadingVoice, setUploadingVoice] = useState(false)
   const [voiceVersions, setVoiceVersions] = useState([])
   const [versionPreviews, setVersionPreviews] = useState({})
@@ -174,6 +174,9 @@ function ScopedChat({ storageKey, memorialId, coverPhotoId, memorialName, onMess
   const [hasCustomVoice, setHasCustomVoice] = useState(false)
   const [showVoicePanel, setShowVoicePanel] = useState(false)
   const [voiceStep, setVoiceStep] = useState(0)
+  useEffect(()=>{
+    if(voiceRequest&&canManageVoice){setVoiceStep(hasCustomVoice?2:0);setShowVoicePanel(true)}
+  },[voiceRequest,canManageVoice])
   const voiceDialog = useRef(null)
   const voiceBody = useRef(null)
   const [voiceSamples, setVoiceSamples] = useState([]) // { id, file, label }[] — накопленные образцы перед отправкой
@@ -675,7 +678,7 @@ function ScopedChat({ storageKey, memorialId, coverPhotoId, memorialName, onMess
           </section>}
           {!textOnly && <section className="chat-settings-section">
             <h4>{localText('Семейные воспоминания', 'Family memories')}</h4>
-            <label className="chat-settings-check"><input type="checkbox" checked={useFamilySearch} disabled={!hasFamilyRag || prepareForGuests} onChange={e => setIncludeFamilyMemories(e.target.checked)} />{t('chat.family_label')}</label>
+            <label className="chat-settings-check"><input type="checkbox" checked={useFamilySearch} disabled={allowFamily===false || !hasFamilyRag || prepareForGuests} onChange={e => setIncludeFamilyMemories(e.target.checked)} />{t('chat.family_label')}</label>
             <p>{localText('Помогает аватару отвечать на вопросы, используя также воспоминания связанных родственников, к которым у вас есть доступ. Включайте, если хотите учитывать общие семейные истории.', 'Helps the avatar answer using accessible memories of linked relatives. Enable it to include shared family stories.')}</p>
             <p>{localText('Работает во время разговора. Новые записи в архиве не создаются.', 'Works during the conversation. It does not create archive entries.')}</p>
             <details><summary>{localText('Пример: как это работает', 'Example: how it works')}</summary><p>{localText('У Светланы записано: «Мы с Ларисой каждое лето ездили к бабушке». На странице Ларисы такой истории нет. Если их страницы связаны родством и у вас есть доступ, аватар Ларисы сможет использовать воспоминание Светланы для ответа о летних поездках.', 'Svetlana has a memory: “Larisa and I visited our grandmother every summer.” Larisa’s page has no such memory. If their pages are linked and you have access, Larisa’s avatar can use Svetlana’s memory to answer about those summer visits.')}</p><p>{localText('История останется на странице Светланы. Чтобы пользоваться семейным поиском, создавать связанные записи отдельно не требуется.', 'The memory stays on Svetlana’s page. You do not need to create linked entries to use family search.')}</p></details>

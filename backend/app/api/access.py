@@ -111,6 +111,8 @@ async def grant_access(
         role=role_enum,
         granted_by=current_user.id,
     )
+    from app.api.hub import emit
+    emit(db,target_user.id,memorial_id,"access","Вам предоставили доступ")
     db.add(entry)
     db.commit()
     db.refresh(entry)
@@ -217,6 +219,8 @@ async def update_access(
             detail="Cannot change owner role",
         )
 
+    from app.api.hub import emit
+    emit(db,entry.user_id,memorial_id,"access","Изменены ваши права на страницу")
     entry.role = UserRole(data.role)
     db.commit()
     db.refresh(entry)
@@ -261,6 +265,8 @@ async def revoke_access(
                 detail="Cannot remove the only owner of a memorial",
             )
 
+    from app.api.hub import emit
+    emit(db,entry.user_id,memorial_id,"access","Доступ отозван","none")
     db.delete(entry)
     db.commit()
     return None
@@ -336,6 +342,7 @@ async def request_access(
         existing_req.status = AccessRequestStatus.PENDING
         existing_req.reviewed_by = None
         existing_req.reviewed_at = None
+        existing_req.created_at = datetime.now(timezone.utc)
         db.commit()
         db.refresh(existing_req)
         return _request_to_response(existing_req)
@@ -420,6 +427,8 @@ async def approve_access_request(
 
     db.add(MemorialAccessEvent(memorial_id=memorial_id, actor_id=current_user.id,
                               target_user_id=req.user_id, action="access_" + req.requested_role.value))
+    from app.api.hub import emit
+    emit(db,req.user_id,memorial_id,"access","Доступ предоставлен")
     req.status = AccessRequestStatus.APPROVED
     req.reviewed_by = current_user.id
     req.reviewed_at = datetime.now(timezone.utc)
@@ -452,6 +461,8 @@ async def reject_access_request(
             detail=f"Request is already {req.status.value}",
         )
 
+    from app.api.hub import emit
+    emit(db,req.user_id,memorial_id,"access","Запрос доступа отклонён","none")
     req.status = AccessRequestStatus.REJECTED
     req.reviewed_by = current_user.id
     req.reviewed_at = datetime.now(timezone.utc)
@@ -599,6 +610,11 @@ def respond_ownership_transfer(transfer_id: int, data: OwnershipDecision,
             (FamilyLinkRequest.memorial_id == m.id) | (FamilyLinkRequest.related_memorial_id == m.id)).update({"status": "cancelled"}, synchronize_session=False)
         db.add(MemorialAccessEvent(memorial_id=m.id, actor_id=current_user.id,
                                   target_user_id=current_user.id, action="ownership_transferred"))
+    from app.api.hub import emit
+    emit(db,req.from_user_id if data.decision!="cancel" else req.to_user_id,req.memorial_id,"transfer",
+         {"accept":"Владение передано","reject":"Передача отклонена","cancel":"Передача отменена"}[data.decision])
+    if data.decision=="accept":
+        emit(db,req.to_user_id,req.memorial_id,"transfer","Вы стали владельцем страницы")
     req.status = {"accept": "accepted", "reject": "rejected", "cancel": "cancelled"}[data.decision]
     req.reviewed_at = datetime.now(timezone.utc)
     db.commit()

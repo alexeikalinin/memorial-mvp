@@ -15,9 +15,10 @@ type Entry = {
   sources?: string[];
   audio?: string | null;
 };
-export function ChatPanel({ api, id, ownerId }: { api: MobileApi; id: number; ownerId?: number }) {
+export function ChatPanel({ api, id, ownerId, context }: { context:boolean; api: MobileApi; id: number; ownerId?: number }) {
   const {user} = useSession();
-  const { owner, family: familyAvailable, audio: audioAvailable } = chatAccess(user,ownerId);
+  const { owner, family: eligible, audio: audioAvailable } = chatAccess(user,ownerId);
+  const familyAvailable=eligible&&context;
   const [familyChoice, setFamily] = useState<boolean|null>(null);
   const family = familyChoice ?? familyAvailable;
   const [question, setQuestion] = useState(""),

@@ -14,7 +14,7 @@ from app.limiter import limiter
 from app.api import health, memorials, ai, media, s3, embeddings, family, invites, access as access_router, waitlist, billing as billing_router
 from app.api import yandex_auth, google_web_auth
 from app.api import auth as auth_router
-from app.api import signs, kin
+from app.api import signs, kin, hub
 from app.api import mobile_auth, archive, featured_answers, stories
 
 # Создание таблиц в БД (для dev; в production используйте Alembic миграции)
@@ -22,7 +22,7 @@ with engine.begin() as connection:
     Base.metadata.create_all(bind=connection)
     if connection.dialect.name == "postgresql":
         from sqlalchemy import text as ddl
-        for table in ("story_drafts", "story_recordings", "relative_cards", "relative_card_links", "kin_directory", "kin_proposals", "memorial_privacy", "story_authors", "account_cleanup"):
+        for table in ("activity_events", "activity_seen", "activity_preferences", "page_profiles", "saved_pages", "story_drafts", "story_recordings", "relative_cards", "relative_card_links", "kin_directory", "kin_proposals", "memorial_privacy", "story_authors", "account_cleanup"):
             connection.execute(ddl(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
             connection.execute(ddl(f"REVOKE ALL ON TABLE {table} FROM PUBLIC"))
 from app.yandex_auth_models import protect_yandex_tables
@@ -231,6 +231,7 @@ app.include_router(ai.router, prefix=settings.API_V1_PREFIX)
 app.include_router(media.router, prefix=settings.API_V1_PREFIX)
 app.include_router(s3.router, prefix=settings.API_V1_PREFIX)
 app.include_router(embeddings.router, prefix=settings.API_V1_PREFIX)
+app.include_router(hub.router, prefix=settings.API_V1_PREFIX)
 app.include_router(kin.router, prefix=settings.API_V1_PREFIX)
 app.include_router(family.router, prefix=settings.API_V1_PREFIX)
 app.include_router(invites.router, prefix=settings.API_V1_PREFIX)

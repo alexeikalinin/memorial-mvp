@@ -7,7 +7,7 @@ import { MemorialScreen } from "../../screens/MemorialScreen";
 import { AuthScreen } from "../../screens/AuthScreen";
 
 export default function Person() {
-  const { id, signin, welcome, tab } = useLocalSearchParams<{ id: string; signin?: string; welcome?: string; tab?: string }>();
+  const { id, signin, welcome, tab, ref } = useLocalSearchParams<{ id: string; signin?: string; welcome?: string; tab?: string; ref?:string }>();
   const { api, ready, user, authenticated } = useSession();
   if (!ready) return null;
   const parsed = Number(id);
@@ -25,6 +25,7 @@ export default function Person() {
       key={`${parsed}:${user?.id ?? "guest"}`}
       api={api}
       id={parsed}
+      initialTab={tab==="memories"?undefined:tab} focus={Number(ref)}
       startInMemories={tab === "memories" && welcome !== "1" && !!user}
       welcome={welcome === "1"}
       onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}

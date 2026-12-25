@@ -8,8 +8,8 @@ export function listName(item: Memorial) {
 
 export function listDates(item: Memorial) {
   const dates = fullLifeDates(item);
-  if (!dates || (item.birth_date && item.death_date)) return dates;
-  return (item.birth_date ? "Род. " : "Ум. ") + dates;
+  if (!dates || ((item.birth_date||item.birth_year_only) && (item.death_date||item.death_year_only))) return dates;
+  return (item.birth_date || item.birth_year_only ? "Род. " : "Ум. ") + dates;
 }
 
 const normalize = (text: string) => text.toLowerCase().replaceAll("ё", "е");
@@ -24,8 +24,8 @@ export function filterMemorials(items: Memorial[], query: string) {
 }
 
 export function albumYears(item: Memorial) {
-  const birth = item.birth_date?.slice(0, 4);
-  const death = item.death_date?.slice(0, 4);
+  const birth = item.birth_date?.slice(0, 4) || item.birth_year_only;
+  const death = item.death_date?.slice(0, 4) || item.death_year_only;
   if (!birth && death) return "Ум. " + death;
   return [birth, death].filter(Boolean).join(" — ");
 }

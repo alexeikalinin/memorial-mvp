@@ -49,6 +49,9 @@ export default function MemorialShare({ memorial, onClose, onAccess }) {
     onClick={e => { if (e.target === e.currentTarget) dialog.current.close() }}>
     <div>
       <button className="share-close" type="button" aria-label={ru ? 'Закрыть' : 'Close'} onClick={() => dialog.current.close()}>×</button>
+      <button type="button" className="hub-pill" onClick={async()=>{
+        try{await navigator.clipboard.writeText(String(id));setStatus(ru?'ID скопирован':'ID copied')}catch{setStatus(String(id))}
+      }}>ID {id} · {ru?'Скопировать':'Copy'}</button>
       <h2 id="share-title">{ru ? 'Поделиться' : 'Share'}</h2>
       <p>{name}</p>
       {!visible&&<p>{ru?'Закрытый мемориал. Для просмотра нужны права. Пересылка ссылки их не даёт.':'Private memorial. Sharing this link does not grant access.'}</p>}

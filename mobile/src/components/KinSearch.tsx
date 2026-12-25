@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import { Favorite } from "./Hub";
+import React, { useState } from "react";
 import { memorialPath } from "../navigation/links";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
@@ -60,7 +61,7 @@ export function RolePicker({
   disabled: boolean;
 }) {
   const options: [KinRole, string][] = [
-    [null, "Без доступа"],
+    [null, "Не предоставлять"],
     ["viewer", roles.viewer],
   ];
   if (editor) options.push(["editor", roles.editor]);
@@ -116,6 +117,7 @@ export function Proposal({
   pages,
   source,
   code,
+  intent="access",
   done,
   back,
 }: {
@@ -124,21 +126,22 @@ export function Proposal({
   pages: KinPerson[];
   source?: KinPerson;
   code?: string;
+  intent?: "family"|"access"|"memory";
   done: (text: string) => void;
   back: () => void;
 }) {
-  const family = target.owned || target.allow_family !== false;
+  const family = intent==="family" && (target.owned || target.allow_family !== false);
   const access = !target.owned && target.allow_access !== false;
   const [from, setFrom] = useState<number | null>(family ? source?.id ?? null : null);
   const [relationship, setRelationship] = useState<KinRelation | null>(null);
-  const [role, setRole] = useState<KinRole>(access && !(source && family) ? "viewer" : null);
+  const [role, setRole] = useState<KinRole>(access && !family ? "viewer" : null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const page = pages.find((row) => row.id === from && row.id !== target.id);
   const available = pages.filter((row) => family && row.id !== target.id);
-  const [choosePage, setChoosePage] = useState(target.owned && !source);
-  const [writing, setWriting] = useState(false);
+  const [choosePage, setChoosePage] = useState(family && !source);
+  const writing=intent==="memory";
   const [memory, setMemory] = useState("");
   const canSend = page ? !!relationship && (target.owned || !!note.trim()) : !target.owned && !!role;
   async function submitMemory() {
@@ -148,15 +151,14 @@ export function Proposal({
     try {
       await api.kinMemory(target.id, memory);
       setMemory("");
-      setWriting(false);
-      setMemorySent(true);
+      done("Воспоминание отправлено на проверку семье.");
     } catch (e) {
       setError(message(e));
     } finally {
       setBusy(false);
     }
   }
-  const [memorySent, setMemorySent] = useState(false);
+
   async function send() {
     if (!canSend || busy) return;
     setError("");
@@ -196,11 +198,6 @@ export function Proposal({
           onPress={() => router.push(`/m/${target.id}`)}
         />
       )}
-      {!target.owned && target.allow_memories !== false && !code && !memorySent && (
-        <Button secondary label={writing ? "Вернуться к заявке" : "Предложить воспоминание"}
-          disabled={busy} onPress={() => {setWriting(!writing); setError("");}} />
-      )}
-      {memorySent && <Text accessibilityLiveRegion="polite" style={s.text}>Воспоминание отправлено на проверку семье.</Text>}
       {writing ? (
         <>
           <Text style={s.small}>Семья проверит текст перед публикацией. Запрашивать доступ к странице не нужно.</Text>
@@ -210,12 +207,12 @@ export function Proposal({
             onPress={() => void submitMemory()} />
         </>
       ) : <>
-      {target.owned && !available.length && (
+      {family && !available.length && (
         <Text style={s.text}>
-          Это ваша страница. Для связи нужны две страницы.
+          Для связи нужна ваша страница. Создайте её, затем вернитесь к заявке.
         </Text>
       )}
-      {!!available.length && !choosePage && (
+      {family && !!available.length && !choosePage && (
         <Button secondary label={page ? "Связать с другой страницей · " + page.name : "Запросить родство"}
           disabled={busy} onPress={() => setChoosePage(true)} />
       )}
@@ -225,9 +222,6 @@ export function Proposal({
           value={from}
           disabled={busy}
           options={[
-            ...(!access
-              ? []
-              : [[null, "Только запрос доступа"] as [null, string]]),
             ...available.map((row) => [row.id, row.name] as [number, string]),
           ]}
           onSelect={(id) => {
@@ -238,9 +232,6 @@ export function Proposal({
           }}
         />
       )}
-      {!!page && access && !choosePage && (
-        <Button secondary label="Только запрос доступа" disabled={busy} onPress={() => {setFrom(null); setRole("viewer"); setRelationship(null);}} />
-      )}
       {!!page && (
         <Choices<KinRelation | null>
           label={target.name + " — кто для " + page.name + "?"}
@@ -250,12 +241,12 @@ export function Proposal({
           onSelect={setRelationship}
         />
       )}
-      {!target.owned && !page && !access && (
+      {!target.owned && !family && !access && (
         <Text style={s.small}>Семья не принимает запросы на просмотр.</Text>
       )}
-      {!target.owned && (page || access) && (
+      {!target.owned && (page || (!family && access)) && (
         <>
-          {page && !access ? <Text style={s.text}>Только подтверждение родства</Text> : page ? <RolePicker value={role} onSelect={setRole} editor={false} disabled={busy} />
+          {page && !access ? <Text style={s.text}>Только подтверждение родства</Text> : page ? <CheckOption label="Также запросить просмотр" checked={role==="viewer"} onChange={v=>setRole(v?"viewer":null)} disabled={busy}/>
             : <Text style={s.text}>Запрос на просмотр материалов</Text>}
           <Text style={s.small}>
             Владелец увидит ваше имя и сообщение.
@@ -272,7 +263,7 @@ export function Proposal({
           />
         </>
       )}
-      {(access || !!page) && (
+      {((!family && access) || !!page) && (
         <Button
           label={target.owned ? "Связать страницы" : "Отправить заявку"}
           busy={busy}
@@ -296,12 +287,12 @@ export function KinSearch({
   api,
   pages,
   source,
-  byCode = false,
+  accessible,
 }: {
   api: MobileApi;
   pages: KinPerson[];
   source?: KinPerson;
-  byCode?: boolean;
+  accessible:Set<number>;
 }) {
   const [q, setQ] = useState(""),
     [birth, setBirth] = useState(""),
@@ -314,13 +305,21 @@ export function KinSearch({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
-  const code = byCode ? kinCode(q) : null;
+  const [intent,setIntent]=useState<"family"|"access"|"memory">("access");
+  const [filters,setFilters]=useState(false);
+  const code=kinCode(q);
+  const path=memorialPath(q.trim()) || (/^#?[1-9]\d*$/.test(q.trim())&&Number.isSafeInteger(Number(q.trim().replace("#",""))) ? "/m/"+q.trim().replace("#","") : null);
+  const byCode=!!(code||path);
+  function select(row:KinResult, action:typeof intent){
+    setTarget({...row,allow_access:!accessible.has(row.id)&&!row.is_public&&row.allow_access!==false});
+    setIntent(action);
+  }
   async function search() {
     if (busy) return;
     setResults(undefined);
     setError("");
     setNotice("");
-    const path=memorialPath(q.trim());
+
     if(path){router.push(path as `/m/${number}`);return;}
     if (byCode && !code) {
       setError("Вставьте код VSP целиком или ссылку от семьи.");
@@ -328,15 +327,15 @@ export function KinSearch({
     }
     if (!byCode && (q.trim().length < 2 || /^https?:|^vsp-/i.test(q.trim()))) {
       setError(
-        "Введите хотя бы две буквы имени. Для ссылки и кода выберите вкладку «Ввести код».",
+        "Укажите имя, номер, ссылку или код VSP целиком.",
       );
       return;
     }
-    if ([birth, death].some(year => year && !/^\d{4}$/.test(year))) {
+    if (!byCode && [birth, death].some(year => year && !/^\d{4}$/.test(year))) {
       setError("Укажите год четырьмя цифрами.");
       return;
     }
-    if ((birthApprox && !birth) || (deathApprox && !death)) {
+    if (!byCode && ((birthApprox && !birth) || (deathApprox && !death))) {
       setError("Введите примерный год или снимите отметку «Не помню точно».");
       return;
     }
@@ -368,13 +367,13 @@ export function KinSearch({
         pages={pages}
         source={source}
         target={target}
+        intent={intent}
         code={code ?? undefined}
         back={() => setTarget(undefined)}
         done={(text) => {
           setNotice(text);
           setTarget(undefined);
-          setQ("");
-          setResults(undefined);
+
         }}
       />
     );
@@ -389,9 +388,9 @@ export function KinSearch({
         </Text>
       )}
       <Field
-        label={byCode ? "Код или ссылка" : "Имя или фамилия"}
+        label="Имя, номер, ссылка или код"
         placeholder={
-          byCode ? "VSP-XXXX-XXXX-XXXX-XXXX" : "Можно указать прежнюю фамилию"
+          "Можно указать прежнюю фамилию"
         }
         maxLength={255}
         autoCorrect={false}
@@ -401,7 +400,8 @@ export function KinSearch({
         returnKeyType="search"
         onSubmitEditing={() => void search()}
       />
-      {!byCode && (
+      {!byCode&&<Button secondary label={filters?"Скрыть фильтры":"Уточнить годы и город"} onPress={()=>setFilters(!filters)}/>}
+      {!byCode && filters && (
         <>
           <YearFilter label="Год рождения" year={birth} approx={birthApprox}
             setYear={edit<string>(setBirth)} setApprox={edit<boolean>(setBirthApprox)} disabled={busy} />
@@ -417,7 +417,7 @@ export function KinSearch({
         </>
       )}
       <Button
-        label={byCode ? (memorialPath(q.trim())?"Открыть мемориал":"Найти по коду") : "Найти мемориал"}
+        label={byCode ? (path?"Открыть мемориал":"Найти по коду") : "Найти мемориал"}
         disabled={!q.trim()}
         busy={busy}
         onPress={() => void search()}
@@ -425,7 +425,7 @@ export function KinSearch({
       <ErrorText error={error} />
       {results?.length === 0 && (
         <Text style={s.text}>
-          Совпадений нет. Уточните данные или попросите у семьи код. В дереве
+          Совпадений нет. Уточните данные или попросите у семьи ссылку. В дереве
           можно создать личную карточку.
         </Text>
       )}
@@ -435,88 +435,15 @@ export function KinSearch({
           {!!kinDetails(row) && (
             <Text style={s.subtitle}>{kinDetails(row)}</Text>
           )}
-          <Button
-            secondary
-            label={row.owned ? "Моя страница" : "Выбрать мемориал"}
-            onPress={() => setTarget(row)}
-          />
+          {(row.owned||row.is_public||accessible.has(row.id))?
+            <Button label="Открыть мемориал" onPress={()=>router.push(`/m/${row.id}`)}/>:
+            row.allow_access!==false?<Button label="Запросить просмотр" onPress={()=>select(row,"access")}/>:
+            <Text style={s.small}>Семья не принимает запросы на просмотр.</Text>}
+          {!row.owned&&row.allow_memories!==false&&!code&&<Button secondary label="Предложить воспоминание" onPress={()=>select(row,"memory")}/>}
+          {(row.owned||row.allow_family!==false)&&<Button secondary label="Добавить в семейное дерево" onPress={()=>select(row,"family")}/>}
+          {(row.owned||row.is_public||accessible.has(row.id))&&<Favorite id={row.id}/>}
         </View>
       ))}
     </>
-  );
-}
-
-export function SimilarPages({ api, name }: { api: MobileApi; name: string }) {
-  const [chosen, setChosen] = useState<KinResult>();
-  const [sent, setSent] = useState<KinResult>();
-  const [response, setMatches] = useState<{
-    query: string;
-    rows: KinResult[];
-  }>();
-  const query = name.trim();
-  useEffect(() => {
-    let active = true;
-
-    if (query.length < 3 || query.length > 255 || /^https?:|^vsp-/i.test(query))
-      return;
-    const timer = setTimeout(
-      () =>
-        void api
-          .kinSearch(query)
-          .then((rows) => {
-            if (active) setMatches({ query, rows: rows.slice(0, 3) });
-          })
-          .catch(() => {}),
-      650,
-    );
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [api, query]);
-  if (response?.query !== query || !response.rows.length) return null;
-  const matches = response.rows;
-  if (chosen && matches.includes(chosen))
-    return (
-      <Proposal
-        api={api}
-        target={chosen}
-        pages={[]}
-        done={() => {
-          setSent(chosen);
-          setChosen(undefined);
-        }}
-        back={() => setChosen(undefined)}
-      />
-    );
-  if (sent && matches.includes(sent))
-    return (
-      <View style={s.card}>
-        <Text style={s.text}>
-          Заявка отправлена. Дождитесь ответа семьи, чтобы не создавать вторую
-          страницу.
-        </Text>
-        <Button
-          label="Перейти к заявкам"
-          onPress={() => router.push("/kin?tab=outbox")}
-        />
-      </View>
-    );
-  return (
-    <View style={s.card}>
-      <Text style={s.text}>
-        Похожие страницы уже есть. Проверьте совпадения перед созданием.
-      </Text>
-      {matches.map((row) => (
-        <Button
-          secondary
-          key={row.id}
-          label={[row.name, kinDetails(row)].filter(Boolean).join(" · ")}
-          onPress={() =>
-            row.owned ? router.push(`/m/${row.id}`) : setChosen(row)
-          }
-        />
-      ))}
-    </View>
   );
 }

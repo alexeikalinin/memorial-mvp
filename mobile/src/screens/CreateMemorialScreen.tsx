@@ -1,13 +1,12 @@
 import type { KinResult } from "../utils/kin";
 import { router } from "expo-router";
-import { CheckOption, Proposal, SimilarPages } from "../components/KinSearch";
-import { DateField } from "../components/DateField";
-import { personDates } from "../utils/personDates";
-import { GenderSelect } from "../components/GenderSelect";
+import { Proposal } from "../components/KinSearch";
+import { PersonFields } from "../components/PersonFields";
+import { personDraft, personPayload } from "../utils/personForm";
 import React, { useState } from "react";
 import { Switch, Text, View } from "react-native";
 import type { MobileApi } from "../api/client";
-import { Button, ErrorText, Field, Screen, message } from "../components/UI";
+import { Button, ErrorText, Screen, message } from "../components/UI";
 import { styles as s, colors } from "../theme";
 export function CreateMemorialScreen({
   api,
@@ -18,33 +17,23 @@ export function CreateMemorialScreen({
   onCreated: (id: number) => void;
   onBack: () => void;
 }) {
-  const [name, setName] = useState(""),
-    [gender, setGender] = useState<"male"|"female"|null>(null),
-    [city, setCity] = useState(""),
-    [unknown, setUnknown] = useState(false),
+  const [draft,setDraft]=useState(personDraft()),
     [warning, setWarning] = useState<{key: string; rows: KinResult[]}>(),
     [selected, setSelected] = useState<KinResult>(),
     [sent, setSent] = useState(""),
-    [description, setDescription] = useState(""),
-    [maiden, setMaiden] = useState(""),
-    [birth, setBirth] = useState(""),
-    [death, setDeath] = useState(""),
     [isPublic, setPublic] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const birthCity = unknown ? "" : city.trim();
-  const key = JSON.stringify([name.trim(), birthCity, birth, death]);
+  const key=JSON.stringify(draft);
   const duplicates = warning?.key === key ? warning.rows : [];
   const create = async (confirmed = false) => {
-    if (busy || !name.trim() || (!birthCity && !unknown)) return;
+    if (busy) return;
     setError("");
     setBusy(true);
     try {
-      const dates = personDates(birth, death);
-      if (!confirmed && birth && death && birthCity) {
-        const rows = await api.kinMatches({
-          name: name.trim(), birth_city: birthCity, birth_date: birth, death_date: death,
-        });
+      const data=personPayload(draft);
+      if(!confirmed && data.birth_date && data.death_date && data.birth_city){
+        const rows=await api.kinMatches({name:data.name,birth_city:data.birth_city,birth_date:data.birth_date.slice(0,10),death_date:data.death_date.slice(0,10)});
         if (rows.length) {
           setSelected(undefined);
           setWarning({ key, rows });
@@ -52,12 +41,7 @@ export function CreateMemorialScreen({
         }
       }
       const person = await api.createMemorial({
-        birth_city: birthCity,
-        name: name.trim(),
-        description: description.trim() || undefined,
-        gender,
-        maiden_name: gender === "female" ? maiden.trim() || null : null,
-        ...dates,
+        ...data,
         is_public: isPublic,
       });
       onCreated(person.id);
@@ -73,20 +57,7 @@ export function CreateMemorialScreen({
       <Text style={s.subtitle}>
         Укажите имя и место рождения. Фотографии и воспоминания можно добавить позже.
       </Text>
-      <Field label="Имя и фамилия" value={name} onChangeText={setName} maxLength={255} editable={!busy} />
-      {!duplicates.length && <SimilarPages api={api} name={name}/>}
-      <Field label="Город или село рождения" value={city} onChangeText={setCity}
-        maxLength={100} editable={!busy && !unknown} />
-      <CheckOption label="Место рождения неизвестно" checked={unknown} disabled={busy} onChange={setUnknown} />
-      <GenderSelect value={gender} onChange={setGender} />
-      {gender === "female" && <Field label="Девичья фамилия · необязательно" value={maiden}
-        maxLength={255} editable={!busy} onChangeText={setMaiden} />}
-      <DateField label="Дата рождения · необязательно" value={birth} editable={!busy}
-        onChangeText={value => {setBirth(value); setError("");}} />
-      <DateField label="Дата ухода · если применимо" value={death} editable={!busy}
-        onChangeText={value => {setDeath(value); setError("");}} />
-      <Text style={s.small}>Для живого человека оставьте дату ухода пустой.</Text>
-      <Field label="О человеке" multiline value={description} editable={!busy} onChangeText={setDescription} />
+      <PersonFields value={draft} busy={busy} onChange={v=>{setDraft(v);setError("");setSelected(undefined);setWarning(undefined)}}/>
       <View style={[s.card, s.row]}>
         <View style={s.grow}>
           <Text style={s.text}>Публичная страница</Text>
@@ -121,7 +92,7 @@ export function CreateMemorialScreen({
       ) : <Button
         label="Создать страницу"
         onPress={() => void create()}
-        disabled={!name.trim() || (!birthCity && !unknown)}
+
         busy={busy}
       />}
     </Screen>

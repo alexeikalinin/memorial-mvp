@@ -156,8 +156,12 @@ async def list_memorials(
         media_rows = db.query(Media.id, Media.file_url).filter(Media.id.in_(cover_ids)).all()
         cover_urls = {mid: url for mid, url in media_rows if url}
 
+    from app.api.hub import Profile
+    profiles = dict(db.query(Profile.mid, Profile.data).filter(Profile.mid.in_([m.id for m, _, _ in rows])).all())
     return [
         MemorialListItem(
+            birth_year=m.birth_date.year if m.birth_date else profiles.get(m.id, {}).get("birth_year_only"),
+            death_year=m.death_date.year if m.death_date else profiles.get(m.id, {}).get("death_year_only"),
             current_user_role=UserRole.OWNER.value if elevated else roles.get(m.id),
             id=m.id,
             name=m.name,
@@ -247,10 +251,12 @@ async def create_memorial(
     Создать новый мемориал. Текущий пользователь автоматически получает роль OWNER.
     """
     check_memorial_limit(current_user, db)
-    db_memorial = Memorial(**memorial.model_dump(exclude={"birth_city"}), owner_id=current_user.id)
+    from app.api import hub
+    db_memorial = Memorial(**memorial.model_dump(exclude={"birth_city"} | hub.PERSON), owner_id=current_user.id)
     db.add(db_memorial)
     db.flush()  # получаем id до commit
     from app.api.kin import Directory
+    hub.set_identity(db, db_memorial, memorial.model_dump(exclude_unset=True))
     if "birth_city" in memorial.model_fields_set:
         db.add(Directory(mid=db_memorial.id, owner=current_user.id,
                          mode="public" if memorial.is_public else "private",
@@ -263,7 +269,20 @@ async def create_memorial(
     db.add(access)
     db.commit()
     db.refresh(db_memorial)
-    return db_memorial
+    return identity_response(db, db_memorial)
+
+
+def identity_response(db, page, response=None):
+    from app.api import hub, kin
+    response = response or MemorialResponse.model_validate(page)
+    extra = hub.profile(db, page.id)
+    for key in hub.PERSON:
+        setattr(response, key, extra.get(key))
+    row = kin.configuration(db,page)
+    response.birth_city = row.town if row else ""
+    response.allow_chat = extra.get("allow_chat", True)
+    response.allow_signs = extra.get("allow_signs", True)
+    return response
 
 
 @router.get("/{memorial_id}", response_model=MemorialDetailResponse)
@@ -304,6 +323,11 @@ async def get_memorial(
     prefs = permissions(db, memorial)
     response.allow_access = prefs["allow_access"]
     response.allow_memories = prefs["allow_memories"]
+    identity_response(db, memorial, response)
+    if current_user and current_user.id == memorial.owner_id:
+        response.allow_family_context = prefs["allow_family_context"]
+    elif not prefs["listed"]:
+        response.birth_city = ""
     response.current_user_role = current_user_role
     if current_user_role is None:
         response.tree_layout_json = None
@@ -358,6 +382,9 @@ async def delete_memorial(
     db.query(StoryRecording).filter(StoryRecording.memory_id.in_(
         db.query(Memory.id).filter_by(memorial_id=memorial_id)
     )).delete(synchronize_session=False)
+    from app.api.hub import Profile, Notice, Favorite
+    for model in (Profile, Notice, Favorite):
+        db.query(model).filter_by(mid=memorial.id).delete()
     db.delete(memorial)
     db.commit()
     return None
@@ -468,12 +495,22 @@ async def update_memorial(
     if {"voice_gender", "voice_id", "voice_provider"} & update_data.keys():
         from app.auth import require_actual_memorial_owner
         require_actual_memorial_owner(memorial_id, current_user, db)
+    from app.api import hub
+    if "birth_city" in update_data:
+        city = " ".join((update_data.pop("birth_city") or "").split())
+        row = db.get(Directory, memorial_id)
+        if not row:
+            row = Directory(mid=memorial_id,owner=memorial.owner_id,mode="public" if memorial.is_public else "private")
+            db.add(row)
+        row.town = city
+    fields = {k:update_data.pop(k) for k in hub.PERSON if k in update_data}
     for field, value in update_data.items():
         setattr(memorial, field, value)
+    hub.set_identity(db, memorial, {**fields,**update_data})
     
     db.commit()
     db.refresh(memorial)
-    return memorial
+    return identity_response(db, memorial)
 
 
 @router.post("/{memorial_id}/media/upload", response_model=MediaResponse, status_code=status.HTTP_201_CREATED)
@@ -586,6 +623,9 @@ async def upload_media(
             thumbnail_path=s3_thumbnail_key if settings.USE_S3 and s3_thumbnail_key else thumbnail_path,
         )
         db.add(db_media)
+        if memorial.owner_id != current_user.id:
+            from app.api.hub import emit
+            emit(db, memorial.owner_id, memorial_id, "material", "Добавлен новый файл")
         db.commit()
         db.refresh(db_media)
         
@@ -802,6 +842,9 @@ async def _store_story(memorial_id, memory, db, current_user, invite_token, lang
     if current_user and not invite_token:
         from app.services.account_erasure import remember_author
         remember_author(db, db_memory, current_user.id)
+        if memorial.owner_id != current_user.id:
+            from app.api.hub import emit
+            emit(db, memorial.owner_id, memorial_id, "material", "Добавлено воспоминание",ref=db_memory.id)
     attachment = read_audio(audio) if audio else ((draft.file_name, draft.recording) if draft and draft.file_name else None)
     if attachment:
         db.flush()
@@ -982,6 +1025,8 @@ async def approve_memory(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=tr(lang, "memory_not_found"))
     if mem.status == "approved":
         return mem
+    from app.api.hub import moderation
+    moderation(db,mem,True)
     mem.status = "approved"
     db.commit()
     db.refresh(mem)
@@ -1014,6 +1059,8 @@ async def reject_memory(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=tr(lang, "memory_not_found"))
     if mem.status != "pending":
         raise HTTPException(status_code=409, detail="Only pending submissions can be rejected")
+    from app.api.hub import moderation
+    moderation(db,mem,False)
     db.query(StoryRecording).filter_by(memory_id=memory_id).delete(synchronize_session=False)
     db.delete(mem)
     db.commit()

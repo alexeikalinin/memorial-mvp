@@ -7,38 +7,56 @@ name: Native create, validate dates and edit memories
     timeout: 30000
 - tapOn: '\+ Создать страницу'
 - tapOn:
-    id: "field:Имя и фамилия"
+    id: "field:Фамилия"
+- inputText: "Test"
+- tapOn:
+    id: "field:Имя"
 - inputText: "${QA_NAME}"
-- tapOn: "Имя и фамилия"
+- hideKeyboard
+- tapOn: "Без отчества"
 - tapOn: "Женщина"
 - tapOn:
     id: "field:Девичья фамилия · необязательно"
 - inputText: "TestMaiden"
 - tapOn: "Девичья фамилия · необязательно"
 - scrollUntilVisible:
-    element: "Дата рождения · необязательно"
+    element: "Дата рождения"
     direction: DOWN
 - tapOn:
-    id: "field:Дата рождения · необязательно"
+    id: "field:Дата рождения"
 - inputText: "30"
 - inputText: "02"
 - inputText: "2024"
-- tapOn: "Дата рождения · необязательно"
+- tapOn: "Дата рождения"
+- scrollUntilVisible:
+    element:
+      id: "field:Дата ухода"
+    direction: DOWN
+- tapOn:
+    id: "field:Дата ухода"
+- inputText: "17"
+- inputText: "05"
+- inputText: "2025"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Не знаю место рождения"
+    direction: DOWN
+- tapOn: "Не знаю место рождения"
 - scrollUntilVisible:
     element: "Создать страницу"
     direction: DOWN
 - tapOn: "Создать страницу"
 - assertVisible: "Дата рождения указана неверно. Проверьте день, месяц и год."
 - scrollUntilVisible:
-    element: "Дата рождения · необязательно"
+    element: "Дата рождения"
     direction: UP
 - tapOn: "Очистить поле «Дата рождения»"
 - tapOn:
-    id: "field:Дата рождения · необязательно"
+    id: "field:Дата рождения"
 - inputText: "17"
 - inputText: "05"
 - inputText: "1961"
-- tapOn: "Дата рождения · необязательно"
+- tapOn: "Дата рождения"
 - scrollUntilVisible:
     element: "Создать страницу"
     direction: DOWN

@@ -42,7 +42,7 @@ function Art({item, size}: {item: Pick<SignInput, "variant" | "flower_type" | "f
   return <Ornament size={size} flowers={candle < 0} cell={candle < 0 ? row * 6 + color : candle} />;
 }
 
-export function MemorialSigns({api, id, ownerId}: {api: MobileApi; id: number; ownerId?: number | null}) {
+export function MemorialSigns({api, id, ownerId,historyOnly}: {historyOnly?:boolean;api: MobileApi; id: number; ownerId?: number | null}) {
   const { user } = useSession();
   const { width, fontScale } = useWindowDimensions();
   const narrow = (width - 44) / fontScale < 260;
@@ -123,7 +123,7 @@ export function MemorialSigns({api, id, ownerId}: {api: MobileApi; id: number; o
         </View>
       </Pressable>
     ) : <Text style={s.h2}>Знаки памяти</Text>}
-    {!kind ? <>
+    {historyOnly?null:!kind ? <>
       <View style={narrow ? styles.stack : styles.row}>
         {(["candle", "flowers"] as const).map(k =>
           <Pressable key={k} accessibilityRole="button" accessibilityLabel={actions[k]} onPress={() => select(k)}

@@ -34,6 +34,9 @@ export type Privacy = {
   is_public: boolean;
   listed: boolean;
   town: string;
+  allow_signs?: boolean;
+  allow_chat?: boolean;
+  allow_family_context?: boolean;
   allow_access: boolean;
   allow_family: boolean;
   allow_memories: boolean;
