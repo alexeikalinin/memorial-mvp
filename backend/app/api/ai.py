@@ -56,7 +56,6 @@ from app.services.ai_tasks import (
     get_animation_status,
     sync_family_memories,
 )
-from app.workers.worker import animate_photo_task, create_memory_embedding_task
 from app.services.s3_service import upload_file_to_s3, get_public_url
 from app.config import settings
 import os
@@ -99,7 +98,7 @@ async def animate_photo(
 ):
     """
     Запустить задачу оживления фото через D-ID или HeyGen.
-    Задача выполняется в фоновом режиме через Celery worker.
+    Провайдер выполняет рендер в фоне. Возвращаем его идентификатор.
     Требует авторизации; квота: 5 рендеров/месяц на Plus/Lifetime, 0 на Free.
     """
     check_animation_quota(current_user, db)
@@ -132,59 +131,20 @@ async def animate_photo(
     from app.api.media import signed_media_url
     image_url = signed_media_url(image_url, f"avatar:{media.id}")
     try:
-        task = animate_photo_task.delay(
-            media_id=request.media_id,
-            image_url=image_url,
-            script=request.prompt
-        )
-        
-        provider = "heygen" if settings.USE_HEYGEN else "d-id"
-        increment_animation_usage(current_user, db)
-        return PhotoAnimateResponse(
-            task_id=task.id,
-            status="pending",
-            provider=provider,
-            message=f"Animation task started with {provider}. Check status later."
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        # Обработка ошибок Redis/Celery
-        error_msg = str(e)
-        if "Connection refused" in error_msg or "redis" in error_msg.lower() or "OperationalError" in error_msg:
-            # Fallback: попытка синхронного выполнения (не рекомендуется для production)
-            # Для MVP можно использовать, но лучше запустить Redis
-            try:
-                # Прямой вызов функции анимации (await — уже в async-контексте FastAPI)
-                from app.services.ai_tasks import animate_photo as _animate_photo_svc
+        result = await animate_photo_service(image_url, request.prompt)
+        task_id = result.get("task_id")
+        if not task_id:
+            raise ValueError("Missing video ID")
+    except Exception as exc:
+        logging.getLogger(__name__).warning("Animation submission failed (%s)", type(exc).__name__)
+        raise HTTPException(503, "Не удалось запустить анимацию. Попробуйте позже.") from exc
 
-                result = await _animate_photo_svc(image_url, request.prompt)
-                provider = result.get("provider", "heygen" if settings.USE_HEYGEN else "d-id")
-                task_id = result.get("task_id")
-
-                # Сохраняем task_id в БД
-                media.animation_task_id = task_id
-                db.commit()
-                increment_animation_usage(current_user, db)
-                return PhotoAnimateResponse(
-                    task_id=task_id or "sync",
-                    status="processing",
-                    message=f"Animation started synchronously with {provider} (Redis not available). This may take longer."
-                )
-            except Exception as sync_error:
-                error_detail = str(sync_error)
-                print(f"Error in sync animation: {error_detail}")
-                import traceback
-                traceback.print_exc()
-                raise HTTPException(
-                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                    detail=f"Redis/Celery worker не запущен. Для анимации фото необходимо запустить Redis и Celery worker. См. документацию. Ошибка: {error_detail[:200]}"
-                )
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail=f"Ошибка при запуске задачи анимации: {error_msg[:200]}"
-            )
+    media.animation_task_id = task_id
+    increment_animation_usage(current_user, db)
+    return PhotoAnimateResponse(
+        task_id=task_id, status="processing", provider=result.get("provider"),
+        message="Animation accepted. Check status with the returned task ID.",
+    )
 
 
 from app.schemas import AudioPreviewDecision
@@ -402,110 +362,8 @@ async def _avatar_chat_response(
     # Creation time is irrelevant: a family can add childhood memories decades later.
     all_memories = [m for m in all_memories if within_lifetime(m)]
     overview = is_memory_overview_question(request.question) and bool(all_memories)
-    if not fact and not overview and saved_speech is None:
-        # Проверяем, есть ли воспоминания с embeddings
-        # Важно: используем новый запрос к БД, чтобы избежать проблем с кэшем сессии
-        # Сначала проверяем через прямой SQL запрос
-        from sqlalchemy import text
-        result = db.execute(
-            text("SELECT id, embedding_id FROM memories WHERE memorial_id = :memorial_id"),
-            {"memorial_id": request.memorial_id}
-        )
-        memory_embeddings_map = {row[0]: row[1] for row in result}
-    
-        # Теперь проверяем объекты с учетом данных из БД
-        memories_with_embeddings = []
-        for m in all_memories:
-            # Обновляем объект из БД
-            db.refresh(m)
-            # Также проверяем через прямой запрос
-            db_embedding_id = memory_embeddings_map.get(m.id)
-        
-            # Используем embedding_id из БД, если он есть
-            embedding_id_to_check = db_embedding_id if db_embedding_id else m.embedding_id
-        
-            # Проверяем embedding_id
-            has_embedding = False
-            if embedding_id_to_check:
-                if isinstance(embedding_id_to_check, str):
-                    has_embedding = bool(embedding_id_to_check.strip())
-                else:
-                    has_embedding = bool(embedding_id_to_check)
-        
-            if has_embedding:
-                # Обновляем объект, если embedding_id был в БД, но не в объекте
-                if db_embedding_id and not m.embedding_id:
-                    m.embedding_id = db_embedding_id
-                memories_with_embeddings.append(m)
-    
-        print(f"Total memories: {len(all_memories)}, with embeddings: {len(memories_with_embeddings)}")
-        for m in all_memories:
-            db_emb = memory_embeddings_map.get(m.id)
-            print(f"  Memory {m.id}: obj.embedding_id={repr(m.embedding_id)}, db.embedding_id={repr(db_emb)}")
-    
-        # Если есть воспоминания без embeddings, пытаемся создать их
-        if len(memories_with_embeddings) < len(all_memories):
-            from app.services.ai_tasks import upsert_memory_embedding
-        
-            created = 0
-            errors = []
-            for memory in all_memories:
-                # Проверяем, что embedding_id действительно отсутствует
-                has_embedding = False
-                if memory.embedding_id:
-                    if isinstance(memory.embedding_id, str):
-                        has_embedding = bool(memory.embedding_id.strip())
-                    else:
-                        has_embedding = bool(memory.embedding_id)
-            
-                if not has_embedding:
-                    try:
-                        # Используем get_embedding, который уже импортирован в начале функции
-                        embedding = await get_embedding(memory.content)
-                        vector_id = await upsert_memory_embedding(
-                            memory_id=memory.id,
-                            memorial_id=request.memorial_id,
-                            text=memory.content,
-                            embedding=embedding,
-                            title=memory.title
-                        )
-                        memory.embedding_id = vector_id
-                        created += 1
-                        print(f"Created embedding for memory {memory.id}: {vector_id}")
-                    except Exception as e:
-                        error_msg = f"Failed to create embedding for memory {memory.id}: {str(e)}"
-                        print(f"Warning: {error_msg}")
-                        errors.append(error_msg)
-        
-            if created > 0:
-                try:
-                    db.commit()
-                    print(f"✅ Committed {created} embeddings to database")
-                    # Сбрасываем кэш сессии и перезагружаем объекты
-                    db.expire_all()
-                    # Перезагружаем все объекты из БД
-                    for memory in all_memories:
-                        db.refresh(memory)
-                    # Пересчитываем список с embeddings
-                    memories_with_embeddings = []
-                    for m in all_memories:
-                        db.refresh(m)
-                        if m.embedding_id and (isinstance(m.embedding_id, str) and m.embedding_id.strip() or m.embedding_id):
-                            memories_with_embeddings.append(m)
-                    print(f"✅ After refresh: {len(memories_with_embeddings)} memories with embeddings")
-                except Exception as commit_error:
-                    print(f"❌ ERROR committing embeddings: {commit_error}")
-                    import traceback
-                    traceback.print_exc()
-                    db.rollback()
-        
-            # Если были ошибки, логируем их
-            if errors:
-                print(f"Errors creating embeddings: {errors}")
-    
-        # Используем только воспоминания с embeddings для поиска
-        memories = memories_with_embeddings
-    
+    # Pending revisions are handled by the index worker. DB context below is
+    # immediately available even when the embedding provider is down.
     try:
         has_family_context = False
         similar_memories = []

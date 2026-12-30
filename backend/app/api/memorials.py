@@ -38,6 +38,7 @@ from app.schemas import (
     TimelineItem,
 )
 from app.config import settings
+from app.services.memory_index import schedule
 from app.services.billing import check_memorial_limit
 from en_memorials_manifest import EXPECTED_EN_NAMES
 from app.services.media_service import (
@@ -371,7 +372,7 @@ async def delete_memorial(
 
     # Удаляем embeddings из векторной БД
     for memory in memorial.memories:
-        if memory.embedding_id:
+        if memory.embedding_id or memory.embedding_job:
             try:
                 from app.services.ai_tasks import delete_memory_embedding
                 await delete_memory_embedding(memory.id, memorial_id)
@@ -755,27 +756,6 @@ async def delete_media(
     return None
 
 
-async def _index_story(story, db):
-    """The API needs no Celery result subscription. Never block its event loop on Redis."""
-    import asyncio
-    import logging
-    from app.workers.worker import create_memory_embedding_task
-    data = dict(memory_id=story.id, memorial_id=story.memorial_id, text=story.content)
-    try:
-        await asyncio.to_thread(create_memory_embedding_task.apply_async, kwargs=data,
-                                ignore_result=True, retry=False)
-    except Exception:
-        # The story is already committed and remains searchable via the DB fallback.
-        try:
-            from app.services.ai_tasks import get_embedding, upsert_memory_embedding
-            vector = await get_embedding(story.content)
-            story.embedding_id = await upsert_memory_embedding(**data, embedding=vector, title=story.title)
-            db.commit()
-        except Exception:
-            db.rollback()
-            logging.getLogger(__name__).warning("Story %s saved without vector index", data["memory_id"])
-
-
 @router.post("/{memorial_id}/memories", response_model=MemoryResponse, status_code=status.HTTP_201_CREATED)
 async def create_memory(
     memorial_id: int,
@@ -840,6 +820,7 @@ async def _store_story(memorial_id, memory, db, current_user, invite_token, lang
         status="pending" if invite_token else "approved",
         contributor_name=(memory.contributor_name or invite.label) if invite_token else (current_user.full_name or current_user.username),
     )
+    schedule(db_memory)
     db.add(db_memory)
     if current_user and not invite_token:
         from app.services.account_erasure import remember_author
@@ -860,8 +841,6 @@ async def _store_story(memorial_id, memory, db, current_user, invite_token, lang
 
     if invite_token:
         return db_memory
-
-    await _index_story(db_memory, db)
 
     # Инвалидируем кэш персоны аватара — воспоминания изменились
     try:
@@ -900,22 +879,17 @@ async def update_memory(
             detail=tr(lang, "memory_not_found")
         )
     
-    # Сохраняем старый контент для проверки изменений
-    old_content = db_memory.content
-    content_changed = False
-    
-    # Обновляем только переданные поля
-    update_data = memory_update.dict(exclude_unset=True)
-    for field, value in update_data.items():
-        if field == "content" and value != old_content:
-            content_changed = True
+    updates = memory_update.model_dump(exclude_unset=True)
+    if "content" in updates and not (updates["content"] or "").strip():
+        raise HTTPException(422, "Memory content must not be empty")
+    changed = any(field in updates and updates[field] != getattr(db_memory, field)
+                  for field in ("content", "title"))
+    for field, value in updates.items():
         setattr(db_memory, field, value)
-    
+    if changed:
+        schedule(db_memory)
     db.commit()
     db.refresh(db_memory)
-    
-    if content_changed and db_memory.status == "approved":
-        await _index_story(db_memory, db)
 
     return db_memory
 
@@ -945,7 +919,7 @@ async def delete_memory(
         )
     
     # Удаляем embedding из векторной БД
-    if db_memory.embedding_id:
+    if db_memory.embedding_id or db_memory.embedding_job:
         try:
             from app.services.ai_tasks import delete_memory_embedding
             await delete_memory_embedding(memory_id, memorial_id)
@@ -1030,18 +1004,9 @@ async def approve_memory(
     from app.api.hub import moderation
     moderation(db,mem,True)
     mem.status = "approved"
+    schedule(mem)
     db.commit()
     db.refresh(mem)
-    # Create embedding for newly approved memory
-    try:
-        from app.workers.worker import create_memory_embedding_task
-        create_memory_embedding_task.delay(memory_id=mem.id, memorial_id=memorial_id, text=mem.content)
-    except Exception:
-        import logging
-        logging.getLogger(__name__).warning(
-            "Could not queue embedding for approved memory %s; chat uses DB fallback",
-            mem.id, exc_info=True,
-        )
     return mem
 
 

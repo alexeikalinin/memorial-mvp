@@ -1,4 +1,19 @@
 import chapters from "../cinema.json";
+import type { User } from "../api/client";
+
+// Only an ordinary home visit can start the film. Never cover a link, invite or search.
+export function canStartIntro(
+  user: Pick<User, "intro_seen" | "is_demo" | "is_service_owner" | "is_admin">,
+  params: Record<string, unknown>,
+) {
+  return !user.intro_seen && !user.is_demo && !user.is_service_owner && !user.is_admin &&
+    !Object.keys(params).some(key => params[key] != null);
+}
+
+export function introKey(base: string, id: number) {
+  // SecureStore keys accept only letters, digits, dots, underscores and hyphens.
+  return "vspomin.intro." + base.replace(/[^A-Za-z0-9.-]/g, c => "_" + c.charCodeAt(0) + "_") + "." + id;
+}
 
 export const lastChapter = chapters.length - 1;
 export const durationFor = (index: number) =>

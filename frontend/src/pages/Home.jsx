@@ -103,14 +103,22 @@ function Home() {
   const nonDemoMemorials = memorials.filter((m) => !m.is_demo_seed && m.current_user_role !== null)
   const isFirstTimeUser = !publicScope && !params.has('profile') && !loading && !loadFailed && nonDemoMemorials.length === 0
 
+  const directHome = !location.search && !location.hash && !search && !location.state?.directoryQuery
   useEffect(() => {
-    if (!user?.id || !isFirstTimeUser) return
-    // An already registered account may never have seen the guide.
+    if (!user?.id || !isFirstTimeUser || !directHome || user.intro_seen ||
+        user.is_admin || user.is_service_owner || user.is_demo) return
     try {
       if (sessionStorage.getItem(`album-guide:${user.id}`)) return
     } catch { /* Optional browser storage. */ }
-    setShowTutorial(true)
-  }, [isFirstTimeUser, user?.id])
+    let active = true
+    // A language filter can hide an existing page. Check all memberships before opening.
+    Promise.all([memorialsAPI.list(null, true), api.get('/hub/favorites')])
+      .then(([pages, saved]) => {
+        if (active && pages.data?.length === 0 && saved.data?.length === 0) setShowTutorial(true)
+      })
+      .catch(() => { /* A failed request does not imply a new account. */ })
+    return () => { active = false }
+  }, [directHome, isFirstTimeUser, user])
 
   const ru = lang !== 'en'
   const views = [
@@ -195,15 +203,7 @@ function Home() {
             </h1>
             <p className="hero-subtitle">{t('home.subtitle')}</p>
             <div className="hero-cta">
-              <CreateMemorialHeroButton
-                label={t('home.cta')}
-                onClick={(e) => {
-                  if (isFirstTimeUser) {
-                    e.preventDefault()
-                    setShowTutorial(true)
-                  }
-                }}
-              />
+              <CreateMemorialHeroButton label={t('home.cta')} />
             </div>
           </div>
 
@@ -278,12 +278,6 @@ function Home() {
                     <Link
                       to="/memorials/new"
                       className="btn btn-primary"
-                      onClick={(e) => {
-                        if (isFirstTimeUser) {
-                          e.preventDefault()
-                          setShowTutorial(true)
-                        }
-                      }}
                     >
                       {t('home.create_first')}
                     </Link>
@@ -299,7 +293,7 @@ function Home() {
         <div className="directory-pricing"><Link to="/pricing">{ru ? 'Тарифы и возможности' : 'Plans and features'}</Link></div>
       </div>
 
-      {isFirstTimeUser && showTutorial && (
+      {isFirstTimeUser && directHome && showTutorial && (
         <CreateMemorialTutorial onClose={() => setShowTutorial(false)} />
       )}
     </div>

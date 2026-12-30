@@ -147,8 +147,8 @@ def test_avatar_chat_with_memories(client, memorial, db_session):
     assert len(data["sources"]) > 0
 
 
-def test_animate_photo_no_redis(client, memorial, db_session):
-    """Анимация фото: Redis недоступен → синхронный fallback с замоком D-ID."""
+def test_animate_photo_returns_provider_job(client, memorial, db_session):
+    """The API submits to the provider and persists its job ID."""
     mid = memorial["id"]
 
     # Вставляем запись медиа напрямую в БД (обходим реальную загрузку файла)
@@ -165,16 +165,8 @@ def test_animate_photo_no_redis(client, memorial, db_session):
     db_session.commit()
     db_session.refresh(media)
 
-    fake_task = MagicMock()
-    fake_task.delay.side_effect = Exception("OperationalError: connection refused")
-
-    with (
-        patch("app.api.ai.animate_photo_task", fake_task),
-        patch(
-            "app.services.ai_tasks.animate_photo",
-            new=AsyncMock(return_value={"provider": "d-id", "task_id": "did-task-abc123"}),
-        ),
-    ):
+    with patch("app.api.ai.animate_photo_service",
+               new=AsyncMock(return_value={"provider": "d-id", "task_id": "did-task-abc123"})):
         response = client.post(
             "/api/v1/ai/photo/animate",
             json={"media_id": media.id},
@@ -182,7 +174,8 @@ def test_animate_photo_no_redis(client, memorial, db_session):
 
     assert response.status_code == 200
     data = response.json()
-    assert data["task_id"] == "did-task-abc123"
+    db_session.refresh(media)
+    assert media.animation_task_id == data["task_id"] == "did-task-abc123"
     assert data["status"] in ("processing", "pending", "done")
 
 

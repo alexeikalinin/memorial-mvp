@@ -63,6 +63,7 @@ export const authAPI = {
   register:             (data)    => apiClient.post('/auth/register', data),
   login:                (data)    => apiClient.post('/auth/login', data),
   me:                   ()        => apiClient.get('/auth/me'),
+  markIntroSeen:        ()        => apiClient.post('/auth/me/intro-seen', null, { timeout: 2500 }),
   verifyEmail:          (token)   => apiClient.post(`/auth/verify-email?token=${token}`),
   resendVerification:   ()        => apiClient.post('/auth/resend-verification'),
   requestPasswordReset: (email)   => apiClient.post('/auth/password-reset', { email }),

@@ -4,6 +4,8 @@ import { directoryPath } from "../navigation/links";
 import { Choices, KinSearch } from "../components/KinSearch";
 import { kinCode, roles } from "../utils/kin";
 import { FamilyCinema } from "../components/FirstAlbum";
+import { canStartIntro } from "../utils/albumGuide";
+import { seenOnDevice } from "../auth/intro";
 import { PrivateImage } from "../components/MediaPlayers";
 import React, { useCallback, useRef, useState } from "react";
 import {
@@ -58,7 +60,8 @@ export function MemorialListScreen({
   onCreate: () => void;
   onProfile: () => void;
 }) {
-  const {album:initial,scope}=useLocalSearchParams<{album?:string;scope?:string}>();
+  const params=useLocalSearchParams<{album?:string;scope?:string}>();
+  const {album:initial,scope}=params;
   const [outside,setOutside]=useState(scope==="public");
   const [mode,setMode]=useState<"mine"|"shared"|"favorites"|"all">(initial==="favorites"?"favorites":"all");
   const [favorites,setFavorites]=useState<{id:number;name:string}[]>([]);
@@ -67,18 +70,33 @@ export function MemorialListScreen({
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [search, setSearch] = useState("");
-  const [cinema, setCinema] = useState<boolean | null>(null);
+  const eligible = canStartIntro(user, params);
+  const checkIntro = useRef(eligible);
+  const [cinema, setCinema] = useState<boolean | null>(eligible ? null : false);
   const generation = useRef(0);
   const load = useCallback(async (silent = false) => {
     const request = ++generation.current;
     if (!silent) setLoading(true);
     try {
-      void api.favorites().then(rows=>{if(request===generation.current){setFavorites(rows);setFavoriteError("")}})
-        .catch(e=>{if(request===generation.current){setFavorites([]);setFavoriteError(message(e))}});
+      const saved = api.favorites().then(rows => {
+        if (request === generation.current) { setFavorites(rows); setFavoriteError(""); }
+        return rows.length;
+      }).catch(e => {
+        if (request === generation.current) { setFavorites([]); setFavoriteError(message(e)); }
+        // An unavailable or pre-favorites API cannot establish an empty account.
+        return undefined;
+      });
       const items = await api.listMemorials(user);
       if (request !== generation.current) return;
+      if (checkIntro.current) {
+        const empty = !items.length && (await saved) === 0;
+        const seen = empty && await seenOnDevice(api, user);
+        if (request !== generation.current) return;
+        checkIntro.current = false;
+        if (seen && user.intro_seen === false) void api.markIntroSeen().catch(() => {});
+        setCinema(empty && !seen);
+      }
       setItems(items);
-
       setError("");
     } catch (e) {
       if (request === generation.current) setError(message(e));
@@ -86,13 +104,28 @@ export function MemorialListScreen({
       if (request === generation.current) setLoading(false);
     }
   }, [api, user]);
-  useScreenRefresh(load,useCallback(()=>{generation.current++;},[]));
+  useScreenRefresh(load,useCallback(()=>{
+    generation.current++;
+    // A notification or deep link must take precedence even over an open native modal.
+    setCinema(current => current === true ? false : current);
+  },[]));
   const direct = !!kinCode(search) || !!directoryPath(search);
   const own = items.filter(p=>p.current_user_role==="owner" && (p.owner_id==null || p.owner_id===user.id));
   const visible = outside ? [] : filterMemorials(items.filter(p=>mode==="all"||(mode==="mine"?p.current_user_role==="owner":mode==="shared"&&p.current_user_role!=="owner")), search);
   const { width, fontScale } = useWindowDimensions();
   const columns = albumColumns(width, fontScale);
   const album = items.length > 1;
+  const emptyHome = !outside && !items.length && !favorites.length && !favoriteError && !loading && !error &&
+    mode === "all" && !search.trim();
+  if (cinema === null) return (
+    <Screen>
+      {error && !loading ? <>
+        <ErrorText error={error} />
+        <Button label="Повторить загрузку" onPress={() => void load()} />
+      </> : <ActivityIndicator accessibilityLabel="Загрузка страниц" color={colors.primary} />}
+    </Screen>
+  );
+  if (cinema) return <FamilyCinema onClose={() => setCinema(false)} onCreate={onCreate} />;
   return (
     <Screen refreshing={loading && items.length > 0} onRefresh={() => void load()}>
       <View style={[s.row, { justifyContent: "space-between" }]}>
@@ -122,11 +155,18 @@ export function MemorialListScreen({
             <Text accessibilityRole="header" style={styles.heading}>Мемориалы</Text>
             {album && <Text style={styles.count}>{items.length}</Text>}
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="+ Создать страницу"
+          {!emptyHome && <Pressable accessibilityRole="button" accessibilityLabel="+ Создать страницу"
             onPress={onCreate} style={({ pressed }) => [styles.create, pressed && styles.pressed]}>
             <Text style={styles.action}>+ Создать</Text>
-          </Pressable>
+          </Pressable>}
         </View>
+        {emptyHome && (
+          <View style={s.card}>
+            <Text style={s.h2}>С кого начнём?</Text>
+            <Button label="Создать первый мемориал" onPress={onCreate} />
+            <Button secondary label="Смотреть знакомство" onPress={() => setCinema(true)} />
+          </View>
+        )}
         <View style={[s.row,{gap:6}]}>
           {(["personal","public"] as const).map((key,i) => {
             const selected=(key==="public")===outside;
@@ -164,13 +204,6 @@ export function MemorialListScreen({
           onPress={() => void load()}
         />
       )}
-      {!outside && !loading && !error && !items.length && mode!=="favorites" && (
-        <View style={s.card}>
-          <Text style={s.h2}>С кого начнём?</Text>
-          <Button secondary label="Смотреть знакомство" onPress={() => setCinema(true)} />
-        </View>
-      )}
-      {cinema && <FamilyCinema onClose={() => setCinema(false)} onCreate={onCreate} />}
       {!outside && !direct && mode!=="favorites" && !!items.length && !visible.length && (
         <Text accessibilityLiveRegion="polite" style={s.text}>Совпадений нет. Выберите «Публичные», чтобы посмотреть другие мемориалы.</Text>
       )}

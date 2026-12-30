@@ -149,56 +149,17 @@ def animate_photo_task(self, media_id: int, image_url: str, script: str = None):
 
 @celery_app.task(name="create_memory_embedding", bind=True, max_retries=3)
 def create_memory_embedding_task(self, memory_id: int, memorial_id: int, text: str):
-    """
-    Фоновая задача для создания embedding воспоминания и сохранения в Pinecone.
-    """
-    import asyncio
-    from app.services.ai_tasks import get_embedding, upsert_memory_embedding
+    """Compatibility for old Redis producers. Never re-index their text snapshot."""
     from app.db import SessionLocal
     from app.models import Memory
-    
-    async def process():
-        db = SessionLocal()
-        try:
-            # Получаем полную информацию о воспоминании
-            memory = db.query(Memory).filter(Memory.id == memory_id).first()
-            if not memory:
-                return {"status": "error", "message": "Memory not found"}
-            
-            # Получение embedding
-            try:
-                embedding = await get_embedding(text)
-            except Exception as e:
-                return {"status": "error", "message": f"Failed to create embedding: {str(e)}"}
-            
-            # Сохранение в векторную БД (Qdrant или Pinecone)
-            try:
-                vector_id = await upsert_memory_embedding(
-                    memory_id=memory_id,
-                    memorial_id=memorial_id,
-                    text=text,
-                    embedding=embedding,
-                    title=memory.title
-                )
-            except Exception as e:
-                return {"status": "error", "message": f"Failed to save to vector DB: {str(e)}"}
-            
-            # Обновление записи в БД
-            memory.embedding_id = vector_id
-            db.commit()
-            
-            return {"status": "completed", "vector_id": vector_id}
-        
-        except Exception as e:
-            # Повтор при ошибке
-            raise self.retry(exc=e, countdown=60)
-        
-        finally:
-            db.close()
-    
-    return asyncio.run(process())
+    from app.services.memory_index import schedule
 
-
-# Для запуска worker'а:
-# celery -A app.workers.worker worker --loglevel=info
-
+    with SessionLocal() as db:
+        row = db.query(Memory).filter_by(
+            id=memory_id, memorial_id=memorial_id, status="approved",
+        ).with_for_update().first()
+        if not row:
+            return {"status": "skipped"}
+        job = row.embedding_job or schedule(row)
+        db.commit()
+        return {"status": "queued", "task_id": job}

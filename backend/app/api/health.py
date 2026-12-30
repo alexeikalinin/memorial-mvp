@@ -1,7 +1,7 @@
 """
 Health check endpoint.
 """
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 router = APIRouter()
 
@@ -16,7 +16,7 @@ async def health_check():
 
 
 @router.get("/ready/")
-def readiness():
+def readiness(request: Request):
     """Probe the application schema without exposing records or database errors."""
     from fastapi.responses import JSONResponse
     from sqlalchemy import select
@@ -25,6 +25,11 @@ def readiness():
     headers = {"Cache-Control": "no-store"}
     try:
         with SessionLocal() as db:
+            from app.models import Memory
+            task = getattr(request.app.state, "memory_index", None)
+            if task is not None and task.done():
+                return JSONResponse({"status": "unavailable"}, status_code=503, headers=headers)
+            db.execute(select(Memory.embedding_job).limit(1)).first()
             for model in (User, Memorial):
                 db.execute(select(model.id).limit(1)).first()
     except Exception:

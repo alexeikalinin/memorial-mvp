@@ -47,6 +47,7 @@ class User(Base):
     is_active = Column(Boolean, default=True)
     is_admin = Column(Boolean, default=False, nullable=False, server_default="false")
     is_demo = Column(Boolean, default=False, nullable=False, server_default="false")  # Demo/seed accounts bypass all billing limits
+    intro_seen = Column(Boolean, default=False, nullable=False, server_default="false")
     # Email verification
     email_verified = Column(Boolean, default=False, nullable=False, server_default="false")
     verification_token = Column(String(64), nullable=True, index=True)
@@ -151,7 +152,8 @@ class Memory(Base):
     memorial_id = Column(Integer, ForeignKey("memorials.id"), nullable=False, index=True)
     title = Column(String(255), nullable=True)
     content = Column(Text, nullable=False)  # Текст воспоминания
-    embedding_id = Column(String(255), nullable=True)  # ID вектора в Pinecone
+    embedding_id = Column(String(255), nullable=True)
+    embedding_job = Column(String(32), nullable=True)  # Pending revision, committed with the text
     source = Column(String(100), nullable=True)  # Источник: "user", "document", "transcription", "public"
     event_date = Column(DateTime(timezone=True), nullable=True)  # Дата события в воспоминании
     created_at = Column(DateTime(timezone=True), server_default=func.now())

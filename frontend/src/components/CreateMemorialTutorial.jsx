@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { authAPI } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import chapters from '../locales/cinema.json'
@@ -33,10 +34,18 @@ export default function CreateMemorialTutorial({ onClose, inForm = false, replay
   const playing = !paused && !holding && !hidden && loaded === step
   const shift = delta => setStep(i => Math.max(0, Math.min(last, i + delta)))
 
-  useEffect(() => {
-    if (!user?.id) return
-    try { sessionStorage.setItem(`album-guide:${user.id}`, '1') } catch { /* Optional. */ }
-  }, [user?.id])
+  const closing = useRef(false)
+  async function close() {
+    if (closing.current) return false
+    closing.current = true
+    if (user?.id && !user.intro_seen) {
+      try { sessionStorage.setItem(`album-guide:${user.id}`, '1') } catch { /* Optional. */ }
+      try { await authAPI.markIntroSeen() } catch { /* Keep the local dismissal when offline. */ }
+    }
+    if (!dialog.current) return false
+    onClose()
+    return true
+  }
 
   useEffect(() => {
     const node = dialog.current
@@ -81,9 +90,8 @@ export default function CreateMemorialTutorial({ onClose, inForm = false, replay
     if (step === last && elapsed.current >= duration) setStep(0)
     setPaused(value => !value)
   }
-  function finish() {
-    onClose()
-    if (!inForm) navigate('/memorials/new')
+  async function finish() {
+    if (await close() && !inForm) navigate('/memorials/new')
   }
   function cancelTouch() {
     hold.current = null
@@ -109,13 +117,13 @@ export default function CreateMemorialTutorial({ onClose, inForm = false, replay
   const label = step ? t('tutorial.step_label',{ n:step,total:last }) : (en ? 'Remember' : 'Вспоминай')
   const restart = step === last && paused && elapsed.current >= duration
   return <dialog ref={dialog} className="tutorial-card cinema" aria-labelledby="cinema-title"
-    onCancel={onClose} onKeyDown={e=>{
+    onCancel={event => { event.preventDefault(); close() }} onKeyDown={e=>{
       if (e.metaKey || e.altKey || e.ctrlKey) return
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault()
         shift(e.key === 'ArrowLeft' ? -1 : 1)
       }
-    }} onClick={e=>{if(e.target===dialog.current)onClose()}}>
+    }} onClick={e=>{if(e.target===dialog.current)close()}}>
     <div className="cinema-screen" style={{'--duration':duration+'ms','--motion':playing?'running':'paused'}}
       onPointerDown={press} onPointerUp={release} onPointerCancel={cancelTouch}
       onLostPointerCapture={cancelTouch} onContextMenu={e=>e.preventDefault()}>
@@ -132,7 +140,7 @@ export default function CreateMemorialTutorial({ onClose, inForm = false, replay
             aria-label={restart?(en?'Replay':'Сначала'):paused?(en?'Resume':'Продолжить'):(en?'Pause':'Пауза')}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d={paused?'M4 2v16l14-8z':'M4 2h4v16H4zm8 0h4v16h-4z'}/></svg>
           </button>
-          <button type="button" className="tutorial-skip" onClick={replay ? onClose : finish}>
+          <button type="button" className="tutorial-skip" onClick={replay ? close : finish}>
             {replay ? t('tutorial.close') : t('tutorial.skip')}
           </button>
         </div>

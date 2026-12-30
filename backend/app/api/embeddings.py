@@ -3,19 +3,14 @@ API endpoints для управления embeddings воспоминаний.
 """
 from fastapi import APIRouter, Depends, HTTPException, Header, status
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import Optional
 
 from app.config import settings
 from app.db import get_db
 from app.models import Memory, Memorial, UserRole
 from app.auth import get_current_user, require_memorial_access
-from app.services.ai_tasks import (
-    get_embedding,
-    upsert_memory_embedding,
-    delete_memory_embedding,
-)
-from app.workers.worker import create_memory_embedding_task
-from app.schemas import MemoryResponse
+from app.services.ai_tasks import delete_memory_embedding
+from app.services.memory_index import schedule
 
 router = APIRouter(prefix="/embeddings", tags=["embeddings"])
 
@@ -33,40 +28,18 @@ async def admin_rebuild_all_embeddings(
     _: None = Depends(_require_admin_key),
 ):
     """
-    Admin: пересоздать embeddings для ВСЕХ воспоминаний всех мемориалов.
+    Admin: поставить в очередь одобренные воспоминания действующих архивов.
     Защищён заголовком X-Admin-Key: <SECRET_KEY>.
     """
-    memories = db.query(Memory).all()
-    ok = 0
-    failed = 0
-    results = []
-
+    from app.models import User
+    memories = db.query(Memory).join(Memorial, Memory.memorial_id == Memorial.id).join(
+        User, Memorial.owner_id == User.id
+    ).filter(Memory.status == "approved", User.is_demo.is_(False)).all()
     for memory in memories:
-        try:
-            embedding = await get_embedding(memory.content)
-            embedding_id = await upsert_memory_embedding(
-                memory_id=memory.id,
-                memorial_id=memory.memorial_id,
-                embedding=embedding,
-                text=memory.content,
-            )
-            if embedding_id:
-                memory.embedding_id = embedding_id
-                ok += 1
-            else:
-                failed += 1
-                results.append({"memory_id": memory.id, "status": "upsert_none"})
-        except Exception as e:
-            failed += 1
-            results.append({"memory_id": memory.id, "status": "error", "detail": str(e)})
-
+        schedule(memory)
     db.commit()
-    return {
-        "total": len(memories),
-        "ok": ok,
-        "failed": failed,
-        "errors": results,
-    }
+    return {"status": "queued", "total": len(memories), "queued": len(memories),
+            "ok": 0, "failed": 0, "errors": []}
 
 
 @router.post("/memories/{memory_id}/recreate")
@@ -87,16 +60,13 @@ async def recreate_memory_embedding(
         )
     require_memorial_access(memory.memorial_id, user, db, min_role=UserRole.EDITOR)
     
-    # Запускаем задачу в фоне
-    task = create_memory_embedding_task.delay(
-        memory_id=memory_id,
-        memorial_id=memory.memorial_id,
-        text=memory.content
-    )
-    
+    if memory.status != "approved":
+        raise HTTPException(409, "Approve the memory before indexing it")
+    task_id = schedule(memory)
+    db.commit()
     return {
         "status": "queued",
-        "task_id": task.id,
+        "task_id": task_id,
         "message": "Embedding recreation task queued"
     }
 
@@ -118,17 +88,9 @@ async def recreate_all_memorial_embeddings(
         )
     require_memorial_access(memorial_id, user, db, min_role=UserRole.EDITOR)
     
-    memories = db.query(Memory).filter(Memory.memorial_id == memorial_id).all()
-    
-    task_ids = []
-    for memory in memories:
-        task = create_memory_embedding_task.delay(
-            memory_id=memory.id,
-            memorial_id=memorial_id,
-            text=memory.content
-        )
-        task_ids.append(task.id)
-    
+    memories = db.query(Memory).filter_by(memorial_id=memorial_id, status="approved").all()
+    task_ids = [schedule(memory) for memory in memories]
+    db.commit()
     return {
         "status": "queued",
         "memorial_id": memorial_id,
@@ -156,7 +118,7 @@ async def delete_memory_embedding_endpoint(
         )
     require_memorial_access(memory.memorial_id, user, db, min_role=UserRole.EDITOR)
     
-    if not memory.embedding_id:
+    if not memory.embedding_id and not memory.embedding_job:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Memory has no embedding"
@@ -167,6 +129,7 @@ async def delete_memory_embedding_endpoint(
     if success:
         # Очищаем embedding_id в БД
         memory.embedding_id = None
+        memory.embedding_job = None
         db.commit()
         
         return {
@@ -198,15 +161,16 @@ async def get_embeddings_status(
         )
     require_memorial_access(memorial_id, user, db, min_role=UserRole.EDITOR)
     
-    memories = db.query(Memory).filter(Memory.memorial_id == memorial_id).all()
+    memories = db.query(Memory).filter_by(memorial_id=memorial_id, status="approved").all()
     
     total = len(memories)
-    with_embeddings = sum(1 for m in memories if m.embedding_id)
+    with_embeddings = sum(1 for m in memories if m.embedding_id and not m.embedding_job)
     without_embeddings = total - with_embeddings
     
     return {
         "memorial_id": memorial_id,
         "total_memories": total,
+        "pending": sum(1 for m in memories if m.embedding_job),
         "with_embeddings": with_embeddings,
         "without_embeddings": without_embeddings,
         "coverage_percent": round((with_embeddings / total * 100) if total > 0 else 0, 2)

@@ -46,6 +46,7 @@ export interface User {
   username: string;
   full_name?: string | null;
   email_verified?: boolean;
+  intro_seen?: boolean;
   subscription_plan?: string;
   is_admin?: boolean;
   is_service_owner?: boolean;
@@ -485,6 +486,9 @@ export class MobileApi {
   }
   me() {
     return this.retryUnavailable(() => this.request<User>("/auth/me"));
+  }
+  markIntroSeen() {
+    return this.request<{ intro_seen: true }>("/auth/me/intro-seen", { method: "POST" });
   }
   private pendingAlbum?: { revision: number; key: string; promise: Promise<Memorial[]> };
 

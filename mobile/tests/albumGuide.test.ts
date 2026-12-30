@@ -1,7 +1,26 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import chapters from "../src/cinema.json";
-import { durationFor, guideGesture, lastChapter } from "../src/utils/albumGuide";
+import { canStartIntro, durationFor, guideGesture, introKey, lastChapter } from "../src/utils/albumGuide";
+
+test("the first film is for a plain home visit, including older accounts without a server flag", () => {
+  assert.equal(canStartIntro({}, {}), true);
+  assert.equal(canStartIntro({ intro_seen: false }, {}), true);
+  assert.equal(canStartIntro({ intro_seen: true }, {}), false);
+  for (const role of ["is_admin", "is_demo", "is_service_owner"]) {
+    assert.equal(canStartIntro({ [role]: true }, {}), false);
+  }
+  for (const params of [{ scope: "public" }, { album: "favorites" }, { invite: "link" }, { q: "name" }, { ref: "2" }]) {
+    assert.equal(canStartIntro({}, params), false);
+  }
+});
+
+test("the fallback does not suppress another account or the same ID on a different server", () => {
+  const base = "https://api.example/api/v1";
+  assert.match(introKey(base, 123), /^[a-zA-Z0-9._-]+$/);
+  assert.notEqual(introKey(base, 123), introKey(base, 456));
+  assert.notEqual(introKey(base, 123), introKey("http://127.0.0.1:8080/api/v1", 123));
+});
 
 test("an introduction and seven chapters have reading time proportional to their text", () => {
   assert.equal(lastChapter, 7);

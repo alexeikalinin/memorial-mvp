@@ -6,6 +6,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Icon from "@expo/vector-icons/MaterialCommunityIcons";
 import { serif } from "../theme";
+import { useSession } from "../auth/session";
+import { finishIntro } from "../auth/intro";
 import chapters from "../cinema.json";
 import { durationFor, guideGesture, lastChapter } from "../utils/albumGuide";
 
@@ -25,6 +27,15 @@ function gradient(stops: string): ViewStyle {
 type Props = { onClose: () => void; onCreate: () => void };
 
 export function FamilyCinema({ onClose, onCreate }: Props) {
+  const { api, user } = useSession();
+  const closing = useRef(false);
+  const finish = (create = false) => {
+    if (closing.current) return;
+    closing.current = true;
+    if (user) finishIntro(api, user);
+    onClose();
+    if (create) onCreate();
+  };
   // Capture the presenting window's safe area before entering the native modal.
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
@@ -52,12 +63,12 @@ export function FamilyCinema({ onClose, onCreate }: Props) {
   }, []);
 
   return (
-    <Modal visible presentationStyle="fullScreen" onRequestClose={onClose}>
+    <Modal visible presentationStyle="fullScreen" onRequestClose={() => finish()}>
       <View style={[styles.frame, {paddingLeft: insets.left, paddingRight: insets.right,
         paddingTop: insets.top, paddingBottom: insets.bottom}]}>
         <Chapter key={step} index={step} paused={paused !== false} reduced={reduced}
-          toggle={() => setPaused(p => !p)} go={setStep} onClose={onClose}
-          onCreate={() => { onClose(); onCreate(); }} />
+          toggle={() => setPaused(p => !p)} go={setStep} onClose={() => finish()}
+          onCreate={() => finish(true)} />
       </View>
     </Modal>
   );

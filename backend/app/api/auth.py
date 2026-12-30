@@ -96,6 +96,15 @@ def get_me(current_user: User = Depends(get_current_user)):
     return current_user
 
 
+@router.post("/me/intro-seen")
+def complete_intro(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Remember an explicit skip or finish across devices."""
+    if not current_user.intro_seen:
+        current_user.intro_seen = True
+        db.commit()
+    return {"intro_seen": True}
+
+
 # ── Google OAuth ──────────────────────────────────────────────────────────────
 
 @router.get("/google")

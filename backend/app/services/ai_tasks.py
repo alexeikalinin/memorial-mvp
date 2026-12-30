@@ -1,6 +1,8 @@
 """
 Сервисы для работы с AI-задачами: D-ID/HeyGen, OpenAI, ElevenLabs, Qdrant/Pinecone.
 """
+import hashlib
+import uuid
 import httpx
 import re
 from pathlib import Path
@@ -523,29 +525,12 @@ async def animate_photo(
     """
     if settings.USE_HEYGEN:
         result = await animate_photo_heygen(image_url, script, voice_id)
-        # HeyGen может вернуть video_id в разных местах
-        # Проверяем все возможные варианты структуры ответа
-        # Пытаемся извлечь video_id из разных мест ответа
-        video_id = (
-            result.get("data", {}).get("video_id") or 
-            result.get("data", {}).get("id") or
-            result.get("video_id") or 
-            result.get("id") or
-            result.get("data", {}).get("video", {}).get("id") or
-            result.get("data", {}).get("video_id") or
-            result.get("video", {}).get("id") if isinstance(result.get("video"), dict) else None
-        )
-        
+        data = result.get("data") or {}
+        video_id = (data.get("video_id") or data.get("id") or result.get("video_id")
+                    or result.get("id") or (data.get("video") or {}).get("id")
+                    or (result.get("video") or {}).get("id"))
         if not video_id:
-            # Логируем полный ответ для отладки
-            print(f"❌ ERROR: Could not extract video_id from HeyGen response!")
-            print(f"   Full response: {result}")
-            print(f"   Response keys: {list(result.keys()) if isinstance(result, dict) else 'Not a dict'}")
-            if isinstance(result, dict) and "data" in result:
-                print(f"   Data keys: {list(result['data'].keys()) if isinstance(result['data'], dict) else 'Not a dict'}")
-            raise ValueError(f"HeyGen API did not return video_id. Response: {result}")
-        
-        print(f"✅ HeyGen video_id extracted: {video_id}")
+            raise ValueError("HeyGen did not return a video ID")
         return {
             "provider": "heygen",
             "task_id": video_id,
@@ -1518,6 +1503,20 @@ async def generate_speech(
 
 # ========== Vector Database (Pinecone / Qdrant) ==========
 
+_local_vectors = None
+
+
+def close_local_vectors():
+    global _local_vectors
+    if _local_vectors is not None:
+        _local_vectors.close()
+        _local_vectors = None
+
+
+def memory_vector_id(memory_id, memorial_id):
+    return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"memory_{memorial_id}_{memory_id}"))
+
+
 def get_vector_db_client():
     """
     Получить клиент векторной БД (Pinecone или Qdrant).
@@ -1529,6 +1528,9 @@ def get_vector_db_client():
         # Инициализация Qdrant клиента
         if settings.QDRANT_LOCAL_PATH:
             # Локальный файловый режим (без сервера, без Docker)
+            global _local_vectors
+            if _local_vectors is not None:
+                return _local_vectors
             client = QdrantClient(path=settings.QDRANT_LOCAL_PATH)
         elif settings.QDRANT_API_KEY:
             # Qdrant Cloud
@@ -1554,8 +1556,10 @@ def get_vector_db_client():
                     )
                 )
         except Exception as e:
-            print(f"Warning: Could not create Qdrant collection: {e}")
-        
+            client.close()
+            raise RuntimeError("Could not initialise Qdrant collection") from e
+        if settings.QDRANT_LOCAL_PATH:
+            _local_vectors = client
         return client
     
     else:  # Pinecone
@@ -1586,14 +1590,8 @@ async def upsert_memory_embedding(
     Returns:
         ID вектора
     """
-    # Qdrant требует числовой ID (uint64) или UUID
-    # Используем UUID для уникальности и совместимости
-    import uuid
-    id_string = f"memory_{memorial_id}_{memory_id}"
-    # Создаем детерминированный UUID из строки
-    vector_id_uuid = uuid.uuid5(uuid.NAMESPACE_DNS, id_string)
-    vector_id = str(vector_id_uuid)
-    
+    vector_id = memory_vector_id(memory_id, memorial_id)
+
     if settings.VECTOR_DB_PROVIDER == "qdrant":
         try:
             from qdrant_client.models import PointStruct
@@ -1611,6 +1609,7 @@ async def upsert_memory_embedding(
                     payload={
                         "memory_id": memory_id,
                         "memorial_id": memorial_id,
+                        "content_sha256": hashlib.sha256(text.encode()).hexdigest(),
                         "text": text[:1000],  # Первые 1000 символов для метаданных
                         "title": title or ""
                     }
@@ -1991,12 +1990,8 @@ async def delete_memory_embedding(memory_id: int, memorial_id: int) -> bool:
         True если успешно
     """
     try:
-        # Используем тот же алгоритм для генерации ID
-        import uuid
-        id_string = f"memory_{memorial_id}_{memory_id}"
-        vector_id_uuid = uuid.uuid5(uuid.NAMESPACE_DNS, id_string)
-        vector_id = str(vector_id_uuid)
-        
+        vector_id = memory_vector_id(memory_id, memorial_id)
+
         if settings.VECTOR_DB_PROVIDER == "qdrant":
             client = get_vector_db_client()
             client.delete(

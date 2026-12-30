@@ -41,7 +41,9 @@ export async function loginUser(page, email, password) {
  * Создаёт мемориал через UI и возвращает его ID из URL.
  */
 export async function createMemorial(page, name = "E2E Test Memorial") {
-  await page.goto("/memorials/new");
+  if (new URL(page.url()).pathname !== "/memorials/new")
+    await page.goto("/memorials/new");
+  await page.locator(".memorial-form").waitFor({ state: "visible" });
   await page.fill('[name="surname"]', (name).split(" ")[0]);
     await page.fill('[name="given_name"]', (name).split(" ").slice(1).join(" "));
     await page.check('[name="no_patronymic"]');

@@ -30,6 +30,19 @@ const json = (value: unknown, status = 200) =>
     headers: { "Content-Type": "application/json" },
   });
 
+test("a completed introduction is saved on the signed-in account without sending any user data", async () => {
+  const { api } = harness((url, init) => {
+    if (url.endsWith("/auth/login")) return json({ access_token: "mock", user: { id: 1, intro_seen: false } });
+    assert.equal(url, "https://api.example/api/v1/auth/me/intro-seen");
+    assert.equal(init.method, "POST");
+    assert.equal(init.body, undefined);
+    assert.equal(new Headers(init.headers).get("Authorization"), "Bearer mock");
+    return json({ intro_seen: true });
+  });
+  assert.equal((await api.login("test@example.com", "synthetic")).intro_seen, false);
+  assert.deepEqual(await api.markIntroSeen(), { intro_seen: true });
+});
+
 test("chat preferences are personal, scoped to one memorial and cleared in neutral mode", async () => {
   const updates: unknown[] = [];
   const { api } = harness((url, init) => {

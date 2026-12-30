@@ -79,9 +79,14 @@ def _add_missing_columns():
             if column not in sign_columns:
                 with engine.begin() as conn:
                     conn.execute(text(f"ALTER TABLE memorial_signs ADD COLUMN {column} VARCHAR({size})"))
+    if insp.has_table("memories") and "embedding_job" not in {c["name"] for c in insp.get_columns("memories")}:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE memories ADD COLUMN embedding_job VARCHAR(32)"))
     if insp.has_table("users"):
         ucols = {c["name"] for c in insp.get_columns("users")}
         user_alters = []
+        if "intro_seen" not in ucols:
+            user_alters.append("ALTER TABLE users ADD COLUMN intro_seen BOOLEAN NOT NULL DEFAULT false")
         if "google_id" not in ucols:
             user_alters.append("ALTER TABLE users ADD COLUMN google_id VARCHAR(255)")
         if "avatar_url" not in ucols:
@@ -243,52 +248,20 @@ app.include_router(billing_router.router, prefix=settings.API_V1_PREFIX)
 
 
 @app.on_event("startup")
-async def _auto_rebuild_embeddings_if_empty():
-    """При старте: если Qdrant-коллекция пустая — перестраиваем embeddings в фоне."""
+async def start_memory_index():
     import asyncio
-    from app.services.ai_tasks import get_vector_db_client, get_embedding, upsert_memory_embedding
+    from app.services.memory_index import worker
+    app.state.memory_index = asyncio.create_task(worker()) if settings.OPENAI_API_KEY else None
 
-    if not settings.OPENAI_API_KEY:
-        return
 
-    async def _rebuild():
-        try:
-            client = get_vector_db_client()
-            info = client.get_collection(settings.QDRANT_COLLECTION_NAME)
-            if info.points_count > 0:
-                print(f"Qdrant: {info.points_count} vectors already present, skipping auto-rebuild.")
-                return
-        except Exception:
-            pass  # коллекция не существует — создастся при первом upsert
-
-        print("Qdrant: collection empty, starting background embedding rebuild...")
-        db = SessionLocal()
-        try:
-            from app.models import Memory
-            memories = db.query(Memory).all()
-            ok = 0
-            for memory in memories:
-                try:
-                    embedding = await get_embedding(memory.content)
-                    eid = await upsert_memory_embedding(
-                        memory_id=memory.id,
-                        memorial_id=memory.memorial_id,
-                        embedding=embedding,
-                        text=memory.content,
-                    )
-                    if eid:
-                        memory.embedding_id = eid
-                        ok += 1
-                except Exception as e:
-                    print(f"  embedding error memory_id={memory.id}: {e}")
-            db.commit()
-            print(f"Qdrant auto-rebuild done: {ok}/{len(memories)} embeddings created.")
-        except Exception as e:
-            print(f"Qdrant auto-rebuild failed: {e}")
-        finally:
-            db.close()
-
-    asyncio.create_task(_rebuild())
+@app.on_event("shutdown")
+async def stop_memory_index():
+    import asyncio
+    from app.services.ai_tasks import close_local_vectors
+    if app.state.memory_index:
+        app.state.memory_index.cancel()
+        await asyncio.gather(app.state.memory_index, return_exceptions=True)
+    close_local_vectors()
 
 
 @app.get("/")

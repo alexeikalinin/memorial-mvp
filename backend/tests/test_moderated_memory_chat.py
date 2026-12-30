@@ -17,7 +17,6 @@ def test_guest_fishing_memory_reaches_chat_after_approval(
     import openai
     import app.api.ai as api
     import app.services.ai_tasks as tasks
-    from app.workers.worker import create_memory_embedding_task
 
     monkeypatch.setattr('app.auth._get_dev_user', lambda db: None)
     monkeypatch.setattr(settings, 'OPENAI_API_KEY', 'offline-test')
@@ -64,15 +63,14 @@ def test_guest_fishing_memory_reaches_chat_after_approval(
     assert before.status_code == 200
     assert not before.json()['sources']
     assert all(c['memory_id'] != memory_id for c in contexts[-1])
-    enqueue = Mock(side_effect=RuntimeError('broker unavailable'))
-    monkeypatch.setattr(create_memory_embedding_task, 'delay', enqueue)
     approved = client.post(f'/api/v1/memorials/{mid}/memories/{memory_id}/approve')
     assert approved.status_code == 200 and approved.json()['status'] == 'approved'
-    enqueue.assert_called_once()
+    job = db_session.get(Memory, memory_id).embedding_job
+    assert job
     assert client.get(f'/api/v1/memorials/{mid}/memories/pending').json() == []
     assert memory_id in [m['id'] for m in client.get(f'/api/v1/memorials/{mid}/memories').json()]
     assert client.post(f'/api/v1/memorials/{mid}/memories/{memory_id}/approve').status_code == 200
-    enqueue.assert_called_once()
+    assert db_session.get(Memory, memory_id).embedding_job == job
     after = client.post('/api/v1/ai/avatar/chat', json=payload)
     assert after.status_code == 200, after.text
     assert 'Нарочь' in after.json()['answer']

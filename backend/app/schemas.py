@@ -67,6 +67,7 @@ class UserCreate(UserBase):
 class UserResponse(UserBase):
     id: int
     is_active: bool
+    intro_seen: bool = False
     is_service_owner: bool = False
     is_admin: bool = False
     is_demo: bool = False
@@ -254,6 +255,13 @@ class MemoryBase(BaseModel):
 
 
 class MemoryCreate(MemoryBase):
+    @field_validator("content")
+    @classmethod
+    def nonempty_content(cls, value):
+        if not value.strip():
+            raise ValueError("Memory content must not be empty")
+        return value
+
     draft_revision: Optional[str] = Field(None, min_length=32, max_length=32)
     contributor_name: Optional[str] = Field(None, min_length=1, max_length=100)
 

@@ -55,7 +55,7 @@ def collect_tasks(db, mids, cache_ids, memories):
             jobs.add(("prefix", f"memorials/{mid}/"))
             jobs.add(("prefix", f"audio/chat_{mid}_"))
     for story in memories:
-        if story.embedding_id:
+        if story.embedding_id or story.embedding_job:
             jobs.add(("vector", story.id, story.memorial_id))
     for voice in db.query(m.MemorialVoice).filter(m.MemorialVoice.memorial_id.in_(mids)):
         if voice.voice_id and not db.query(m.Memorial.id).filter(
