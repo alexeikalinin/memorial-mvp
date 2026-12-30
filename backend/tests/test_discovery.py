@@ -29,7 +29,7 @@ def test_match_and_visibility(pair):
     v("POST", f"memorials/{mid}/access/request", {"requested_role":"viewer"}, 404)
     for mode in ("public", "search", "code", "private"):
         o("PUT", path, dict(mode=mode, town="Орёл"))
-        visible = mode in ("public", "search")
+        visible = mode == "public"
         assert bool(v("GET", "kin/search?q=Соколова")) == visible
         assert bool(v("GET", "family/search?q=Соколова")) == (mode == "public")
         results = v("POST", "kin/matches", dict(data, name="СОКОЛОВА  Анна", birth_city="орел"))
@@ -44,7 +44,7 @@ def test_match_and_visibility(pair):
 
 def test_years_and_consent(pair):
     v, o, mid, data = pair
-    o("PUT", f"kin/{mid}/settings", dict(mode="search",town="Орёл"))
+    o("PUT", f"kin/{mid}/settings", dict(mode="public",town="Орёл"))
     path="kin/search?q=анна&town=орел"
     for kind, year in (("birth",1945),("death",2021)):
         for delta in (-6,-5,0,5,6):
@@ -58,6 +58,7 @@ def test_years_and_consent(pair):
     v("POST","kin/requests",body,422)
     rid = v("POST","kin/requests",dict(body,message="Наши родители были родными"),201)["id"]
     o("POST",f"kin/requests/{rid}/respond",dict(link=True))
+    o("PUT", f"kin/{mid}/settings", dict(mode="private"))
     v("GET",f"memorials/{mid}",status=403)
 
 
@@ -67,7 +68,7 @@ def test_moderation(pair, monkeypatch):
     stories=f"memorials/{mid}/memories"
     story=dict(content="История школьного друга")
     v("POST",path,story,404)
-    o("PUT", f"kin/{mid}/settings", dict(mode="search",town="Орёл"))
+    o("PUT", f"kin/{mid}/settings", dict(mode="public",town="Орёл"))
     v("POST",path,dict(content=" "),422)
     v("POST",path,story,201)
     v("POST",path,story,409)
@@ -81,7 +82,9 @@ def test_moderation(pair, monkeypatch):
     monkeypatch.setattr(create_memory_embedding_task,"delay",lambda **kw: None)
     o("POST",action)
     assert o("GET",stories)[0]["content"] == story["content"]
+    o("PUT", f"kin/{mid}/settings", dict(mode="private"))
     v("GET",f"memorials/{mid}",status=403)
+    o("PUT", f"kin/{mid}/settings", dict(mode="public"))
     v("POST",path,dict(content="Вторая история"),201)
     other, = o("GET",stories+"/pending")
     o("POST",stories+f"/{other['id']}/reject",status=204)

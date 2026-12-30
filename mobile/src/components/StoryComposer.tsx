@@ -72,6 +72,7 @@ export function StoryComposer({
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
   // An in-flight draft save must not dismiss a failed transcription.
+  const [confirmVoice, setConfirmVoice] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [speechError, setSpeechError] = useState("");
   const fileName = useRef("");
@@ -385,19 +386,30 @@ export function StoryComposer({
       <Text style={s.small} accessibilityLiveRegion="polite">
         {notice}
       </Text>
-      {!story.audio ? (
-        <>
-          <Text style={s.small}>После остановки запись автоматически отправится на расшифровку в OpenAI. Текст можно будет исправить до сохранения.</Text>
-          <Button
-            label={
-              capturing
-                ? `Остановить · ${Math.floor(status.durationMillis / 1000)} сек`
-                : "Записать голосом"
-            }
-            disabled={busy}
-            onPress={() => void run(toggle)}
-          />
-        </>
+      {capturing ? (
+        <Button
+          label={`Остановить · ${Math.floor(status.durationMillis / 1000)} сек`}
+          disabled={busy}
+          onPress={() => void run(toggle)}
+        />
+      ) : !story.audio ? (
+        confirmVoice ? (
+          <>
+            <Text style={s.small} accessibilityLiveRegion="polite">
+              После остановки запись автоматически отправится на расшифровку в OpenAI.
+              Текст можно будет исправить до сохранения.
+            </Text>
+            <Button label="Начать запись" disabled={busy} onPress={() => {
+              setConfirmVoice(false);
+              void run(toggle);
+            }}/>
+            <Button label="Оставить только текст" secondary disabled={busy}
+              onPress={() => setConfirmVoice(false)}/>
+          </>
+        ) : (
+          <Button label="Записать голосом" secondary disabled={busy}
+            onPress={() => setConfirmVoice(true)}/>
+        )
       ) : (
         <>
           <AudioPlayer

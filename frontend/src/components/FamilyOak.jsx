@@ -33,10 +33,14 @@ function Portrait({ person }) {
 }
 
 function Person({ person, active, onClick, label }) {
+  // Keep the full label in the accessible name, list and person details.
+  const fullName = memorialName(person)
+  const displayName = active === undefined ? fullName :
+    fullName.replace(/^(\S+\s+\S+\s+)([А-ЯЁ])[а-яё]{8,}(?:вич|вна|ична)(?=\s|$)/u, '$1$2.')
   return <button type="button" className="oak-person" data-deceased={person.death_year ? "true" : undefined} onClick={onClick} aria-pressed={active}
     title={[memorialName(person), label].filter(Boolean).join(' · ')} aria-label={[memorialName(person), lifeYears(person), label].filter(Boolean).join(', ')}>
     <Portrait person={person} />
-    <b>{memorialName(person)}{person.is_card && <span className="oak-card-mark" aria-hidden="true"> ◇</span>}</b>
+    <b>{displayName}{person.is_card && <span className="oak-card-mark" aria-hidden="true"> ◇</span>}</b>
     {active === undefined
       ? <small>{[label, lifeYears(person)].filter(Boolean).join(' · ')}</small>
       : <><small>{lifeYears(person)}</small><span className="oak-kinship">{label}</span></>}
@@ -347,7 +351,7 @@ export default function FamilyOak({ graph, onExpand, onPath, onRefresh, onConver
   return <section className="oak">
     {!editing && (failed || graph.nodes.some(n => n.has_more)) && <div className="oak-hint" role="status">{failed
       ? t('Ветвь не загрузилась. Нажмите ↻ для повтора.', 'Could not load branch. Press ↻ to retry.')
-      : list ? t('Откройте карточку, чтобы загрузить родных.', 'Open a card to load relatives.') : t('Кнопка «+» под карточкой загружает следующую ветвь семьи.', 'Use + below a card to load the next branch.')}</div>}
+      : list ? t('Откройте карточку, чтобы загрузить родных.', 'Open a card to load relatives.') : t('Есть ещё ветви. «Раскрыть все» показывает загруженные. Нажмите «+» под карточкой, чтобы загрузить следующую ветвь.', 'Expand all shows loaded branches. Use + below a card to load more relatives.')}</div>}
     {!editing && <div className="oak-bar">
       <div className="oak-search" ref={search}>
         <input type="search" maxLength={255} value={query} onChange={e => setQuery(e.target.value)}

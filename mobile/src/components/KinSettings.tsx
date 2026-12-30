@@ -1,3 +1,4 @@
+import {changedPrivacy, modes, visibilityOf, withVisibility, type Visibility} from "../utils/visibility";
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import type { MobileApi, Memorial } from "../api/client";
@@ -11,20 +12,12 @@ const fields = [
   ["allow_signs","Знаки памяти","Разрешить оставлять цветы и свечи."],
   ["allow_chat","Диалог с мемориалом","Отключение остановит диалог для всех, включая вас."],
   ["allow_family_context","Семейные воспоминания в диалоге","В вашем диалоге можно будет использовать воспоминания с семейных страниц, которыми вы владеете."],
-  ["allow_access", "Принимать запросы на просмотр", "Решение по каждому запросу принимаете вы."],
+  ["allow_access", "Разрешить запросы по ссылке", "По ссылке или номеру можно попросить доступ. Решение принимаете вы."],
   ["allow_family", "Принимать запросы на родство", "Связь в дереве не открывает закрытые материалы."],
   ["allow_memories", "Принимать воспоминания", "Предложенные истории появятся после вашей проверки."],
 ] as const;
 
-const modes=[
-  ["public","Публичный в поиске","Мемориал можно найти по имени и открыть без приглашения."],
-  ["link","По ссылке","Открывается без приглашения по ссылке или QR-коду. В поиске не появится."],
-  ["listed","Закрытый в поиске","В поиске доступны ФИО, годы и город. Материалы откроются после одобрения."],
-  ["private","Только приглашённые","Страница скрыта из поиска. Доступ выдаёте вы."],
-] as const;
-type Mode=typeof modes[number][0];
-function modeFor(p:Privacy):Mode {return p.is_public?p.listed?"public":"link":p.listed?"listed":"private"}
-export function KinVisibility({api,page}: { api: MobileApi; page: KinPerson }) {
+export function KinVisibility({api,page,dialog=false,onSaved}: { api: MobileApi; page: KinPerson; dialog?:boolean; onSaved?:(p:Privacy)=>void }) {
   const [preview,setPreview]=useState<Memorial|null>(),[loading,setLoading]=useState(false);
   const [saved,setSaved] = useState<Privacy>();
   const [draft,setDraft] = useState<Privacy>();
@@ -44,10 +37,14 @@ export function KinVisibility({api,page}: { api: MobileApi; page: KinPerson }) {
     setPreview(undefined);setNotice(false); setError(""); setDraft(value);
   }
   async function save() {
-    if(!draft||busy)return;
+    if(!draft||!saved||busy)return;
     setBusy(true); setError("");
     try {
-      show(await api.privacy(page.id,{...draft,town:draft.town.trim()}));
+      const latest=await api.privacy(page.id);
+      const next=changedPrivacy(saved,{...draft,town:draft.town.trim()},latest);
+      const row=await api.privacy(page.id,next);
+      show(row);
+      onSaved?.(row);
       setNotice(true);
     }catch(e){setError(message(e));}
     finally{setBusy(false);}
@@ -56,25 +53,25 @@ export function KinVisibility({api,page}: { api: MobileApi; page: KinPerson }) {
     <ErrorText error={error}/>
     <Button label="Повторить" onPress={()=>{setError("");retry(v=>v+1);}}/>
   </> : <ActivityIndicator color={colors.primary}/>;
-  const mode=modeFor(draft);
+  const mode=visibilityOf(draft);
   const dirty=saved.is_public!==draft.is_public||saved.listed!==draft.listed||fields.some(([key])=>saved[key]!==draft[key])||saved.town!==draft.town.trim();
   return <>
-    <Text style={s.h2}>{page.name}</Text>
-    <Choices<Mode> label="Кто увидит мемориал" disabled={busy||loading} value={mode} options={modes.map(([key,label])=>[key,label])}
-       onSelect={v=>change({...draft,is_public:v==="public"||v==="link",listed:v==="public"||v==="listed",
-         allow_access:v==="listed",allow_memories:v!=="private"&&draft.allow_memories,allow_family:v!=="private"&&draft.allow_family})}/>
+    {!dialog&&<>
+    <Choices<Visibility> label="Кто увидит мемориал" disabled={busy||loading} value={mode} options={modes.map(([key,label])=>[key,label])}
+       onSelect={v=>change(withVisibility(v==="private"&&draft.is_public?{...draft,allow_access:false}:draft,v))}/>
     <Text style={s.text}>{modes.find(m=>m[0]===mode)?.[2]}</Text>
-    <Text style={s.small}>Уже выданные права меняются в управлении доступом.</Text>
-    {draft.listed&&<Field label="Город рождения" maxLength={100} value={draft.town} editable={!busy&&!loading}
+    <Text style={s.small}>Уже выданные права и отправленные заявки сохранятся. Старый семейный код перестанет действовать.</Text>
+    {mode==="public"&&<Field label="Город рождения" maxLength={100} value={draft.town} editable={!busy&&!loading}
         onChangeText={town=>change({...draft,town})}/>}
+    </>}
     {fields.map(([key,label,hint])=>{
-      if(mode==="private"&&["allow_access","allow_family","allow_memories"].includes(key)&&!draft[key])return null;
+      if(dialog !== (key==="allow_chat"||key==="allow_family_context"))return null;
       if((key==="allow_signs"||key==="allow_chat"||key==="allow_family_context")&&draft[key]===undefined)return null;
-      return <View style={s.card} key={key}>
-      <CheckOption label={label} checked={!!draft[key]} disabled={busy||loading} onChange={v=>change({...draft,[key]:v})}/>
+      return <View key={key}>
+      <CheckOption label={label} checked={!!draft[key]} disabled={busy||loading||(key==="allow_family_context"&&draft.allow_chat===false)} onChange={v=>change({...draft,[key]:v})}/>
       <Text style={s.small}>{hint}</Text>
     </View>})}
-    {!dirty&&<>
+    {!dialog&&!dirty&&<>
       <Button secondary label={preview!==undefined?"Закрыть предпросмотр":"Посмотреть как посетитель"} busy={loading} onPress={()=>void (async()=>{
         if(preview!==undefined){setPreview(undefined);return}
         if(!saved.is_public){setPreview(null);return}

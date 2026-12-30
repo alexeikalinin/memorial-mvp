@@ -1,3 +1,4 @@
+import {websiteBase} from "../navigation/links";
 import type { CenterItem, Privacy, KinSettings, KinProposal, KinResult, KinRequest, KinRole, KinRelation } from "../utils/kin";
 import { portraits } from "./portraitCache";
 import { appendUpload } from "./upload";
@@ -121,6 +122,7 @@ export interface Memorial extends PersonalDetails {
   cover_photo_id?: number | null;
   cover_photo_url?: string | null;
   is_public: boolean;
+  allow_access?: boolean;
   allow_memories?: boolean;
   current_user_role?: Role | null;
   media?: Media[];
@@ -578,6 +580,9 @@ export class MobileApi {
       body: JSON.stringify(data),
     });
   }
+  deleteMemorial(id:number) {
+    return this.request<void>(`/memorials/${id}`, {method:"DELETE"});
+  }
   listMemories(id: number) {
     return this.request<Memory[]>(`/memorials/${id}/memories`);
   }
@@ -685,14 +690,14 @@ export class MobileApi {
   }
   privacy(id: number, changes?: Privacy) {
     return this.request<Privacy>(`/kin/${id}/privacy`, changes ?
-      {method: "PUT", body: JSON.stringify(changes)} : {});
+      {method: "PUT", body: JSON.stringify({...changes, listed:!!changes.is_public && changes.listed})} : {});
   }
   pageOptions(id:number) {
     return this.request<Pick<Privacy,"allow_access"|"allow_memories"|"allow_family"|"allow_signs"|"allow_chat">>(`/kin/${id}/options`);
   }
-  askToRead(id:number, note:string) {
+  askToRead(id:number, note:string, role:"viewer"|"editor"="viewer") {
     return this.request<AccessRequest>(`/memorials/${id}/access/request`, {
-      method:"POST",body:JSON.stringify({requested_role:"viewer",message:note}),
+      method:"POST",body:JSON.stringify({requested_role:role,message:note}),
     });
   }
   sharePage(id: number) {
@@ -707,7 +712,7 @@ export class MobileApi {
   }
   kinSearch(q: string, filters: {
     birth_year?: string; death_year?: string; town?: string;
-    birth_approx?: boolean; death_approx?: boolean;
+    birth_approx?: boolean; death_approx?: boolean; public_only?: boolean;
   } = {}) {
     const query = new URLSearchParams({q: q.trim()});
     for (const key of ["birth", "death"] as const) {
@@ -717,6 +722,7 @@ export class MobileApi {
         if (filters[`${key}_approx`]) query.set(`${key}_approx`, "true");
       }
     }
+    if (filters.public_only) query.set("public_only", "true");
     if (filters.town?.trim()) query.set("town", filters.town.trim());
     return this.request<KinResult[]>("/kin/search?" + query.toString());
   }
@@ -917,9 +923,7 @@ export class MobileApi {
     return this.websiteUrl(`/m/${id}`);
   }
   websiteUrl(path = "") {
-    let base = (process.env.EXPO_PUBLIC_WEB_URL || "https://vspomin.ai/app").replace(/\/$/, "");
-    if (base === "https://vspomin.ai" || base === "https://www.vspomin.ai") base += "/app";
-    return `${base}${path}`;
+    return websiteBase() + path;
   }
   replySource(url: string) {
     const uri = this.resolveMediaUrl(url);

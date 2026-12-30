@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { router, useFocusEffect } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import type { Memorial, MobileApi, RelativeProfile } from "../api/client";
 import { colors, styles as s } from "../theme";
 import { CardForm, ConvertCard, FamilySearch } from "./FamilyCards";
@@ -138,7 +138,7 @@ export function Relatives({ api, rootId, person, onOpen, onBranch, onRetry, onCo
           <Text style={[s.text, styles.modeLabel, listing === list && styles.activeText]}>{list ? "Список" : "Семейное дерево"}</Text>
         </Pressable>
       ))}
-      {node?.can_add_card !== undefined && <Pressable accessibilityRole="button" accessibilityLabel="Поиск по дереву"
+      {node?.can_add_card !== undefined && <Pressable accessibilityRole="button" accessibilityLabel="Найти в этом дереве"
         accessibilityState={{ expanded: search }} style={styles.help} onPress={() => setSearch(value => !value)}>
         <MaterialCommunityIcons name={search ? "close" : "magnify"} color={colors.primary} size={24} />
       </Pressable>}
@@ -176,7 +176,6 @@ export function Relatives({ api, rootId, person, onOpen, onBranch, onRetry, onCo
       {node && !node.restricted && focus > 0 && focus !== rootId &&
         <Button secondary label="Открыть страницу" onPress={() => onOpen(focus)} />}
       {node?.can_add_card && <>
-        {focus>0&&<Button secondary label="Найти мемориал" onPress={()=>router.push(`/kin?source=${focus}`)}/>}
         <Text style={s.text}>Карточку видите только вы. Она бесплатна и не занимает место для мемориала.</Text>
         <Button label="Добавить родственника" onPress={() => setForm("create")} />
       </>}

@@ -39,7 +39,7 @@ function ContributePage() {
       .then(res => setInfo(res.data))
       .catch(err => setError(err.response?.data?.detail || t('contribute.invalid_link')))
       .finally(() => setLoading(false))
-  }, [token])
+  }, [token, t])
 
   const startRecording = async () => {
     try {

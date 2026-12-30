@@ -124,15 +124,15 @@ def permissions(db, page):
     discoverable = listed or mode == "code"
     extra = hub.profile(db,page.id)
     return dict(**{k:extra.get(k,v) for k,v in hub.SWITCHES.items()},is_public=page.is_public, town=row.town if row else "",
-                listed=bool(page.death_date and (pref.listed if pref else listed)),
+                listed=bool(page.is_public and page.death_date and (not pref or pref.listed)),
                 allow_access=pref.allow_access if pref else bool(discoverable or not row),
                 allow_family=pref.allow_family if pref else bool(discoverable),
                 allow_memories=pref.allow_memories if pref else bool(listed))
 
 
 def listing_filter():
-    return or_(Privacy.listed.is_(True), Privacy.mid.is_(None) &
-               or_(Memorial.is_public.is_(True), Directory.mode == "search"))
+    # Legacy clients could leave a listing flag behind on a closed page.
+    return Memorial.is_public.is_(True) & or_(Privacy.listed.is_(True), Privacy.mid.is_(None))
 
 
 @router.get("/{mid}/privacy")
@@ -143,6 +143,7 @@ def read_privacy(mid: int, user=Depends(get_current_user), db: Session = Depends
 @router.put("/{mid}/privacy")
 def save_privacy(mid: int, data: PrivacyInput, user=Depends(get_current_user), db: Session = Depends(get_db)):
     page = owner_page(db, mid, user)
+    data.listed = data.listed and data.is_public
     if data.listed and not page.death_date:
         raise HTTPException(422, "Для поиска по имени укажите дату ухода")
     row = db.get(Directory, mid)
@@ -162,7 +163,7 @@ def save_privacy(mid: int, data: PrivacyInput, user=Depends(get_current_user), d
     row.owner = page.owner_id
     if "town" in data.model_fields_set or row.town is None:
         row.town = " ".join(data.town.split())
-    row.mode = "public" if data.is_public else "search" if data.listed else "private"
+    row.mode = "public" if data.is_public else "private"
     row.code = None
     db.flush()
     result = permissions(db, page)
@@ -195,10 +196,13 @@ def shared_link(mid: int, user=Depends(get_optional_user), db: Session = Depends
 @router.get("/center")
 def center(user=Depends(get_current_user), db: Session = Depends(get_db)):
     from app.models import AccessRequest, AccessRequestStatus, OwnershipTransfer
+    from app.services.account_erasure import StoryAuthor
     uid = user.id
     result = []
     def add(kind, row, page, detail, incoming=True, **extra):
-        result.append(dict(kind=kind, id=row.id, mid=page.id, title=page.name,
+        # A receipt is not a grant. A requester may know only a link or ID.
+        title = page.name if incoming or page.is_public or page.owner_id == uid else f"Мемориал №{page.id}"
+        result.append(dict(kind=kind, id=row.id, mid=page.id, title=title,
                            detail=detail, incoming=incoming, created=row.created_at, revision=str(row.created_at), **extra))
 
     for r in inbox(user, db):
@@ -208,30 +212,34 @@ def center(user=Depends(get_current_user), db: Session = Depends(get_db)):
                                incoming=r["incoming"], role=r["role"], relationship=r["relationship_type"]))
     for r, page, author in db.query(AccessRequest, Memorial, User).join(
             Memorial, AccessRequest.memorial_id == Memorial.id).join(User, AccessRequest.user_id == User.id).filter(
-            AccessRequest.status == AccessRequestStatus.PENDING, Memorial.owner_id == uid):
+            AccessRequest.status == AccessRequestStatus.PENDING, or_(Memorial.owner_id == uid, AccessRequest.user_id == uid)):
         add("access", r, page, " · ".join(filter(None,[author.full_name or author.username,r.message])),
-            role=r.requested_role.value)
+            incoming=page.owner_id == uid, role=r.requested_role.value)
     for r, page in db.query(FamilyLinkRequest, Memorial).join(
             Memorial, FamilyLinkRequest.related_memorial_id == Memorial.id).filter(
-            FamilyLinkRequest.status == "pending", FamilyLinkRequest.target_owner_id == uid, Memorial.owner_id == uid):
+            FamilyLinkRequest.status == "pending", FamilyLinkRequest.target_owner_id == Memorial.owner_id,
+            or_(FamilyLinkRequest.target_owner_id == uid, FamilyLinkRequest.requester_id == uid)):
         origin = db.get(Memorial, r.memorial_id)
         if origin and origin.owner_id == r.source_owner_id:
             add("family", r, page, " · ".join(filter(None,[origin.name, r.notes,
-                "Связь будет публичной" if r.is_public else "Частная связь"])), relationship=r.relationship_type.value)
+                "Связь будет публичной" if r.is_public else "Частная связь"])), incoming=page.owner_id == uid, relationship=r.relationship_type.value)
     for r, page in db.query(OwnershipTransfer, Memorial).join(Memorial, OwnershipTransfer.memorial_id == Memorial.id).filter(
-            OwnershipTransfer.status == "pending", OwnershipTransfer.to_user_id == uid, OwnershipTransfer.from_user_id == Memorial.owner_id):
-        sender = db.get(User, r.from_user_id)
-        add("transfer", r, page, (sender.full_name or sender.username) + " · " +
-            ("Прежний владелец останется редактором" if r.keep_editor else "Прежний владелец потеряет доступ"))
-    for r, page in db.query(Memory, Memorial).join(Memorial, Memory.memorial_id == Memorial.id).filter(
-            Memorial.owner_id == uid, Memory.status == "pending"):
-        add("memory", r, page, "\n".join(filter(None,[r.contributor_name, r.title, r.content])))
+            OwnershipTransfer.status == "pending", OwnershipTransfer.from_user_id == Memorial.owner_id,
+            or_(OwnershipTransfer.to_user_id == uid, OwnershipTransfer.from_user_id == uid)):
+        incoming = r.to_user_id == uid
+        other = db.get(User, r.from_user_id if incoming else r.to_user_id)
+        add("transfer", r, page, (other.full_name or other.username) + " · " +
+            ("Прежний владелец останется редактором" if r.keep_editor else "Прежний владелец потеряет доступ"), incoming=incoming)
+    for r, page in db.query(Memory, Memorial).join(Memorial, Memory.memorial_id == Memorial.id).outerjoin(
+            StoryAuthor, StoryAuthor.memory_id == Memory.id).filter(
+            or_(Memorial.owner_id == uid, StoryAuthor.user_id == uid), Memory.status == "pending"):
+        add("memory", r, page, "\n".join(filter(None,[r.contributor_name, r.title, r.content])), incoming=page.owner_id == uid)
     return result
 
 
 def settings_result(db, page):
     row = configuration(db, page)
-    mode = "public" if page.is_public else row.mode if row and row.mode != "public" else "private"
+    mode = "public" if page.is_public else row.mode if row and row.mode == "code" else "private"
     result = dict(mode=mode, town=row.town if row else "", code=None, link=None, qr=None)
     if mode == "code" and row.code:
         link = "https://vspomin.ai/app/kin#" + row.code
@@ -257,6 +265,8 @@ def configure(mid: int, data: Settings, user=Depends(get_current_user), db: Sess
     page = owner_page(db, mid, user)
     if data.mode == "search" and not page.death_date:
         raise HTTPException(422, "Для поиска по имени укажите дату ухода")
+    if data.mode == "search":
+        data.mode = "private"
     if db.get(Privacy, mid):
         raise HTTPException(409, "Обновите приложение для изменения приватности")
     row = db.get(Directory, mid)
@@ -341,11 +351,13 @@ def filter_names(db, rows, q, town=""):
 def search(request: Request, q: str = "", year: int | None = None, town: str = "",
            birth_year: int | None = Query(None, ge=1, le=9999),
            death_year: int | None = Query(None, ge=1, le=9999),
-           birth_approx: bool = False, death_approx: bool = False, target: int | None = None,
+           birth_approx: bool = False, death_approx: bool = False, target: int | None = None, public_only: bool = False,
            user=Depends(get_current_user), db: Session = Depends(get_db)):
     if len(q.strip()) < 2 or len(q) > 255 or len(town) > 100 or len(q.split()) > 12:
         return []
     rows = filter_names(db, directory_query(db, user.id), q, town)
+    if public_only:
+        rows = rows.filter(Memorial.death_date.isnot(None), listing_filter())
     if target is not None:
         rows = rows.filter(Memorial.id == target)
     rows = rows.outerjoin(hub.Profile, hub.Profile.mid == Memorial.id)
@@ -430,7 +442,7 @@ def send(request: Request, data: Send, user=Depends(get_current_user), db: Sessi
         (Proposal.target == target.id) & (Proposal.sender == user.id) & (Proposal.recipient == target.owner_id),
         (Proposal.source == target.id) & (Proposal.recipient == user.id) & (Proposal.sender == target.owner_id)
     )).first()
-    if not (linked or (prefs and prefs.listed and target.death_date) or (target.death_date and (not prefs and (target.is_public or (row and row.mode == "search")))) or
+    if not (linked or permissions(db, target)["listed"] or
             (row and row.mode == "code" and row.code and row.code == normalized(data.code or ""))):
         missing()
     if target.owner_id == user.id:
@@ -471,16 +483,23 @@ def proposals(db, uid):
 def inbox(user=Depends(get_current_user), db: Session = Depends(get_db)):
     rows = proposals(db, user.id).order_by(Proposal.id.desc()).all()
     ids = {i for r in rows for i in (r.source, r.target) if i}
-    pages = {m.id:m for m in db.query(Memorial.id, Memorial.owner_id, Memorial.name).filter(Memorial.id.in_(ids))}
+    pages = {m.id:m for m in db.query(Memorial.id, Memorial.owner_id, Memorial.name, Memorial.is_public).filter(Memorial.id.in_(ids))}
     names = {u.id:u.full_name or u.username for u in db.query(User.id, User.full_name, User.username)
              .filter(User.id.in_({r.sender for r in rows}))}
     allowed = {i for (i,) in db.query(MemorialAccess.memorial_id).filter(
         MemorialAccess.user_id == user.id, MemorialAccess.memorial_id.in_(ids))}
     pending = {r.target for r in rows if r.sender == user.id and r.status == "pending" and r.role}
-    def item(mid):
-        return dict(id=mid, name=pages[mid].name) if mid else None
+    def item(mid, proposed=False):
+        if not mid:
+            return None
+        page = pages[mid]
+        # An incoming kinship proposal explicitly identifies the offered relative.
+        # Old receipts alone must not disclose names after revocation.
+        visible = proposed or page.is_public or page.owner_id == user.id or mid in allowed
+        return dict(id=mid, name=page.name if visible else f"Мемориал №{mid}")
     return [dict(id=r.id, incoming=r.recipient==user.id, sender=names.get(r.sender),
-                 source=item(r.source), target=item(r.target), relationship_type=r.relationship_type,
+                 source=item(r.source, proposed=r.status == "pending"), target=item(r.target),
+                 relationship_type=r.relationship_type,
                  message=r.message, role=r.role, status=r.status, linked=r.linked, granted=r.granted,
                  can_open=(r.source if r.recipient == user.id else r.target) in allowed,
                  awaiting_access=(r.source if r.recipient == user.id else r.target) in pending,
@@ -580,7 +599,7 @@ def add_private_leaves(db, user, nodes, edges):
     rows = proposals(db, user.id).filter(Proposal.linked.is_(True), or_(
         Proposal.source.in_(visible), Proposal.target.in_(visible))).all()
     ids = {mid for r in rows for mid in (r.source,r.target)}
-    pages = {m.id:m for m in db.query(Memorial.id, Memorial.owner_id, Memorial.name).filter(Memorial.id.in_(ids))}
+    pages = {m.id:m for m in db.query(Memorial.id, Memorial.owner_id, Memorial.name, Memorial.is_public).filter(Memorial.id.in_(ids))}
     for r in rows:
         if (r.source not in pages or r.target not in pages or pages[r.source].owner_id != r.sender or
                 pages[r.target].owner_id != r.recipient):

@@ -47,11 +47,16 @@ function Layout({ children }) {
     return () => window.removeEventListener('scroll', handler)
   }, [])
 
+  const en = lang === 'en'
+  const [preferences,setPreferences]=useState(false)
   const account = useRef(null)
+  const accountGroup = useRef(null)
   useEffect(() => {
     const menu = account.current
     if (!menu) return
-    menu.open = false
+    const openAccount=new URLSearchParams(location.search).get('profile')==='account'
+    menu.open = openAccount
+    accountGroup.current.open = openAccount
     const dismiss = event => {
       if (!menu.open) return
       if (event.key === 'Escape') {
@@ -67,7 +72,7 @@ function Layout({ children }) {
       document.removeEventListener('pointerdown', dismiss)
       document.removeEventListener('focusin', dismiss)
     }
-  }, [location.pathname, user?.id])
+  }, [location.pathname, location.search, user?.id])
 
   const handleLogout = () => {
     logout()
@@ -100,24 +105,39 @@ function Layout({ children }) {
                     onClick={() => setLang('en')}
                   >EN</button>
             </div>}
-            {user&&<Bell key={user.id}/>}
+            {user&&<Bell key={user.id} preferences={preferences} onPreferencesClose={()=>setPreferences(false)}/>}
             {user ? (
               <details ref={account} className="account-menu">
                 <summary>{lang === 'en' ? 'Profile' : 'Профиль'}</summary>
                 <div className="nav-auth">
-                <button type="button" className="nav-logout" onClick={() => {
-                  account.current.open = false
-                  setCinema(true)
-                }}>{lang === 'en' ? 'Family cinema' : 'Семейное кино'}</button>
-                <Link to="/kin?tab=requests" onClick={()=>{account.current.open=false}}>{lang==='en'?'Request center':'Центр обращений'}</Link>
-                <Link to="/kin" onClick={()=>{account.current.open=false}}>{lang==='en'?'Find a memorial':'Найти мемориал'}</Link>
+                <span className="nav-user">{user.full_name || user.username}</span>
+                <details className="profile-group" ref={accountGroup}>
+                  <summary>{en?'Account and data':'Аккаунт и данные'}</summary>
+                  <div className="profile-group-body">
+                    <span>{user.email}</span>
+                    <Link to="/forgot-password">{en?'Reset password':'Сменить пароль'}</Link>
+                    <Link to="/pricing">{en?'Plan and limits':'Тариф и лимиты'}</Link>
                 <GoogleAuthButton link from={location.pathname + location.search} />
                 <YandexAuthButton link from={location.pathname + location.search} />
                 <button type="button" className="nav-logout" disabled={exportBusy} onClick={downloadArchive}>{exportBusy ? (lang === 'en' ? 'Preparing archive…' : 'Подготовка архива…') : (lang === 'en' ? 'Download archive' : 'Скачать архив')}</button>
-                <button className="nav-logout" type="button" onClick={()=>{account.current.open=false;setDeleting(true)}}>{lang==='en'?'Delete account':'Удалить аккаунт'}</button>
-                <span className="nav-user" title={user.email || user.username}>
-                  {user.email || user.username}
-                </span>
+                <button className="nav-logout account-danger" type="button" onClick={()=>{account.current.open=false;setDeleting(true)}}>{lang==='en'?'Delete account':'Удалить аккаунт'}</button>
+                  </div>
+                </details>
+                <button className="profile-preferences" type="button" onClick={()=>{
+                  account.current.open=false
+                  setPreferences(true)
+                }}>{en?'Notifications and dates':'Уведомления и даты'}</button>
+                <details className="profile-group">
+                  <summary>{en?'Help':'Помощь'}</summary>
+                  <div className="profile-group-body">
+                    <p>{en?'Use Memorials to find a page or add one of your own. The bell shows requests and updates.':'В разделе «Мемориалы» можно найти человека или создать страницу. Заявки и новости собраны под колокольчиком.'}</p>
+                    <p>{en?'To invite someone, open the memorial and choose Share. A link to a private page does not grant access.':'Чтобы пригласить близких, откройте мемориал и нажмите «Поделиться». Ссылка на закрытую страницу сама по себе не даёт доступа.'}</p>
+                    <button type="button" className="nav-logout" onClick={()=>{
+                      account.current.open=false
+                      setCinema(true)
+                    }}>{en?'Family cinema':'Семейное кино'}</button>
+                  </div>
+                </details>
                 <button type="button" className="nav-logout" data-testid="logout-btn" onClick={handleLogout}>
                   {t('nav.logout')}
                 </button>

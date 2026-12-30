@@ -1,21 +1,21 @@
 import { Bell, Favorite } from "../components/Hub";
-import { Choices } from "../components/KinSearch";
-import { roles } from "../utils/kin";
+import { useScreenRefresh } from "../utils/useScreenRefresh";
+import { directoryPath } from "../navigation/links";
+import { Choices, KinSearch } from "../components/KinSearch";
+import { kinCode, roles } from "../utils/kin";
 import { FamilyCinema } from "../components/FirstAlbum";
 import { PrivateImage } from "../components/MediaPlayers";
 import React, { useCallback, useRef, useState } from "react";
 import {
-  AppState,
   ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
 import Icon from "@expo/vector-icons/MaterialCommunityIcons";
-import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import type { MobileApi, User, Memorial } from "../api/client";
 import {
   Button,
@@ -58,7 +58,8 @@ export function MemorialListScreen({
   onCreate: () => void;
   onProfile: () => void;
 }) {
-  const {album:initial}=useLocalSearchParams<{album?:string}>();
+  const {album:initial,scope}=useLocalSearchParams<{album?:string;scope?:string}>();
+  const [outside,setOutside]=useState(scope==="public");
   const [mode,setMode]=useState<"mine"|"shared"|"favorites"|"all">(initial==="favorites"?"favorites":"all");
   const [favorites,setFavorites]=useState<{id:number;name:string}[]>([]);
   const [favoriteError,setFavoriteError]=useState("");
@@ -68,36 +69,27 @@ export function MemorialListScreen({
     [search, setSearch] = useState("");
   const [cinema, setCinema] = useState<boolean | null>(null);
   const generation = useRef(0);
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false) => {
     const request = ++generation.current;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       void api.favorites().then(rows=>{if(request===generation.current){setFavorites(rows);setFavoriteError("")}})
         .catch(e=>{if(request===generation.current){setFavorites([]);setFavoriteError(message(e))}});
       const items = await api.listMemorials(user);
       if (request !== generation.current) return;
       setItems(items);
-      setCinema(current => current ?? (!items.length&&initial!=="favorites"));
+
       setError("");
     } catch (e) {
       if (request === generation.current) setError(message(e));
     } finally {
       if (request === generation.current) setLoading(false);
     }
-  }, [api, user, initial]);
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-      const sub = AppState.addEventListener("change", (state) => {
-        if (state === "active") void load();
-      });
-      return () => {
-        generation.current++;
-        sub.remove();
-      };
-    }, [load]),
-  );
-  const visible = filterMemorials(items.filter(p=>mode==="all"||(mode==="mine"?p.current_user_role==="owner":mode==="shared"&&p.current_user_role!=="owner")), search);
+  }, [api, user]);
+  useScreenRefresh(load,useCallback(()=>{generation.current++;},[]));
+  const direct = !!kinCode(search) || !!directoryPath(search);
+  const own = items.filter(p=>p.current_user_role==="owner" && (p.owner_id==null || p.owner_id===user.id));
+  const visible = outside ? [] : filterMemorials(items.filter(p=>mode==="all"||(mode==="mine"?p.current_user_role==="owner":mode==="shared"&&p.current_user_role!=="owner")), search);
   const { width, fontScale } = useWindowDimensions();
   const columns = albumColumns(width, fontScale);
   const album = items.length > 1;
@@ -124,7 +116,6 @@ export function MemorialListScreen({
           </Text>
         </Pressable>
       </View>
-      <Button secondary label="Найти мемориал" onPress={()=>router.push("/kin")}/>
       <View style={styles.controls}>
         <View style={[s.row, { justifyContent: "space-between", flexWrap: "wrap", gap: 6 }]}>
           <View style={[s.row, { gap: 8, maxWidth: "100%", flexWrap: "wrap" }]}>
@@ -136,28 +127,27 @@ export function MemorialListScreen({
             <Text style={styles.action}>+ Создать</Text>
           </Pressable>
         </View>
-        <Choices<typeof mode> label="Альбом" options={[["all","Все"],["mine","Мои"],["shared","Доступные"],["favorites","Избранное"]]} value={mode} onSelect={v=>{setMode(v);setSearch("")}}/>
-        {!!items.length && mode!=="favorites" && (
-          <View style={[s.input, styles.search]}>
-            <Icon name="magnify" size={20} color={colors.primary} />
-            <TextInput keyboardAppearance="dark" accessibilityLabel="Поиск по имени, девичьей фамилии или году"
-              style={[s.grow, styles.query]} placeholderTextColor={colors.muted}
-              placeholder="Имя, фамилия или год" value={search}
-              autoCorrect={false} returnKeyType="search" onChangeText={setSearch} />
-            {!!search && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Очистить поиск"
-                style={styles.clear} onPress={() => setSearch("")}>
-                <Text style={styles.arrow}>×</Text>
-              </Pressable>
-            )}
-          </View>
-        )}
+        <View style={[s.row,{gap:6}]}>
+          {(["personal","public"] as const).map((key,i) => {
+            const selected=(key==="public")===outside;
+            return <Pressable key={key} accessibilityRole="button" accessibilityState={{selected}}
+              onPress={()=>setOutside(key==="public")}
+              style={[styles.scope,selected&&{backgroundColor:colors.warm,borderColor:colors.primary}]}>
+              <Text style={{fontWeight:"600",fontSize:16,color:selected?colors.primary:colors.text,textAlign:"center"}}>
+                {i===0?"Свои и доступные":"Публичные"}
+              </Text>
+            </Pressable>;
+          })}
+        </View>
+        <KinSearch api={api} pages={own} accessible={new Set(items.map(item=>item.id))}
+          remote={outside||direct} query={search} onQuery={setSearch}/>
+        {!outside&&<Choices<typeof mode> label="" options={[["all","Все"],["mine","Мои"],["shared","Доступные"],["favorites","Избранное"]]} value={mode} onSelect={setMode}/>}
       </View>
-      {mode==="favorites"&&<>
+      {!outside&&mode==="favorites"&&<>
         <ErrorText error={favoriteError}/>
         {!!favoriteError&&<Button label="Обновить избранное" onPress={()=>void load()}/>}
         {!loading&&!favoriteError&&!favorites.length&&<Text style={s.text}>Сохраняйте мемориалы из поиска или со страницы близкого.</Text>}
-        {favorites.map(row=><View key={row.id} style={s.card}>
+        {favorites.filter(row=>row.name.toLowerCase().includes(search.trim().toLowerCase())).map(row=><View key={row.id} style={s.card}>
           <Button label={row.name} onPress={()=>onOpen(row.id)}/>
           <Favorite id={row.id} initial onChange={()=>setFavorites(rows=>rows.filter(item=>item.id!==row.id))}/>
         </View>)}
@@ -165,7 +155,7 @@ export function MemorialListScreen({
       <ErrorText error={error} />
       {loading && !items.length ? <View style={[s.row, {gap: 10}]}>
         <ActivityIndicator accessibilityLabel="Загрузка страниц" color={colors.primary} />
-        <Text style={[s.small, s.grow]}>Загружаем семейный альбом…</Text>
+        <Text style={[s.small, s.grow]}>Загружаем мемориалы…</Text>
       </View> : null}
       {Boolean(error) && (
         <Button
@@ -174,16 +164,15 @@ export function MemorialListScreen({
           onPress={() => void load()}
         />
       )}
-      {!loading && !error && !items.length && mode!=="favorites" && (
+      {!outside && !loading && !error && !items.length && mode!=="favorites" && (
         <View style={s.card}>
           <Text style={s.h2}>С кого начнём?</Text>
-          <Button label="Создать страницу" onPress={onCreate} />
           <Button secondary label="Смотреть знакомство" onPress={() => setCinema(true)} />
         </View>
       )}
       {cinema && <FamilyCinema onClose={() => setCinema(false)} onCreate={onCreate} />}
-      {mode!=="favorites" && !!items.length && !visible.length && (
-        <Text accessibilityLiveRegion="polite" style={s.text}>Совпадений нет. Попробуйте другую фамилию или год.</Text>
+      {!outside && !direct && mode!=="favorites" && !!items.length && !visible.length && (
+        <Text accessibilityLiveRegion="polite" style={s.text}>Совпадений нет. Выберите «Публичные», чтобы посмотреть другие мемориалы.</Text>
       )}
       {album && !!visible.length && (
         <View style={styles.album}>
@@ -279,9 +268,7 @@ const styles = StyleSheet.create({
   heading: { ...s.h2, fontSize: 24 },
   create: { minHeight: 44, paddingHorizontal: 10, borderRadius: 12, justifyContent: "center" },
   action: { color: colors.primary, fontWeight: "600", fontSize: 16 },
-  search: { padding: 0, paddingLeft: 12, gap: 8, flexDirection: "row", alignItems: "center" },
-  query: { minHeight: 48, paddingVertical: 8, color: colors.text, fontSize: 16 },
-  clear: { width: 46, minHeight: 46, justifyContent: "center", alignItems: "center" },
+  scope: {flex:1,minHeight:48,paddingHorizontal:6,paddingVertical:8,justifyContent:"center",alignItems:"center",borderRadius:13,borderWidth:1,borderColor:colors.border},
   list: { borderWidth: 1, borderColor: colors.border, borderRadius: 15, backgroundColor: colors.surface, overflow: "hidden" },
   entry: { paddingHorizontal: 10, paddingVertical: 8, minHeight: 68, gap: 8 },
   divider: { borderTopWidth: 1, borderTopColor: colors.border },

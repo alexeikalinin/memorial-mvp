@@ -160,6 +160,13 @@ def test_memorial_limit_plus_ten_blocked():
     assert exc.value.status_code == 402
 
 
+def test_memorial_limit_russian():
+    with pytest.raises(HTTPException) as exc:
+        check_memorial_limit(_make_user(plan="plus"), _db_with_memorial_count(10), "ru")
+    assert exc.value.status_code == 402
+    assert "лимит мемориалов" in exc.value.detail and "10" in exc.value.detail
+
+
 def test_memorial_limit_plus_extra_slots():
     """Plus + 2 extra слота → лимит 12."""
     u = _make_user(plan="plus", extra_memorials=2)

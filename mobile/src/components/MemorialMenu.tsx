@@ -6,7 +6,7 @@ import { colors } from "../theme";
 import { albumCount } from "../utils/albumCount";
 import { memorialActions } from "../utils/memorialActions";
 
-type Destination = "memories" | "materials" | "chat" | "relatives" | "timeline";
+type Destination = "memories" | "materials" | "chat" | "relatives";
 type Item = {
   key: Destination;
   label: string;
@@ -31,24 +31,24 @@ export function MemorialMenu({ person, onOpen }: {
     hint: albumCount(person.media?.length ?? 0, "media"),
   });
   if(person.allow_chat!==false) items.push({
-    key: "chat", label: "Поговорить", icon: "message-text-outline",
+    key: "chat", label: "Диалог", icon: "message-text-outline",
     hint: "Разговор по воспоминаниям с источниками и голосовыми ответами",
   });
   if (canRead) items.push({
-    key: "relatives", label: "Семейное дерево", icon: "family-tree",
+    key: "relatives", label: "Семья", icon: "family-tree",
     hint: "Близкие люди и родственные связи",
   });
 
-  function button(item: Item, wide = false) {
+  function button(item: Item) {
     return (
       <Pressable key={item.key} accessibilityRole="button"
         accessibilityLabel={item.label} accessibilityHint={item.hint}
         onPress={() => onOpen(item.key)}
-        style={({ pressed }) => [styles.tile, (wide || singleColumn) && styles.line,
-          wide && styles.timeline, pressed && styles.pressed]}>
-        <MaterialCommunityIcons accessible={false} color={colors.primary} name={item.icon} size={wide ? 21 : 26} />
-        <Text style={[styles.label, (wide || singleColumn) && styles.lineLabel]}>{item.label}</Text>
-        {(wide || singleColumn) &&
+        style={({ pressed }) => [styles.tile, singleColumn && styles.line,
+          pressed && styles.pressed]}>
+        <MaterialCommunityIcons accessible={false} color={colors.primary} name={item.icon} size={26} />
+        <Text style={[styles.label, singleColumn && styles.lineLabel]}>{item.label}</Text>
+        {singleColumn &&
           <MaterialCommunityIcons accessible={false} color={colors.muted} name="chevron-right" size={20} />}
       </Pressable>
     );
@@ -62,8 +62,7 @@ export function MemorialMenu({ person, onOpen }: {
           {button(item)}{items[index + 1] && button(items[index + 1])}
         </View>;
       })}
-      {canRead && button({key: "timeline", label: "История жизни", icon: "timeline-clock-outline",
-        hint: "Воспоминания по датам событий"}, true)}
+
     </View>
   );
 }
@@ -77,6 +76,5 @@ const styles = StyleSheet.create({
   label: { color: colors.text, fontSize: 16, fontWeight: "500", lineHeight: 21, textAlign: "center" },
   line: { flexBasis: "auto", flexDirection: "row", gap: 10, minHeight: 52, paddingHorizontal: 14 },
   lineLabel: { flex: 1, textAlign: "left" },
-  timeline: { minHeight: 46, borderColor: "transparent", backgroundColor: "transparent" },
   pressed: { backgroundColor: colors.warm },
 });

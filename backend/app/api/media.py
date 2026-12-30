@@ -1,8 +1,9 @@
 """
 API endpoints для работы с медиа-файлами (получение, статический сервинг).
 """
-from fastapi import APIRouter, HTTPException, status, Response
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi import APIRouter, HTTPException, status, Request, Response
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
+import re
 from pathlib import Path
 from typing import Optional
 import mimetypes
@@ -58,8 +59,43 @@ def _resolve_local_path(stored: str | Path) -> Path:
     return _BACKEND_ROOT / p
 
 
+def _playable_file(request: Request, path: Path, mime_type: str, filename: str):
+    """Serve one byte interval for AVPlayer and browsers on older Starlette."""
+    stat = path.stat()
+    full = FileResponse(path, media_type=mime_type, filename=filename, stat_result=stat,
+                        content_disposition_type="inline", headers={"Accept-Ranges": "bytes"})
+    value = request.headers.get("range", "")
+    validator = request.headers.get("if-range")
+    if not value or (validator and validator not in (full.headers["etag"], full.headers["last-modified"])):
+        return full
+    match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", value.strip(), re.I)
+    size = stat.st_size
+    if not match or not any(match.groups()):
+        return full  # Ignore malformed, unsupported units and multipart requests.
+    first, last = match.groups()
+    start = int(first) if first else max(0, size - int(last))
+    end = min(int(last), size - 1) if first and last else size - 1
+    if start > end:
+        return Response(status_code=416, headers={"Content-Range": f"bytes */{size}", "Accept-Ranges": "bytes"})
+
+    def chunks():
+        with path.open("rb") as stream:
+            stream.seek(start)
+            remaining = end - start + 1
+            while remaining:
+                piece = stream.read(min(65536, remaining))
+                if not piece:
+                    break
+                remaining -= len(piece)
+                yield piece
+
+    headers = dict(full.headers)
+    headers.update({"content-range": f"bytes {start}-{end}/{size}", "content-length": str(end - start + 1)})
+    return StreamingResponse(chunks(), headers=headers, status_code=206)
+
+
 @router.get("/audio/{filename}")
-async def get_audio_file(filename: str, lang: str = Depends(get_lang)):
+async def get_audio_file(request: Request, filename: str, lang: str = Depends(get_lang)):
     """
     Получить аудио-файл по имени файла.
     Используется для обслуживания сгенерированных аудио из чата.
@@ -73,11 +109,7 @@ async def get_audio_file(filename: str, lang: str = Depends(get_lang)):
             detail=tr(lang, "audio_file_not_found")
         )
 
-    return FileResponse(
-        audio_path,
-        media_type="audio/mpeg",
-        filename=filename
-    )
+    return _playable_file(request, audio_path, "audio/mpeg", filename)
 
 
 @router.get("/avatar/{media_id}.jpg")
@@ -149,6 +181,7 @@ def get_memorial_portrait(memorial_id: int, kind: str, oval: bool = False, db: S
 
 @router.get("/{media_id_path}")  # Используем path для поддержки расширений
 async def get_media_file(
+    request: Request,
     media_id_path: str,  # Может быть "10" или "10.jpg"
     thumbnail: Optional[str] = None,
     db: Session = Depends(get_db),
@@ -205,6 +238,8 @@ async def get_media_file(
 
     if file_path.exists():
         mime_type = media.mime_type or mimetypes.guess_type(str(file_path))[0] or "application/octet-stream"
+        if mime_type.startswith(("audio/", "video/")):
+            return _playable_file(request, file_path, mime_type, media.file_name)
         return FileResponse(
             file_path,
             media_type=mime_type,

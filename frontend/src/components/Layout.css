@@ -343,3 +343,24 @@
 .layout:has(.memorial-detail,.memorial-public) .header .nav-cta:hover {
   background: #f3e8d9; color: #563317;
 }
+
+.layout .header .account-menu .nav-auth { gap:0; padding:10px 18px; }
+.layout .header .account-menu .nav-auth .nav-user {
+  font-weight:600; padding-block:12px; color:var(--text); margin:0;
+}
+.layout .header .nav-auth .profile-group, .header .nav-auth .profile-preferences,
+.layout .header .nav-auth > .nav-logout { border:0; border-top:1px solid var(--border); }
+.layout .header .nav-auth :is(.profile-group summary,.profile-preferences,.nav-logout,.profile-group a) {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  min-height:48px; font:500 1rem/1.35 var(--font-sans); padding:10px 0;
+  white-space:normal; text-align:left; background:transparent; color:var(--text); cursor:pointer;
+}
+.layout .header .profile-group > summary {width:100%}
+.layout .header .nav-auth .profile-group-body .nav-logout {border:none}
+.layout .header .nav-auth .profile-preferences::after { content:'›';font-size:1.35rem;color:var(--accent); }
+.layout .header .account-menu .profile-group:not([open]) summary::after {transform: rotate(45deg)}
+.layout .header .profile-group-body { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; padding:4px 0 12px; overflow-wrap:anywhere; }
+.layout .header .profile-group-body p {color:var(--text-muted);line-height:1.5;margin:0 0 8px}
+.layout .header .nav-auth .profile-group-body :is(.nav-logout,a), .layout .header .nav-auth > .nav-logout { color:var(--accent-dark); }
+.layout .header .nav-auth .profile-group-body .account-danger { color:var(--danger);margin-top:8px }
+.layout .header .nav-auth :is(button,a,summary):hover {text-decoration:underline;text-underline-offset:4px}

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Clipboard, Image, Platform, Share, Text, View } from "react-native";
-import { router } from "expo-router";
 import type { Memorial, MobileApi } from "../api/client";
 import { colors, styles as s } from "../theme";
 import { Button, ErrorText, message } from "./UI";
@@ -49,6 +48,5 @@ export function SharePage({ api, page }: { api: MobileApi; page: Memorial }) {
       </> : error ? <Button label="Повторить" onPress={()=>{setError("");retry(n=>n+1);}}/> : <ActivityIndicator color={colors.primary}/>}
       <ErrorText error={error} />
     </View>
-    {page.current_user_role==="owner" && <Button secondary label="Кто увидит страницу" onPress={()=>router.push(`/kin?source=${page.id}&tab=settings`)} />}
   </>;
 }

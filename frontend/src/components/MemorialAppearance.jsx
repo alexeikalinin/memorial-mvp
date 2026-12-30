@@ -1,7 +1,7 @@
 import MemorialCover, { ThemePicker } from './MemorialCover'
 import { createPortal } from 'react-dom'
 import { decorationSets, applyDecoration, appearancePayload } from '../utils/decorationSets'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import './MemorialAppearance.css'
 import spriteCenters from './appearanceSpriteCenters.json'
 export const APPEARANCE_FONTS=[['serif','Архивный'],['sans','Простой'],['script','Рукописный'],['georgia','Georgia'],['playfair','Playfair Display'],['lora','Lora'],['cormorant','Cormorant Garamond'],['merriweather','Merriweather'],['pt_serif','PT Serif'],['roboto','Roboto']]
@@ -169,8 +169,9 @@ export function MemorialAppearanceEditor({memorial,settings,lang,onClose,onSave,
  const textSelected=['quote','name','dates'].includes(selected),fontField=selected==='name'?'font_name':selected==='dates'?'font_dates':'font',sizeField=selected==='name'?'font_size_name':selected==='dates'?'font_size_dates':'font_size',sizeLimits=selected==='name'?[16,72]:selected==='dates'?[10,32]:[16,48]
  const toolbar = <div className="appearance-editor-bar"><div className="appearance-selection-tabs">{(memorial ? kinds.slice(0,3) : kinds).map(k=><button type="button" key={k} aria-pressed={selected===k} onClick={()=>select(k)}>{ru?({name:'Имя',dates:'Даты',quote:'Фраза',flowers:'Цветы',candle:'Свеча'})[k]:k}</button>)}</div><span>{ru?({name:'Имя',dates:'Даты',quote:'Фраза',flowers:'Цветы',candle:'Свеча'}[selected]):selected}</span>{textSelected&&<><label>{ru?'Шрифт':'Font'} <select aria-label={ru?'Шрифт':'Font'} value={draft[fontField]} disabled={busy} onChange={e=>setDraft({...draft,[fontField]:e.target.value})}>{APPEARANCE_FONTS.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label><label>{ru?'Размер':'Size'} <input aria-label={ru?'Размер шрифта':'Font size'} type="number" min={sizeLimits[0]} max={sizeLimits[1]} value={draft[sizeField]} disabled={busy} onChange={e=>setDraft({...draft,[sizeField]:Math.max(sizeLimits[0],Math.min(sizeLimits[1],+e.target.value))})}/></label></>}{selected==='flowers'&&<><select aria-label={ru?'Вид цветов':'Flower species'} value={draft.flower_type} disabled={busy} onChange={e=>setDraft({...draft,flower_type:e.target.value,flowers:'red_carnations'})}>{FLOWER_TYPES.map(([v,l])=><option key={v} value={v}>{ru?l:v}</option>)}</select><div className="appearance-color-control" role="group" aria-label="Цвет цветов">{FLOWER_COLORS.map(([v,l])=><button type="button" key={v} title={l} aria-label={l} aria-pressed={draft.flower_color===v} style={{backgroundColor:({red:'#8b2527',white:'#f4eee1',yellow:'#e5c960',pink:'#dca5b5',purple:'#a28bbe',blue:'#839dc5'})[v]}} onClick={()=>setDraft({...draft,flower_color:v})}/>)}</div><button type="button" onClick={()=>setDraft({...draft,flowers:draft.flowers==='none'?'red_carnations':'none'})}>{draft.flowers==='none'?(ru?'Показать':'Show'):(ru?'Скрыть':'Hide')}</button></>}{selected==='candle'&&<select aria-label={ru?'Вид свечи':'Candle type'} value={draft.candle} onChange={e=>setDraft({...draft,candle:e.target.value})}>{CANDLE_TYPES.map(([v,l])=><option key={v} value={v}>{l}</option>)}<option value="none">{ru?'Без свечи':'No candle'}</option></select>}<button type="button" onClick={()=>preview(appearanceDefaults(lang))} disabled={busy}>{ru?'Сбросить':'Reset'}</button>{!memorial && !controls && <><button type="button" onClick={onClose} disabled={busy}>{ru?'Отмена':'Cancel'}</button><button type="button" onClick={save} disabled={busy}>{busy?'…':ru?'Сохранить':'Save'}</button>{error&&<span role="alert">{error}</span>}</>}</div>
  // Keep the real cover visible below the sticky navigation, including after scrolling to a preset.
- function revealCover(showDecorations = false){
-   const hero = memorial ? stage.current : stage.current?.closest('.memorial-hero')
+ const hasMemorial = !!memorial
+ const revealCover = useCallback((showDecorations = false) => {
+   const hero = hasMemorial ? stage.current : stage.current?.closest('.memorial-hero')
    if (!hero) return
    const top = Math.max(0, hero.closest('.layout')?.querySelector('.header')?.getBoundingClientRect().bottom || 0)
    const rect = hero.getBoundingClientRect()
@@ -180,11 +181,11 @@ export function MemorialAppearanceEditor({memorial,settings,lang,onClose,onSave,
        : rect.top - top
      window.scrollBy({top: offset, behavior: 'instant'})
    }
- }
+ }, [hasMemorial])
  useEffect(() => {
    const frame = requestAnimationFrame(() => revealCover())
    return () => cancelAnimationFrame(frame)
- }, [])
+ }, [revealCover])
  function preview(next){
    setDraft(next)
    select(null)

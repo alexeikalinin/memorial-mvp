@@ -2,6 +2,7 @@ import {useState,useRef,useEffect} from 'react'
 import {Link,useLocation} from 'react-router-dom'
 import api,{memorialsAPI} from '../api/client'
 import {useLanguage} from '../contexts/LanguageContext'
+import {useVisibleRefresh} from '../utils/useVisibleRefresh'
 import './Hub.css'
 
 export function Favorite({mid}){
@@ -28,7 +29,7 @@ function destination(n){
   return '/memorials/'+n.mid+({voice:'?tab=chat&voice=1',signs:'?signs=1',memory:'?tab=memories'}[n.kind]||'')
 }
 
-export function Bell(){
+export function Bell({preferences:settings,onPreferencesClose}){
   const {lang}=useLanguage()
   const t=(ru,en)=>lang==='en'?en:ru
   const dialog=useRef(null)
@@ -37,17 +38,17 @@ export function Bell(){
   const [error,fail]=useState(false)
   const [filter,choose]=useState('')
   const [review,toggle]=useState(false)
-  const [settings,edit]=useState(false)
+  useEffect(()=>{
+    if(settings)dialog.current.showModal()
+  },[settings])
   const [revision,reload]=useState(0)
+  useVisibleRefresh(()=>reload(i=>i+1))
   useEffect(()=>{
     let active=true
-    const load=()=>{if(!document.hidden)api.get('/hub/notifications').then(r=>{
+    if(!document.hidden)api.get('/hub/notifications').then(r=>{
       if(active){set(r.data.items);fail(false)}
-    }).catch(()=>{if(active)fail(true)})}
-    load()
-    const timer=setInterval(load,60000)
-    document.addEventListener('visibilitychange',load)
-    return ()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',load)}
+    }).catch(()=>{if(active){set([]);fail(true)}})
+    return ()=>{active=false}
   },[key,revision])
   async function read(rows){
     const ids=rows.filter(n=>!n.read).map(n=>n.id)
@@ -58,18 +59,18 @@ export function Bell(){
     }catch{fail(true)}
   }
   const unread=list.filter(n=>!n.read).length
-  const rows=list.filter(n=>(!filter||String(n.mid)===filter)&&(!review||n.action==='review'))
+  const rows=list.filter(n=>(!filter||String(n.mid)===filter)&&(!review||n.action==='review')).sort((a,b)=>Number(b.action==='review')-Number(a.action==='review'))
   return <>
-    <button className="hub-bell" aria-label={t('Уведомления','Notifications')+' · '+unread} onClick={()=>{edit(false);reload(i=>i+1);dialog.current.showModal()}}>
+    <button className="hub-bell" aria-label={t('Уведомления','Notifications')+' · '+unread} onClick={()=>{reload(i=>i+1);dialog.current.showModal()}}>
       <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M5 10a7 7 0 1 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7M10 20q2 3 4 0"/></svg>
       {!!unread&&<b>{unread>99?'99+':unread}</b>}
     </button>
-    <dialog ref={dialog} className="hub-sheet" aria-labelledby="hub-heading">
+    <dialog ref={dialog} onClose={onPreferencesClose} className="hub-sheet" aria-labelledby="hub-heading">
       <div className="hub-top"><strong id="hub-heading">{settings?t('Настройки уведомлений','Preferences'):t('Уведомления','Notifications')}</strong>
         <button aria-label={t('Закрыть','Close')} onClick={()=>dialog.current.close()}>×</button></div>
       <div className="hub-body">
-        <button onClick={()=>edit(!settings)}>{settings?t('← К событиям','← Back'):t('Настройки и памятные даты','Preferences and dates')}</button>
-        {settings?<Preferences t={t} done={()=>{reload(i=>i+1);edit(false)}}/>:<>
+        {settings?<Preferences t={t} done={()=>{reload(i=>i+1);dialog.current.close()}}/>:<>
+          <Link to="/kin?tab=requests" onClick={()=>dialog.current.close()}>{t('Заявки и приглашения','Requests and invitations')} →</Link>
           <select aria-label={t('Мемориал','Memorial')} value={filter} onChange={e=>choose(e.target.value)}>
             <option value="">{t('Все мемориалы','All memorials')}</option>
             {[...new Map(list.map(n=>[n.mid,n.name]))].map(([id,name])=><option key={id} value={id}>{name}</option>)}

@@ -134,7 +134,7 @@ def is_demo_account(user: User) -> bool:
 
 # ─── Guards ───────────────────────────────────────────────────────────────────
 
-def check_memorial_limit(user: User, db: Session) -> None:
+def check_memorial_limit(user: User, db: Session, lang: str = "en") -> None:
     """
     Raises HTTP 402 if the user has reached their memorial count limit.
     Call before creating a new memorial.
@@ -156,6 +156,12 @@ def check_memorial_limit(user: User, db: Session) -> None:
         .count()
     )
     if owned >= max_memorials:
+        if lang == "ru":
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=f"Достигнут лимит мемориалов на вашем тарифе ({max_memorials}). "
+                       "Проверьте доступные варианты в разделе «Аккаунт и данные».",
+            )
         plan = _effective_plan(user)
         if plan == "free":
             raise HTTPException(

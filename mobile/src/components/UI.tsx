@@ -176,17 +176,19 @@ export function Row({
   body,
   onPress,
   icon = "›",
+  compact,
 }: {
   title: string;
   body?: string;
   onPress: () => void;
   icon?: string;
+  compact?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      style={[s.card, s.row]}
+      style={[compact ? {minHeight: 56, paddingVertical: 10, borderBottomWidth: 1, borderColor: colors.border} : s.card, s.row]}
     >
       <View style={s.grow}>
         <Text style={[s.text, { fontWeight: "600" }]}>{title}</Text>
@@ -213,10 +215,7 @@ export function ErrorText({ error }: { error: string }) {
     </Text>
   ) : null;
 }
-export const message = (error: unknown) =>
-  error instanceof Error
-    ? error.message
-    : "Не удалось выполнить действие. Попробуйте ещё раз.";
+export { message } from "../utils/errors";
 export const years = (person: {
   birth_date?: string | null;
   death_date?: string | null;

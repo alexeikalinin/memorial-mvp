@@ -23,6 +23,8 @@ def test_directory_and_link(families):
     assert not a("GET",query)
     a("GET",path,status=404)
     b("PUT",path,dict(mode="search",town="Орёл"))
+    assert not a("GET",query)
+    b("PUT",path,dict(mode="public",town="Орёл"))
     results = a("GET",query)
     assert [r["id"] for r in results]==[y] and "PRIVATE" not in str(results)
     assert not a("GET",query.replace("1960","1990"))
@@ -35,6 +37,7 @@ def test_directory_and_link(families):
     b("POST",path+"/respond",dict(role="editor"),422)
     b("POST",path+"/respond",dict(link=True))
     b("POST",path+"/respond",dict(link=True),409)
+    b("PUT",f"kin/{y}/settings",dict(mode="private"))
     for who,own,other in ((a,x,y),(b,y,x)):
         graph=who("GET",f"family/memorials/{own}/full-tree")
         leaf=next(n for n in graph["nodes"] if n["memorial_id"]==other)
@@ -69,9 +72,13 @@ def test_code_and_access(families):
     b("POST",f"kin/requests/{rid}/respond",dict(role="viewer"))
     assert a("GET",f"memorials/{y}")["current_user_role"]=="viewer"
     assert len(a("GET",f"family/memorials/{x}/full-tree")["nodes"])==1
+    assert a("GET","kin/requests")[0]["target"]["name"] == "Второй Семья"
     uid=a("GET","auth/me")["id"]
     b("DELETE",f"memorials/{y}/access/{uid}",status=204)
     a("GET",f"memorials/{y}",status=403)
+    for endpoint in ("kin/requests","kin/center","hub/notifications"):
+        assert "Второй Семья" not in str(a("GET",endpoint))
+    assert b("GET","kin/requests")[0]["target"]["name"] == "Второй Семья"
 
 
 def test_follow_up_after_private_link_and_legacy_routes(families):
@@ -115,7 +122,7 @@ def test_exact_duplicates_and_moderated_contribution(families):
     b("PUT", settings, dict(mode="private", town="Орел"))
     assert not a("POST", "kin/matches", match)
     a("POST", f"kin/{y}/memory", dict(content="Праздник"), 404)
-    b("PUT", settings, dict(mode="search", town="Орел"))
+    b("PUT", settings, dict(mode="public", town="Орел"))
     assert [item["id"] for item in a("POST", "kin/matches", match)] == [y]
     assert not a("POST", "kin/matches", {**match, "death_date": "2020-02-03"})
     assert not a("POST", "kin/matches", {**match, "birth_city": "Омск"})
@@ -131,4 +138,5 @@ def test_exact_duplicates_and_moderated_contribution(families):
     assert len(queue) == 1 and queue[0]["content"] == "Праздник"
     b("POST", path + f"/{queue[0]['id']}/approve")
     assert not b("GET", path + "/pending")
+    b("PUT", settings, dict(mode="private"))
     a("GET", f"memorials/{y}", status=403)

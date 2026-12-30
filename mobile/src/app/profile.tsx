@@ -12,7 +12,6 @@ export default function Profile() {
     <ProfileScreen
       user={user}
       onBack={() => router.back()}
-      onCreate={() => router.push("/create")}
       onLogout={logout}
     />
   );

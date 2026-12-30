@@ -1,3 +1,4 @@
+import {message} from "../utils/errors";
 import {disconnect} from "../push/device";
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { Platform } from "react-native";
@@ -78,7 +79,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           if (e instanceof ApiError && e.status === 401) setUser(null);
           else
             setError(
-              e instanceof Error ? e.message : "Не удалось восстановить сессию",
+              message(e),
             );
         }
       } finally {

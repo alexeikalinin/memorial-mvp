@@ -13,10 +13,10 @@ export function eventId(data:unknown, binding:Binding|null, uid:number, base:str
 // to a URL, page or action supplied by the remote notification itself.
 export function target(item?:HubEvent){
   if(!item || item.action==="none") return "/notifications";
-  if(item.action==="requests")return "/kin?tab=outbox";
+  if(item.action==="requests")return "/notifications?tab=outbox";
   if(item.action==="review"&&item.kind!=="memory"){
     if(!item.ref || !["access","kin","family","transfer"].includes(item.kind))return "/notifications";
-    return `/kin?tab=inbox&ref=${item.ref}&kind=${item.kind}` as const;
+    return `/notifications?tab=inbox&ref=${item.ref}&kind=${item.kind}` as const;
   }
   if(!item.mid || !Number.isSafeInteger(item.mid) || item.mid<1)return "/notifications";
   const tab=item.action==="open"&&item.kind==="memory"?"memories":item.action;

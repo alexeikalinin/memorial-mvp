@@ -1,9 +1,10 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 import { useLanguage } from '../contexts/LanguageContext'
 
 export default function ProtectedRoute() {
+  const location=useLocation()
   const { lang } = useLanguage()
   const { user, isLoading, sessionUnavailable } = useAuth()
 
@@ -19,7 +20,8 @@ export default function ProtectedRoute() {
   // but React's setUser() batches and may not have flushed yet when this renders.
   const hasToken = !!localStorage.getItem('authToken')
   if (!user && !hasToken) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/login" replace state={location.pathname==='/' && new URLSearchParams(location.search).get('profile')==='account'
+      ? {from:{pathname:'/?profile=account'}} : undefined} />
   }
 
   if (!user && sessionUnavailable) {

@@ -1,3 +1,4 @@
+import { useVisibleRefresh } from '../utils/useVisibleRefresh'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { memorialsAPI, getMediaUrl as getApiMediaUrl } from '../api/client'
@@ -5,7 +6,7 @@ import { useLanguage } from '../contexts/LanguageContext'
 import ApiMediaImage from './ApiMediaImage'
 import './MediaGallery.css'
 
-function MediaGallery({ memorialId, onReload, coverPhotoId, onSetCover, canEdit = true, refreshKey }) {
+function MediaGallery({ active = true, memorialId, onReload, coverPhotoId, onSetCover, canEdit = true, refreshKey }) {
   const { t } = useLanguage()
   const [media, setMedia] = useState([])
   const [loading, setLoading] = useState(true)
@@ -23,10 +24,12 @@ function MediaGallery({ memorialId, onReload, coverPhotoId, onSetCover, canEdit 
 
   const loadMedia = useCallback(async () => {
     const response = await memorialsAPI.getMedia(memorialId)
+    setError(prev => prev?.key === "media.load_error" ? null : prev)
     setMedia(Array.isArray(response.data) ? response.data : [])
   }, [memorialId])
 
   useEffect(() => {
+    if (!active) return
     let cancelled = false
     setLoading(true)
     setError(null)
@@ -37,7 +40,12 @@ function MediaGallery({ memorialId, onReload, coverPhotoId, onSetCover, canEdit 
       if (!cancelled) { setMedia([]); setError({ key: 'media.load_error' }) }
     }).finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [memorialId, refreshKey])
+  }, [active, memorialId, refreshKey])
+
+  useVisibleRefresh(() => loadMedia().catch(err => {
+    if ([401,403,404].includes(err.response?.status)) setMedia([])
+    setError({key:'media.load_error'})
+  }), active && !uploading && !loading)
 
   const movePhoto = useCallback((direction) => {
     setViewerId(current => {

@@ -1,3 +1,4 @@
+import { useVisibleRefresh } from '../utils/useVisibleRefresh'
 import StoryAudio from './StoryAudio'
 import useStoryDraft from './useStoryDraft'
 import {GUEST_ANSWERS_ENABLED} from '../config/guestAnswers'
@@ -91,26 +92,34 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
     return () => clearTimeout(timer)
   }, [searchQuery])
 
-  const loadMemories = useCallback(async (q = '') => {
+  const listVersion = useRef(0)
+  const [refreshFailed, setRefreshFailed] = useState(false)
+  const loadMemories = useCallback(async (q = '', background = false) => {
+    const version = ++listVersion.current
+    if (!background) setLoading(true)
     try {
-      setLoading(true)
-      setLoadError(null)
       const response = await memorialsAPI.getMemories(memorialId, q || null)
+      if (version !== listVersion.current) return
       setMemories(Array.isArray(response.data) ? response.data : [])
+      setLoadError(null)
+      setRefreshFailed(false)
     } catch (err) {
-      console.error('Error loading memories:', err)
+      if (version !== listVersion.current) return
+      if (background && ![401, 403, 404].includes(err.response?.status)) {
+        setRefreshFailed(true)
+        return
+      }
       setMemories([])
-      setLoadError(
-        err.response?.data?.detail || err.message || t('memoryList.network_error')
-      )
+      setLoadError(err.response?.data?.detail || t('memoryList.network_error'))
     } finally {
-      setLoading(false)
+      if (version === listVersion.current) setLoading(false)
     }
   }, [memorialId, t])
 
   useEffect(() => {
-    loadMemories(debouncedQuery)
-  }, [debouncedQuery, loadMemories])
+    if (active) loadMemories(debouncedQuery)
+  }, [active, debouncedQuery, loadMemories])
+  useVisibleRefresh(() => loadMemories(debouncedQuery, true), active)
 
   const startRecording = async () => {
     const attempt = ++requestId.current
@@ -481,6 +490,10 @@ function MemoryList({ memorialId, memorialName, onReload, canEdit = true, canMod
         </div>
       )}
 
+      <button type="button" className="hub-pill" disabled={loading} onClick={() => loadMemories(debouncedQuery)}>
+        {en ? 'Refresh' : 'Обновить'}
+      </button>
+      {refreshFailed && <p role="status">{en ? 'Showing the last loaded stories. Retry when online.' : 'Показаны ранее загруженные воспоминания. Повторите обновление при подключении к сети.'}</p>}
       <div className="memory-search">
         <input
           type="text"

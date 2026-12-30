@@ -1,3 +1,5 @@
+import { RelativeChooser } from "./RelativeChooser";
+import type { KinRelation } from "../utils/kin";
 import { DateField } from "./DateField";
 import React, { useRef, useState } from "react";
 import { Switch, Text, View } from "react-native";
@@ -48,7 +50,7 @@ export function FamilySearch({ api, root, onSelect }: {
   }
   return (
     <View style={s.card}>
-      <Field label="Поиск по всему дереву" placeholder="Имя, фамилия или год" maxLength={255} value={query} onChangeText={clear}
+      <Field label="Найти в этом дереве" placeholder="Имя, фамилия или год" maxLength={255} value={query} onChangeText={clear}
         returnKeyType="search" onSubmitEditing={() => void search()} />
       <Button secondary label="Найти" busy={busy} disabled={!query.trim()} onPress={() => void search()} />
       <ErrorText error={error} />
@@ -73,6 +75,7 @@ export function CardForm({ api, node, editing, onSaved, onCancel }: {
   onCancel: () => void;
 }) {
   const initial = editing ? node : undefined;
+  const [existing, setExisting] = useState<KinRelation>();
   const [relation, setRelation] = useState("");
   const [more, setMore] = useState(false);
   const [name, setName] = useState(initial?.name ?? "");
@@ -104,6 +107,8 @@ export function CardForm({ api, node, editing, onSaved, onCancel }: {
     }
   }
 
+  if (existing) return <RelativeChooser id={node.memorial_id} relation={existing}
+    onCancel={() => setExisting(undefined)} onDone={onSaved}/>;
   return (
     <View style={s.card}>
       {!editing && !relation ? <>
@@ -118,6 +123,9 @@ export function CardForm({ api, node, editing, onSaved, onCancel }: {
         {!editing && <Button secondary disabled={busy}
           label={`${relations.find(([key]) => key === relation)?.[1]} · Изменить родство`}
           onPress={() => setRelation("")} />}
+        {!editing && node.memorial_id>0 && ["parent","child","sibling","spouse"].includes(relation) &&
+          <Button secondary label="Выбрать существующий мемориал" disabled={busy}
+            onPress={()=>setExisting(relation as KinRelation)} />}
         <Field label="Имя и фамилия" value={name} onChangeText={setName} editable={!busy} maxLength={255} />
         <GenderSelect value={gender} onChange={setGender} />
         <DateField label="Дата рождения · необязательно" value={birth}

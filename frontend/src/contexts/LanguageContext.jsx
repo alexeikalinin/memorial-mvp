@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import ru from '../locales/ru'
 import en from '../locales/en'
 
@@ -37,7 +37,7 @@ export function LanguageProvider({ children }) {
     localStorage.setItem('lang', newLang)
   }
 
-  const t = (key, params = {}) => {
+  const t = useCallback((key, params = {}) => {
     const keys = key.split('.')
     let val = translations[lang]
     for (const k of keys) {
@@ -50,14 +50,14 @@ export function LanguageProvider({ children }) {
       )
     }
     return val ?? key
-  }
+  }, [lang])
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = lang === 'en' ? 'en' : 'ru'
       document.title = t('nav.page_title')
     }
-  }, [lang])
+  }, [lang, t])
 
   return (
     <LanguageContext.Provider value={{ lang, setLang, t }}>

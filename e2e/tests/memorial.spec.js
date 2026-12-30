@@ -23,7 +23,7 @@ test.describe("Создание и управление мемориалами",
     await page.goto(`/memorials/${id}`);
 
     const openTimeline = async () => {
-      await page.locator('.memorial-shortcuts .memory-more > summary').click();
+      await page.locator('[data-tour="tab-memories"]').click();
       await page.locator('[data-tour="tab-timeline"]').click();
     };
     await openTimeline();

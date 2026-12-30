@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Modal, Switch, Text, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { ApiError, type AccessRequest, type ChatMember, type MobileApi, type OwnershipTransfer, type SharedRole, type User } from "../api/client";
+import { ApiError, type ChatMember, type MobileApi, type OwnershipTransfer, type SharedRole, type User } from "../api/client";
 import { useSession } from "../auth/session";
 import { colors, styles as s } from "../theme";
 import { Button, ErrorText, Field, Row, Screen } from "./UI";
@@ -56,7 +56,7 @@ export function PageAccess(props: PageProps) {
   const [open, setOpen] = useState(false);
   if (!user) return null;
   return <>
-    <Row title="Управление доступом" body={props.ownerId === user.id ? "Участники, запросы и передача страницы" : "Участники и запросы"} onPress={() => setOpen(true)} />
+    <Row compact title="Участники и права" body={props.ownerId === user.id ? "Приглашения, роли и передача владения" : "Участники и роли"} onPress={() => setOpen(true)} />
     {open && <AccessPanel {...props} user={user} close={() => setOpen(false)} />}
   </>;
 }
@@ -65,7 +65,6 @@ type Tab = "people" | "grant" | "transfer";
 function AccessPanel({ api, id, ownerId, name, onChange, user, close }: PageProps & { user: User; close: () => void }) {
   const [tab, setTab] = useState<Tab>("people");
   const [members, setMembers] = useState<ChatMember[]>([]);
-  const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [pending, setPending] = useState<OwnershipTransfer>();
   const [transferUnavailable, setTransferUnavailable] = useState(false);
   const [email, setEmail] = useState("");
@@ -81,11 +80,10 @@ function AccessPanel({ api, id, ownerId, name, onChange, user, close }: PageProp
   useEffect(() => {
     let active = true;
     // Older servers can still handle per-page access without the transfer inbox.
-    Promise.all([api.chatMembers(id), api.accessRequests(id), owner ? api.ownershipTransfers().catch(() => null) : []])
-      .then(([list, inbox, transfers]) => {
+    Promise.all([api.chatMembers(id), owner ? api.ownershipTransfers().catch(() => null) : []])
+      .then(([list, transfers]) => {
         if (!active) return;
         setMembers(list);
-        setRequests(inbox);
         setTransferUnavailable(transfers === null);
         setPending(transfers?.find(t => t.memorial_id === id && t.status === "pending" && t.from_user_id === user.id));
         setLoaded(true);
@@ -132,20 +130,6 @@ function AccessPanel({ api, id, ownerId, name, onChange, user, close }: PageProp
             setPending(undefined);
           }, "Передача отменена.")} />
         </View> : <Button secondary label="Передать владение" disabled={busy} onPress={() => navigate("transfer")} />)}
-        <Text style={s.h2}>Запросы на доступ · {requests.length}</Text>
-        {!requests.length && <Text style={s.small}>Новых запросов нет.</Text>}
-        {requests.map(req => <View key={req.id} style={s.card}>
-          <Text selectable style={s.text}>{req.user_email}</Text>
-          <Text style={s.text}>{roles[req.requested_role]}</Text>
-          {!!req.message && <Text style={s.subtitle}>{req.message}</Text>}
-          {(["approve", "reject"] as const).map(decision => <Button key={decision} secondary={decision === "reject"}
-            label={decision === "approve" ? "Одобрить запрос" : "Отклонить запрос"} disabled={busy}
-            onPress={() => void run(async () => {
-              const entry = await api.reviewAccess(id, req.id, decision);
-              if (entry) updateMember(entry);
-              setRequests(list => list.filter(row => row.id !== req.id));
-            }, decision === "approve" ? "Доступ открыт." : "Запрос отклонён.")} />)}
-        </View>)}
         <Text style={s.h2}>Кто имеет доступ</Text>
         {members.map(m => <View key={m.user_id} style={s.card}>
           <Text selectable style={s.text}>{m.user_email}</Text>
@@ -170,7 +154,7 @@ function AccessPanel({ api, id, ownerId, name, onChange, user, close }: PageProp
         navigate("people"); setLoadError(""); setLoaded(false); setRefresh(value => value + 1);
       }} />}
       {tab !== "people" && <>
-        <Text style={s.text}>{tab === "grant" ? "Доступ получит только указанный аккаунт. Страница не станет публичной." : "Новый владелец сможет управлять доступом и удалить страницу. Ему нужно подтвердить почту и принять приглашение в профиле."}</Text>
+        <Text style={s.text}>{tab === "grant" ? "Доступ получит только указанный аккаунт. Страница не станет публичной." : "Новый владелец сможет управлять доступом и удалить страницу. Ему нужно подтвердить почту и принять приглашение в разделе «Уведомления»."}</Text>
         <Field label={tab === "grant" ? "Почта участника" : "Почта нового владельца"} value={email} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" editable={!busy && !confirm} onChangeText={setEmail} />
         {self && <ErrorText error="Укажите почту другого человека." />}
         {tab === "grant" ? <>

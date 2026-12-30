@@ -30,7 +30,7 @@
   color:var(--text-muted);background:var(--surface-warm);border-color:var(--border)
 }
 .layout .header .nav a.nav-cta,.layout .btn.btn-primary,.layout .btn.btn-memorial,
-.layout .memorial-shortcuts-grid button[aria-pressed=true],.layout .home .directory-views [aria-pressed=true] {
+.layout .memorial-shortcuts-grid button[aria-pressed=true],.layout .home .directory-views:focus {
   background: var(--accent-dark);border-color:transparent;color:#281d13
 }
 .layout:has(.memorial-detail,.memorial-public) .header .nav a.nav-cta {

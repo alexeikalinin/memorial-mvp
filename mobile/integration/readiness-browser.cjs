@@ -12,7 +12,7 @@ try{
  await expect(p.getByRole('button',{name:/^Воспоминания/})).toBeVisible();console.log('OVERVIEW',await p.locator('body').innerText());await p.screenshot({path:path.join(out,'overview-390.png'),fullPage:true});
  for(const width of [320,430,768]){await p.setViewportSize({width,height:900});await expect.poll(()=>p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await p.screenshot({path:path.join(out,`overview-${width}.png`),fullPage:true});}
  await p.setViewportSize({width:390,height:844});
- for(const name of [/^Родные/,/^История жизни/,/^Фото и записи/,/^Воспоминания/]){
+ for(const name of [/^Семья/,/^Диалог/,/^Фото и записи/,/^Воспоминания/]){
  await p.getByRole('button',{name}).click();await p.waitForTimeout(350);console.log(String(name),await p.locator('body').innerText());await p.screenshot({path:path.join(out,`${String(name).replace(/[^а-яa-z]/gi,'')}-390.png`),fullPage:true});await p.getByRole('button',{name:'Назад',exact:true}).click();}
  const web=await ctx.newPage();const login=await ctx.request.post('http://127.0.0.1:8000/api/v1/auth/login',{data:{email:'mobile-qa@example.com',password:'MobileTest123!'}});const token=(await login.json()).access_token;
  await web.goto('http://localhost:5188/login');await web.evaluate(t=>localStorage.setItem('authToken',t),token);

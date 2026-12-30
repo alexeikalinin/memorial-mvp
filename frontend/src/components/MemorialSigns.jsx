@@ -1,5 +1,5 @@
 import MemorialDialog from './MemorialDialog'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import apiClient from '../api/client'
 import { getVisitorId } from '../utils/visitorIdentity'
 import { FLOWER_TYPES, FLOWER_COLORS, CANDLE_TYPES, FlowerArtwork, MemorialCandle, signDescription } from './MemorialAppearance'
@@ -22,7 +22,7 @@ export function MemorialSigns({ memorialId, lang, onChange }) {
   const picker = useRef(null)
   const ru = lang === 'ru'
 
-  async function load() {
+  const load = useCallback(async () => {
     const version = requestVersion.current
     try {
       const { data } = await apiClient.get(`/memorials/${memorialId}/signs`)
@@ -31,12 +31,13 @@ export function MemorialSigns({ memorialId, lang, onChange }) {
     } catch {
       if (version === requestVersion.current) setLoadError(ru ? 'Не удалось обновить знаки памяти.' : 'Could not refresh signs.')
     }
-  }
+  }, [memorialId, onChange, ru])
   useEffect(() => {
-    requestVersion.current++; setItems([]); setConfirmation(''); load()
+    const version = ++requestVersion.current
+    setItems([]); setConfirmation(''); load()
     const timer = setInterval(load, 60000)
-    return () => { requestVersion.current++; clearInterval(timer) }
-  }, [memorialId])
+    return () => { requestVersion.current = version + 1; clearInterval(timer) }
+  }, [load])
   useEffect(() => {
     if (!choice) return
     const update = () => {

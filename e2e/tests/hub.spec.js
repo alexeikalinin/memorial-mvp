@@ -23,7 +23,7 @@ test('Two accounts · exact match, private controls, moderation and receipts',as
     await page.waitForURL(/memorials\/\d+/)
     const id=page.url().match(/memorials\/(\d+)/)[1]
     await page.goto('/kin?tab=settings&source='+id)
-    await expect(page.getByText('Публичный в поиске')).toBeVisible()
+    await expect(page.getByRole('button',{name:'Публичный',exact:true})).toBeVisible()
     await expect(page.getByText('Имя, фамилия, ID, код или ссылка')).toHaveCount(0)
     await prepare(other)
     await other.click('button[type=submit]')
@@ -42,7 +42,10 @@ test('Two accounts · exact match, private controls, moderation and receipts',as
     await expect(page.getByText('Решение сохранено')).toBeVisible()
     await other.click('.hub-bell')
     await expect(other.getByText('Ваше воспоминание опубликовано')).toBeVisible()
-    await other.getByText('Настройки и памятные даты').click()
+    await other.locator('.hub-sheet').getByRole('button',{name:'Закрыть'}).click()
+    await other.locator('.account-menu > summary').click()
+    await expect(other.locator('.nav-auth').getByText('Найти мемориал')).toHaveCount(0)
+    await other.getByText('Уведомления и даты').click()
     await expect(other.getByText('Поздравление в мой день рождения')).toBeVisible()
     expect(await other.locator('.hub-sheet').evaluate(d=>d.scrollWidth-d.clientWidth)).toBeLessThanOrEqual(1)
   }finally{await other.close()}

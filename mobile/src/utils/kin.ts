@@ -1,3 +1,4 @@
+import {websitePath} from "../navigation/links";
 export const visibility = {
   private: ["Закрыто", "Страницу видят только участники с доступом."],
   code: [
@@ -87,10 +88,15 @@ export type KinRequest = {
   granted: KinRole;
 };
 export function kinCode(raw: string) {
-  const value = raw
-    .trim()
-    .replace(/^https:\/\/(?:www\.)?vspomin\.ai\/app\/kin\/?#/i, "")
-    .toUpperCase();
+  let value = raw.trim();
+  if (/^https?:/i.test(value)) {
+    try {
+      const url = new URL(value);
+      if (websitePath(url)?.replace(/\/$/,"") !== "/kin") return null;
+      value = url.hash.slice(1);
+    } catch { return null; }
+  }
+  value = value.toUpperCase();
   return /^VSP(?:-[A-Z0-9]{4}){4}$/.test(value) ? value : null;
 }
 export function kinDetails(row: KinResult) {

@@ -1,3 +1,4 @@
+import { useVisibleRefresh } from '../utils/useVisibleRefresh'
 import {Favorite} from '../components/Hub'
 import {NameFields,PersonDate} from '../components/Identity'
 import MemorialDialog from '../components/MemorialDialog'
@@ -7,7 +8,7 @@ import MemorialActions from '../components/MemorialActions'
 import { fullMemorialDate } from '../utils/memorialDates'
 import {memorialName} from '../utils/memorialName'
 import PrivateMemorialAccess from '../components/PrivateMemorialAccess'
-import { useState, useEffect } from 'react'
+import { useCallback, useRef, useState, useEffect } from 'react'
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { memorialsAPI, invitesAPI, accessAPI } from '../api/client'
 import { useAuth } from '../context/AuthContext'
@@ -50,10 +51,10 @@ function MemorialDetail() {
   const [signs, setSigns] = useState(null)
   const [showSignsJournal, setShowSignsJournal] = useState(false)
   const [voice,setVoice]=useState(0)
-  useEffect(()=>{
-    if(searchParams.has('signs')) setShowSignsJournal(true)
-    if(searchParams.has('voice')) setVoice(n=>n+1)
-  },[id,searchParams.get('signs'),searchParams.get('voice')])
+  const signsRequested=searchParams.has('signs')
+  const voiceRequested=searchParams.has('voice')
+  useEffect(()=>setShowSignsJournal(signsRequested),[id,signsRequested])
+  useEffect(()=>setVoice(voiceRequested?1:0),[id,voiceRequested])
   const [editFormData, setEditFormData] = useState({
     name: '',
     description: '',
@@ -103,9 +104,6 @@ function MemorialDetail() {
   }
   const [pendingMemoriesLoading, setPendingMemoriesLoading] = useState(false)
 
-  useEffect(() => {
-    loadMemorial()
-  }, [id])
 
   useEffect(() => {
     setMountedTabs(new Set(['media']))
@@ -114,8 +112,9 @@ function MemorialDetail() {
     setPreviousLook(undefined)
     setShowAppearance(false)
     setSharing(false)
-    setShowSignsJournal(searchParams.has("signs"))
-    setVoice(searchParams.has("voice")?1:0)
+    setEditing(false)
+    setShowAccessPanel(false)
+    setPendingMemories([])
   }, [id])
 
   useEffect(() => {
@@ -149,15 +148,21 @@ function MemorialDetail() {
     return () => { cancelled = true; clearInterval(timer) }
   }, [id, memorial?.owner_id, user?.id])
 
-  const loadMemorial = async () => {
-    setError(null);setAccessDenied(false)
+  const pageVersion = useRef(0)
+  const loadMemorial = useCallback(async (background = false) => {
+    const version = ++pageVersion.current
     try {
-      if (!memorial) setLoading(true)
       const response = await memorialsAPI.get(id)
+      if (pageVersion.current !== version) return
+      setError(null)
+      setAccessDenied(false)
       setMemorial(response.data)
+      if (response.data.current_user_role !== 'owner') setShowAccessPanel(false)
+      if (response.data.owner_id !== user?.id) setPendingMemories([])
+      if (background) return
       if (response.data.owner_id === user?.id) {
         setPendingMemoriesLoading(true)
-        memorialsAPI.getPendingMemories(id).then(res => setPendingMemories(res.data))
+        memorialsAPI.getPendingMemories(id).then(res => {if (pageVersion.current === version) setPendingMemories(res.data)})
           .catch(() => setPendingMemories([])).finally(() => setPendingMemoriesLoading(false))
       }
       // Заполняем форму редактирования
@@ -178,12 +183,22 @@ function MemorialDetail() {
         maiden_name: response.data.maiden_name || '',
       })
     } catch (err) {
-      setAccessDenied([401,403].includes(err.response?.status))
+      if (version !== pageVersion.current) return
+      const status = err.response?.status
+      if (background && ![401, 403, 404].includes(status)) return
+      setMemorial(null)
+      setAccessDenied([401,403].includes(status))
       setError(err.response?.data?.detail || t('detail.error_load'))
     } finally {
-      setLoading(false)
+      if (version === pageVersion.current) setLoading(false)
     }
-  }
+  }, [id, user?.id, t])
+
+  useEffect(() => {
+    setLoading(true)
+    loadMemorial()
+  }, [loadMemorial])
+  useVisibleRefresh(() => loadMemorial(true), !loading)
 
   const handleDelete = async () => {
     if (!confirm(t('detail.delete_confirm', { name: memorial.name }))) return
@@ -468,9 +483,6 @@ function MemorialDetail() {
           settings={memorial.appearance_settings} lang={lang} signs={signs}
           editPhoto={canEdit && (
             <div className="cover-owner">
-              <button type="button" onClick={() => setShowAppearance(true)}>
-                {lang === 'ru' ? 'Оформление' : 'Appearance'}
-              </button>
               <button type="button" className="cover-edit" onClick={() => setPortraitEditor({ kind: 'cover' })}>
                 {t(memorial.cover_photo_id ? 'portraits.change_cover' : 'portraits.add_cover')}
               </button>
@@ -481,79 +493,44 @@ function MemorialDetail() {
       {showWelcome && <FirstSteps key={id} lang={lang} go={selectSection} portrait={()=>setPortraitEditor({kind:'cover'})}
         invite={openInviteModal} close={()=>{setShowWelcome(false);navigate(location.pathname+location.search,{replace:true,state:null})}}
         tour={()=>{setShowWelcome(false);setShowTour(true)}}/>}
-      <MemorialActions chat={memorial.allow_chat!==false} active={activeTab}
+      <MemorialActions chat={memorial.allow_chat!==false} active={activeTab==='timeline'?'memories':activeTab}
         showFamily onSelect={selectSection}
         onShare={memorial.is_public || isOwner ? () => setSharing(true) : undefined}
         pending={isActualOwner ? pendingMemories.length : 0}>
         <Favorite key={id} mid={id}/>
-        <details className="memory-more">
-          <summary>{canEdit?(lang==='en'?'Manage memorial':'Управление страницей'):t('tabs.timeline')}</summary>
+        {canEdit && <details className="memory-more">
+          <summary>{lang==='en'?'Manage memorial':'Управление страницей'}</summary>
           <div className="memory-tools hub-tools" onClick={e => { if (e.target.closest('button')) e.currentTarget.parentElement.open = false }}>
-            {canEdit&&<>
-              <strong>{lang==='en'?'Voice and appearance':'Голос и оформление'}</strong>
-              {isActualOwner&&<button onClick={()=>{selectSection('chat');setVoice(n=>n+1)}}>{lang==='en'?'Set up voice':'Настроить голос'}</button>}
-              <button onClick={()=>{setShowAppearance(true);window.scrollTo(0,0)}}>{lang==='en'?'Appearance':'Оформление'}</button>
-              <strong>{lang==='en'?'Content':'Материалы'}</strong>
-              {['media','memories','family'].map((key,i)=><button key={key} onClick={()=>selectSection(key)}>{(lang==='en'?['Photos','Memories','Family tree']:['Фото и записи','Воспоминания','Семейное дерево'])[i]}</button>)}
-            </>}
-            <button type="button" aria-pressed={activeTab === 'timeline'}
-              data-tour="tab-timeline" onClick={() => selectSection('timeline')}>{t('tabs.timeline')}</button>
-            {isActualOwner && <button type="button" className="btn-icon" onClick={() => setShowSignsJournal(true)}>{lang === 'ru' ? 'Знаки памяти' : 'Signs of remembrance'}</button>}
-            {canEdit && (
-              <button
-                className="btn-edit-header"
-                onClick={async () => { await loadMemorial(); setEditing(true); requestAnimationFrame(() => document.querySelector('.memorial-edit-wrap')?.scrollIntoView()) }}
-                title={t('detail.btn_edit')}
-              >
-                ✎ {t('detail.btn_edit')}
-              </button>
-            )}
-            {isActualOwner&&<>
-              <strong>{lang==='en'?'Privacy and access':'Приватность и доступ'}</strong>
-              <Link to={'/kin?tab=settings&source='+id}>{lang==='en'?'Privacy and chat':'Приватность и диалог'}</Link>
-              <Link to="/kin?tab=requests">{lang==='en'?'Requests':'Обращения'}</Link>
-              <button onClick={()=>setSharing(true)}>{lang==='en'?'Link, QR and ID':'Ссылка, QR-код и ID'}</button>
-            </>}
-            {isOwner && (
-              <button
-                className="btn-icon"
-                onClick={openInviteModal}
-                title={t('detail.btn_invite')}
-              >
-                ✉ {t('detail.btn_invite')}
-              </button>
-            )}
-            {isOwner && (
-              <button
-                className="btn-icon"
-                onClick={openAccessPanel}
-                title={t('detail.btn_access')}
-              >
-                {lang==="en"?"Members and ownership":"Участники и передача прав"}
-              </button>
-            )}
-            {isOwner&&<strong>{lang==='en'?'Delete page':'Удаление страницы'}</strong>}
-            {isOwner && (
-              <button
-                className="btn-danger"
-                onClick={handleDelete}
-                disabled={deleting}
-                title={t('detail.btn_delete')}
-              >
-                {deleting ? t('detail.deleting') : `✕ ${lang === 'ru' ? 'Удалить мемориал' : 'Delete memorial'}`}
-              </button>
-            )}
-            <button
-              type="button"
-              className="onboarding-help-btn"
-              onClick={() => setShowTour(true)}
-              title={t('onboarding.help_button')}
-              aria-label={t('onboarding.help_button')}
-            >
-              ? {lang === 'ru' ? 'Как пользоваться' : 'How to use'}
+            <strong>{lang==='en'?'Details and appearance':'Сведения и оформление'}</strong>
+            <button type="button" className="btn-edit-header" title={t('detail.btn_edit')}
+              onClick={async()=>{await loadMemorial();setEditing(true);requestAnimationFrame(()=>document.querySelector('.memorial-edit-wrap')?.scrollIntoView())}}>
+              {t('detail.btn_edit')}
             </button>
+            <button onClick={()=>{setShowAppearance(true);window.scrollTo(0,0)}}>{lang==='en'?'Appearance':'Оформление'}</button>
+            {isActualOwner&&<>
+              <strong>{lang==='en'?'Chat and voice':'Диалог и голос'}</strong>
+              <Link to={'/kin?tab=settings&source='+id+'&section=chat'}>{lang==='en'?'Chat and family memories':'Диалог и семейный контекст'}</Link>
+              {memorial.allow_chat!==false&&<button onClick={()=>{selectSection('chat');setVoice(n=>n+1)}}>{lang==='en'?'Set up voice':'Настроить голос'}</button>}
+            </>}
+            {isOwner&&<>
+              <strong>{lang==='en'?'Access and members':'Доступ и участники'}</strong>
+              {isActualOwner&&<>
+                <Link to={'/kin?tab=settings&source='+id}>{lang==='en'?'Visibility and permissions':'Видимость и разрешения'}</Link>
+                <Link to={'/kin?tab=requests&source='+id}>{lang==='en'?'Page requests':'Заявки по странице'}</Link>
+                <button onClick={()=>setShowSignsJournal(true)}>{lang==='en'?'Signs of remembrance':'Знаки памяти'}</button>
+              </>}
+              <button onClick={openInviteModal} title={t('detail.btn_invite')}>{t('detail.btn_invite')}</button>
+              <button onClick={openAccessPanel} title={t('detail.btn_access')}>{lang==='en'?'Members and ownership':'Участники и передача прав'}</button>
+            </>}
+            {isActualOwner&&<button className="btn-danger" onClick={handleDelete} disabled={deleting} title={t('detail.btn_delete')}>
+              {deleting?t('detail.deleting'):(lang==='ru'?'Удалить мемориал':'Delete memorial')} «{memorial.name}»
+            </button>}
           </div>
-        </details>
+        </details>}
+        <button type="button" className="onboarding-help-btn" onClick={()=>setShowTour(true)}
+          title={t('onboarding.help_button')} aria-label={t('onboarding.help_button')}>
+          ? {lang==='ru'?'Как пользоваться':'How to use'}
+        </button>
       </MemorialActions>
       {memorial.allow_signs!==false&&<MemorialSigns memorialId={id} lang={lang} onChange={setSigns} />}
       {showSignsJournal && isActualOwner && <MemorialSignsJournal memorialId={id} lang={lang} onClose={() => setShowSignsJournal(false)} />}
@@ -615,9 +592,14 @@ function MemorialDetail() {
       )}
 
       <div className="tab-content memory-content-start">
+        {(activeTab==='memories'||activeTab==='timeline')&&<div className="hub-tools">
+          <button type="button" aria-pressed={activeTab==='memories'} onClick={()=>selectSection('memories')}>{lang==='ru'?'Список':'List'}</button>
+          <button type="button" aria-pressed={activeTab==='timeline'} data-tour="tab-timeline" onClick={()=>selectSection('timeline')}>{t('tabs.timeline')}</button>
+        </div>}
         {mountedTabs.has('media') && (
           <div style={{ display: activeTab === 'media' ? 'block' : 'none' }}>
             <MediaGallery
+              active={activeTab === 'media'}
               memorialId={id}
               onReload={() => { setAlbumRevision(n => n + 1); loadMemorial() }}
               coverPhotoId={memorial.cover_photo_id}
@@ -665,10 +647,6 @@ function MemorialDetail() {
       {showAccessPanel && (
         <MemorialDialog className="memorial-access" title={t('detail.access_title')}
           closeLabel={lang === 'ru' ? 'Закрыть' : 'Close'} onClose={() => setShowAccessPanel(false)}>
-            {isActualOwner && <div className="kin-shortcut">
-              <button type="button" className="btn btn-secondary" onClick={()=>navigate('/kin?tab=settings&source='+id)}>{lang==='ru'?'Приватность':'Find a memorial · visibility and code'}</button>
-              <button type="button" className="btn btn-secondary" onClick={()=>navigate('/kin?tab=requests&source='+id)}>{lang==='ru'?'Центр обращений':'Family requests'}</button>
-            </div>}
             {user?.is_service_owner && <section className="invite-form">
               <h4>{lang === 'ru' ? 'Администраторы сервиса' : 'Service administrators'}</h4>
               <p>{lang === 'ru' ? 'Администратор получает доступ ко всем мемориалам и функциям без тарифных лимитов. Только вы можете назначать и снимать эти права. Получатель должен зарегистрироваться и подтвердить почту.' : 'Administrators can access all memorials and features without plan limits. Only you can grant or revoke these rights. Recipients must register and verify their email.'}</p>

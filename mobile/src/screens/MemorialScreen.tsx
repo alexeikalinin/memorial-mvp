@@ -5,22 +5,16 @@ import { Bell,Favorite } from "../components/Hub";
 import { MemorialSigns } from "../components/MemorialSigns";
 import { MemorialMenu } from "../components/MemorialMenu";
 import { memorialActions } from "../utils/memorialActions";
-
-
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AppState,
-
-
   Text,
   View,
-
   BackHandler,
   Alert,
   ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import type {
@@ -35,6 +29,7 @@ import {
   Empty,
   ErrorText,
 
+  Field,
   Row,
   Screen,
   message,
@@ -45,7 +40,10 @@ import { PrivateRequest } from "../components/PrivateRequest";
 import { SharePage } from "../components/SharePage";
 import { PublicMemoryComposer } from "../components/PublicMemoryComposer";
 import { Relatives } from "../components/Relatives";
-import { FirstSteps } from "../components/FirstSteps";
+import { Choices } from "../components/KinSearch";
+import { KinVisibility } from "../components/KinSettings";
+import { useScreenRefresh } from "../utils/useScreenRefresh";
+import { FirstSteps, PortraitPicker } from "../components/FirstSteps";
 import { SceneGallery } from "../components/SceneGallery";
 import { MemorialCover } from "../components/MemorialCover";
 import { AudioPlayer, MediaItem } from "../components/MediaPlayers";
@@ -62,17 +60,17 @@ type Section =
   | "chat"
   | "relatives"
   | "timeline"
-  | "manage" | "voice" | "review" | "signs" | "details" | "appearance" | "dialog";
+  | "manage" | "access" | "review" | "signs" | "details" | "dialog";
 const labels: Record<Section, string> = {
   overview: "Страница близкого",
   share: "Поделиться",
   memories: "Воспоминания",
   materials: "Фото и записи",
-  chat: "Разговор",
+  chat: "Диалог",
   relatives: "Семейное дерево",
-  timeline: "История жизни",
-  manage: "Управление", voice:"Голос",review:"На рассмотрении",signs:"Знаки памяти",
-  details:"Сведения",appearance:"Оформление",dialog:"Настройки диалога",
+  timeline: "Хронология",
+  manage: "Управление страницей", access:"Доступ и участники",review:"На рассмотрении",signs:"Знаки памяти",
+  details:"Сведения и оформление",dialog:"Диалог и голос",
 };
 function MemorialContent({
   api,
@@ -115,6 +113,8 @@ function MemorialContent({
   const generation = useRef(0);
   const sectionRequest = useRef(0);
   const editDirty = useRef(false);
+  const [confirmDelete,setConfirmDelete]=useState(false);
+  const [deletion,setDeletion]=useState("");
   const [editError, setEditError] = useState("");
   const [saved, setSaved] = useState(false);
   const markEdited = () => {
@@ -132,25 +132,43 @@ function MemorialContent({
     try {
       if(next==="relatives") setFamilyRevision(value => value + 1);
       if(next==="timeline"){const data=await api.getTimeline(id);if(request===sectionRequest.current)setTimeline(data)}
-      if((next==="manage"||next==="review"||next==="memories")&&owner){const data=await api.getPendingMemories(id);if(request===sectionRequest.current)setPending(data)}
+      if(next==="review"&&owner){const data=await api.getPendingMemories(id);if(request===sectionRequest.current)setPending(data)}
     }catch(e){if(request===sectionRequest.current)setError(message(e))}
     finally{if(request===sectionRequest.current)setSectionLoading(false)}
   }, [api, id]);
-  const load = useCallback(async () => {
+  const previousRole = useRef<Memorial["current_user_role"]>(undefined);
+  const load = useCallback(async (silent = false) => {
     const request = ++generation.current;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const result = await api.getMemorial(id);
       if (request !== generation.current) return;
       setDenied(false);
-      setPerson(result);
       const owner=result.current_user_role==="owner";
-      if(owner) void api.privacy(id).then(p=>{if(request===generation.current)setContext(!!p.allow_family_context)}).catch(()=>{if(request===generation.current)setContext(false)});
+      const changed=previousRole.current!==undefined && previousRole.current!==result.current_user_role;
+      previousRole.current=result.current_user_role;
+      if(changed){
+        sectionRequest.current++;
+        setSection("overview");setSectionLoading(false);
+        setPending([]);setTimeline([]);setSavedAnswers([]);setBranches([]);
+        setCompose(false);setFromManage(false);setEditingMemory(null);
+        setDeleteMemoryId(null);setConfirmDelete(false);setDeletion("");
+        if(!owner&&result.current_user_role!=="editor")editDirty.current=false;
+      }
+      setPerson(result);
+      setContext(owner && !!result.allow_family_context);
+      if(!changed && section==="timeline" && result.current_user_role){
+        void api.getTimeline(id).then(rows=>{if(request===generation.current)setTimeline(rows)}).catch(e=>{if(request===generation.current)setError(message(e))});
+      }
+      if(!changed && section==="review" && owner){
+        void api.getPendingMemories(id).then(rows=>{if(request===generation.current)setPending(rows)}).catch(e=>{if(request===generation.current)setError(message(e))});
+      }
+      if(owner && result.allow_family_context===undefined) void api.privacy(id).then(p=>{if(request===generation.current)setContext(!!p.allow_family_context)}).catch(()=>{if(request===generation.current)setContext(false)});
       const tab=pendingShortcut.current;
       pendingShortcut.current=undefined;
       if(tab==="memories"&&result.current_user_role) void openSection("memories",owner);
       if(tab==="signs"&&(owner||result.allow_signs!==false))void openSection("signs",owner);
-      if(owner&&(tab==="review"||tab==="voice"||tab==="manage")) void openSection(tab,true);
+      if(owner&&(tab==="review"||tab==="voice"||tab==="manage"||tab==="access")) void openSection(tab==="voice"?"dialog":tab,true);
       if (result.current_user_role === "owner" || result.current_user_role === "editor") {
         // The list endpoint includes private recording permissions, unlike the overview.
         void api.listMemories(id).then(memories => {
@@ -164,30 +182,22 @@ function MemorialContent({
     } catch (e) {
       if(request !== generation.current)return;
       if(e instanceof ApiError && [401,403,404].includes(e.status)){
+        sectionRequest.current++;setPending([]);setTimeline([]);setBranches([]);setCompose(false);setEditingMemory(null);setSavedAnswers([]);
         setPerson(null);setDenied(e.status!==404);setSection("overview");
         setError(e.status===404?"Страница недоступна":"");
       }else setError(message(e));
     } finally {
       if (request === generation.current) setLoading(false);
     }
-  }, [api, id, openSection]);
-  useFocusEffect(
-    useCallback(() => {
-      void load();
-      const sub = AppState.addEventListener("change", (state) => {
-        if (state === "active") void load();
-      });
-      return () => {
-        generation.current++;
-        sub.remove();
-      };
-    }, [load]),
-  );
+  }, [api, id, openSection, section]);
+  useScreenRefresh(load,useCallback(()=>{generation.current++;},[]));
   const leaveStory=useRef<(() => void) | null>(null);
   const back = useCallback(() => {
+    setConfirmDelete(false);setDeletion("");
     if(compose && leaveStory.current){leaveStory.current();return}
     if (section === "relatives" && branches.length) setBranches(path => path.slice(0, -1));
     else if (compose) setCompose(false);
+    else if(section==="timeline")setSection("memories");
     else if(fromManage&&section!=="manage"){setFromManage(false);setSection("manage")}
     else if (section !== "overview"){setFromManage(false); setSection("overview")}
     else onBack();
@@ -201,7 +211,16 @@ function MemorialContent({
     return () => sub.remove();
   }, [back, section, compose]);
   const open = (next: Section) => openSection(next, person?.current_user_role === "owner");
-  const manage=(next:Section)=>{setFromManage(true);void open(next)};
+  const manage=(next:Section)=>{setConfirmDelete(false);setDeletion("");setFromManage(true);void open(next)};
+  const remove=async()=>{
+    if(saving||person?.current_user_role!=="owner"||!confirmDelete||deletion.trim()!==person.name)return;
+    setSaving(true);setError("");
+    try {
+      await api.deleteMemorial(id);
+      generation.current++;
+      router.dismissTo("/");
+    } catch(e){setError(message(e));} finally{setSaving(false);}
+  };
   const upload = async (kind: "photos" | "file") => {
     setError("");
     try {
@@ -303,7 +322,7 @@ function MemorialContent({
       right={section==="overview"?<View style={s.row}>{!compactHeader&&shareButton}<Bell/></View>:<Bell/>}
       scrollEnabled={section !== "relatives" || !treeGesture}
       refreshing={loading}
-      onRefresh={() => void load().then(()=>open(section))}
+      onRefresh={() => {void load();if(section==="relatives") setFamilyRevision(v=>v+1);}}
     >
       <ErrorText error={error} />
       {(sectionLoading || (!person && loading)) ? <ActivityIndicator accessibilityLabel="Загрузка страницы" color={colors.primary} /> : null}
@@ -330,26 +349,21 @@ function MemorialContent({
                   }}
                   onFamily={() => { setStep(0); void open("relatives"); }} />
               )}
-              {canEdit ? (
-                <SceneGallery key={person.id} person={person} api={api}
-                  onSaved={appearance => setPerson(current => current?.id === person.id
-                    ? { ...current, appearance_settings: appearance } : current)}>
-                  {menu}
-                </SceneGallery>
-              ) : <>
-                <MemorialCover person={person} api={api} />
-                {menu}
-              </>}
+              <MemorialCover person={person} api={api} />
+              {menu}
               <Favorite id={id}/>
               <Text style={s.small}>
                 {person.is_public
-                  ? "Публичная страница"
+                  ? "Страницу можно открыть по ссылке"
                   : "Семейная страница · доступ ограничен"}
               </Text>
               {Boolean(person.description) && (
                 <Text selectable style={s.text}>
                   {person.description}
                 </Text>
+              )}
+              {!canEdit && person.allow_access===true && (
+                <PrivateRequest api={api} id={id} available={person.allow_access} editor={person.current_user_role==="viewer"}/>
               )}
               {canEdit && (
                 <Button
@@ -363,6 +377,8 @@ function MemorialContent({
           {section === "share" && actions.share && (
             <SharePage api={api} page={person} />
           )}
+          {(section==="memories"||section==="timeline") && canRead && !compose && <Choices<"memories"|"timeline">
+            label="" value={section} options={[["memories","Список"],["timeline","Хронология"]]} onSelect={v=>void open(v)}/>}
           {section === "memories" && actions.memories && (
             <>
               {!compose && actions.addMemory && (
@@ -370,7 +386,6 @@ function MemorialContent({
                   onPress={() => { setEditingMemory(null); setCompose(true); }} />
               )}
               {!compose && person.current_user_role === "owner" ? <>
-                <Button secondary label={`На рассмотрении · ${pending.length}`} onPress={() => void open("manage")} />
                 <FeaturedAnswers api={api} id={id} owner onLoaded={setSavedAnswers} />
               </> : null}
               {compose && actions.addMemory && (
@@ -462,7 +477,7 @@ function MemorialContent({
               )}
               {!person.media?.length && (
                 <Empty
-                  title="Семейный альбом"
+                  title="Фото и записи"
                   body="Здесь появятся фотографии, видео и записи голоса."
                 />
               )}
@@ -497,7 +512,6 @@ function MemorialContent({
           )}
           {section === "timeline" && canRead && (
             <>
-              <Text style={s.title}>История жизни</Text>
               {!sectionLoading && !timeline.length && (
                 <Empty
                   title="События жизни"
@@ -522,37 +536,39 @@ function MemorialContent({
             </>
           )}
           {section==="manage"&&canEdit&&<>
-            <Text style={s.h2}>Мемориал</Text>
-            {person.current_user_role==="owner"&&<Row title="Голос" body="Записи, копии голоса и примеры звучания" onPress={()=>manage("voice")}/>}
-            <Row title="Оформление" body="Фон и обложка страницы" onPress={()=>manage("appearance")}/>
-            <Row title="Сведения" body="ФИО, даты, место рождения и биография" onPress={()=>manage("details")}/>
-            {person.current_user_role==="owner"&&<>
-              <Row title="Диалог" body="Семейные воспоминания и обращения" onPress={()=>manage("dialog")}/>
-              <Text style={s.h2}>Доступ и приглашения</Text>
-              <Row title="Приватность страницы" body="Видимость, поиск и предпросмотр для посетителя" onPress={()=>router.push(`/kin?source=${id}&tab=settings`)}/>
-              <PageAccess key={id} api={api} id={id} ownerId={person.owner_id} name={person.name} onChange={()=>setAccessRevision(v=>v+1)}/>
-              <Row title="Ссылка и QR-код" body={"Номер мемориала · "+id} onPress={()=>manage("share")}/>
-              <Text style={s.h2}>От посетителей</Text>
-              <Row title={"На рассмотрении · "+pending.length} body="Проверить предложенные воспоминания" onPress={()=>manage("review")}/>
-              <Row title="Знаки памяти" body="Цветы, свечи и история" onPress={()=>manage("signs")}/>
-              <Row title="Центр обращений" body="Заявки и приглашения" onPress={()=>router.push(`/kin?tab=inbox&source=${id}`)}/>
-            </>}
+            <View>
+              <Row compact title="Сведения и оформление" onPress={()=>manage("details")}/>
+              {person.current_user_role==="owner"&&<>
+                <Row compact title="Диалог и голос" onPress={()=>manage("dialog")}/>
+                <Row compact title="Доступ и участники" onPress={()=>manage("access")}/>
+              </>}
+            </View>
+            {person.current_user_role==="owner"&&(confirmDelete?<View style={s.card}>
+              <Text style={[s.text,{color:colors.danger}]}>Удалить мемориал «{person.name}»? Его воспоминания и файлы будут удалены без возможности восстановления. Аккаунт и другие мемориалы останутся.</Text>
+              <Field label="Введите имя мемориала для подтверждения" autoCorrect={false} value={deletion} editable={!saving} onChangeText={setDeletion}/>
+              <Button secondary label="Отмена" disabled={saving} onPress={()=>{setConfirmDelete(false);setDeletion("")}}/>
+              <Button label="Удалить мемориал навсегда" busy={saving} disabled={deletion.trim()!==person.name} onPress={()=>void remove()}/>
+            </View>:<Button secondary label="Удалить мемориал" onPress={()=>setConfirmDelete(true)}/>)}
+          </>}
+          {section==="access"&&person.current_user_role==="owner"&&<>
+            <PageAccess key={id} api={api} id={id} ownerId={person.owner_id} name={person.name} onChange={()=>setAccessRevision(v=>v+1)}/>
+            <Row compact title="Заявки по этой странице" onPress={()=>router.push(`/notifications?tab=inbox&source=${id}`)}/>
+            <KinVisibility api={api} page={person} onSaved={()=>void load(true)}/>
           </>}
           {section==="details"&&canEdit&&<>
+            <SceneGallery api={api} person={person} onSaved={appearance=>setPerson(current=>current?{...current,appearance_settings:appearance}:current)}/>
+            <PortraitPicker api={api} person={person} onPhoto={()=>void load(true)}/>
             <PersonFields value={draft} onChange={v=>{markEdited();setDraft(v)}} busy={saving}/>
             <ErrorText error={editError}/>
             {saved&&<Text style={[s.text,{color:colors.green}]}>Изменения сохранены</Text>}
             <Button label="Сохранить изменения" busy={saving} onPress={()=>void save()}/>
             <Button secondary label="Отменить изменения" disabled={saving} onPress={()=>{setDraft(personDraft(person));editDirty.current=false;setEditError("");setSaved(false);back()}}/>
           </>}
-          {section==="appearance"&&canEdit&&<SceneGallery api={api} person={person} onSaved={appearance=>setPerson(current=>current?{...current,appearance_settings:appearance}:current)}/>}
           {section==="signs"&&<>{person.allow_signs===false&&<Text style={s.text}>Новые знаки отключены в настройках приватности.</Text>}
             <MemorialSigns api={api} id={id} ownerId={person.owner_id} historyOnly={person.allow_signs===false}/></>}
-          {person.current_user_role==="owner"&&section==="voice"&&<VoiceManager api={api} id={id}/>}
           {person.current_user_role==="owner"&&section==="dialog"&&<>
-            <Text style={s.text}>{person.allow_chat===false?"Диалог выключен":"Диалог включён"}</Text>
-            <Text style={s.small}>{context?"Можно использовать семейные воспоминания.":"Семейные воспоминания отключены."}</Text>
-            <Button secondary label="Настроить приватность диалога" onPress={()=>router.push(`/kin?source=${id}&tab=settings`)}/>
+            <KinVisibility api={api} page={person} dialog onSaved={()=>void load(true)}/>
+            <VoiceManager api={api} id={id}/>
             <ChatRelations key={id+"-"+accessRevision} api={api} id={id} ownerId={person.owner_id}/>
           </>}
           {person.current_user_role==="owner"&&section==="review"&&<>

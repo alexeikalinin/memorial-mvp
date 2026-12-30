@@ -5,21 +5,15 @@ import type { Memorial, MobileApi } from "../api/client";
 import { styles as s } from "../theme";
 import { Button, ErrorText, message } from "./UI";
 
-export function FirstSteps({ api, person, step, onStep, onPhoto, onStory, onFamily }: {
-  api: MobileApi;
-  person: Memorial;
-  step: number;
-  onStep: (step: number) => void;
-  onPhoto: () => void;
-  onStory: () => void;
-  onFamily: () => void;
+export function PortraitPicker({api,person,onPhoto,onBusy}:{
+  api:MobileApi;person:Memorial;onPhoto:()=>void;onBusy?:(value:boolean)=>void
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [uploaded, setUploaded] = useState<number>();
   const portrait = async () => {
     if (busy) return;
-    setBusy(true);
+    setBusy(true);onBusy?.(true);
     setError("");
     try {
       // If the second request failed, reuse the private upload instead of duplicating it.
@@ -36,25 +30,39 @@ export function FirstSteps({ api, person, step, onStep, onPhoto, onStory, onFami
         setUploaded(mediaId);
       }
       await api.setCover(person.id, mediaId);
+      setUploaded(undefined);
       onPhoto();
     } catch (reason) {
       setError(message(reason));
     } finally {
-      setBusy(false);
+      setBusy(false);onBusy?.(false);
     }
   };
 
-  return (
-    <View style={s.card}>
-      <Text style={s.text} accessibilityLiveRegion="polite">Страница создана · Шаг {step} из 3</Text>
-      {step === 1 && <>
+  return <>
         <Text style={s.h2}>Выберите портрет</Text>
         <Text style={s.text}>Подойдёт любимая фотография, где хорошо видно лицо.</Text>
         {person.is_public && <Text style={s.text}>Фотографию увидят все, у кого есть ссылка на страницу.</Text>}
         <ErrorText error={error} />
         <Button label={uploaded ? "Повторить установку портрета" : "Выбрать фотографию"}
           busy={busy} onPress={() => void portrait()} />
-      </>}
+  </>;
+}
+
+export function FirstSteps({ api, person, step, onStep, onPhoto, onStory, onFamily }: {
+  api: MobileApi;
+  person: Memorial;
+  step: number;
+  onStep: (step: number) => void;
+  onPhoto: () => void;
+  onStory: () => void;
+  onFamily: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <View style={s.card}>
+      <Text style={s.text} accessibilityLiveRegion="polite">Страница создана · Шаг {step} из 3</Text>
+      {step === 1 && <PortraitPicker api={api} person={person} onPhoto={onPhoto} onBusy={setBusy}/>}
       {step === 2 && <>
         <Text style={s.h2}>Сохраните первое воспоминание</Text>
         <Text style={s.text}>Какая фраза сразу напоминает об этом человеке? Можно написать несколько слов или записать голос.</Text>

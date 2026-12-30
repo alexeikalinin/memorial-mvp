@@ -59,7 +59,6 @@ export function ChatPanel({ api, id, ownerId, context }: { context:boolean; api:
   };
   return (
     <>
-      <Text style={s.title}>Разговор</Text>
       <Text style={s.subtitle}>
         Ответы создаёт ИИ по воспоминаниям. Сверяйте их с источниками.
       </Text>

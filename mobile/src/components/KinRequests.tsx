@@ -147,7 +147,7 @@ export function KinRequestCard({
               onPress={() => void submit(() => api.kinUnblock(row.id))}
             />
           )}
-          {!row.incoming && row.granted && canOpen && (
+          {!row.incoming && canOpen && (row.granted || row.linked) && (
             <Button
               label="Открыть страницу"
               secondary

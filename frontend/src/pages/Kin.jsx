@@ -1,5 +1,6 @@
+import { useVisibleRefresh } from '../utils/useVisibleRefresh'
 import {Favorite} from '../components/Hub'
-import {useEffect, useState} from 'react'
+import {useCallback, useEffect, useRef, useState} from 'react'
 import {Link, Navigate, useLocation, useSearchParams} from 'react-router-dom'
 import api, {memorialsAPI, familyAPI, accessAPI} from '../api/client'
 import {useLanguage} from '../contexts/LanguageContext'
@@ -20,25 +21,19 @@ export function KinEntry(){
   const location=useLocation()
   if(isLoading) return null
   if(!user) return <Navigate replace to="/login" state={{from:{pathname:'/kin'+location.search+location.hash}}}/>
+  const params=new URLSearchParams(location.search)
+  if(!params.has('source') && (!params.has('tab')||params.get('tab')==='find')){
+    params.set('scope','public')
+    return <Navigate replace to={'/?'+params+location.hash}/>
+  }
   return <Kin key={user.id+":"+location.key}/>
 }
 
-export function KinShortcut(){
+export function Kin({embedded=false,searchText,onSearch,onRemember}){
   const {lang}=useLanguage()
-  const [count,setCount]=useState(0)
-  useEffect(()=>{
-    api.get('/kin/center').then(({data})=>setCount(data.filter(r=>r.incoming).length)).catch(()=>{})
-  },[])
-  return <div className="kin-shortcut"><Link className="btn btn-secondary" to="/kin">{lang==='en'?'Find a memorial':'Найти мемориал'}</Link>
-    {count>0 && <Link to="/kin?tab=requests">{lang==='en'?'Incoming requests':'Входящие заявки'} · {count}</Link>}</div>
-}
-
-function Kin(){
-  const {lang}=useLanguage()
-  const t=(ru,en)=>lang==='en'?en:ru
+  const t=useCallback((ru,en)=>lang==='en'?en:ru,[lang])
   const [params]=useSearchParams()
-  const [tab,setTab]=useState(params.get('tab')||'find')
-  useEffect(()=>setTab(params.get('tab')||'find'),[params])
+  const tab=params.get('tab')||'find'
   const [pages,setPages]=useState([])
   const [source,setSource]=useState(params.get('source')||'')
   const [requests,setRequests]=useState([])
@@ -49,15 +44,15 @@ function Kin(){
   const refresh=async()=>{
     const [r,c]=await Promise.all([api.get('/kin/requests'),api.get('/kin/center')])
     setRequests(r.data)
-    setOthers(c.data.filter(i=>i.kind!=='kin'&&i.incoming))
+    setOthers(c.data.filter(i=>i.kind!=='kin'))
   }
   useEffect(()=>{
-    Promise.all([refresh(),memorialsAPI.list(null,true).then(({data})=>{
+    Promise.all([tab==='requests'&&refresh(),memorialsAPI.list(null,true).then(({data})=>{
       const mine=data.filter(m=>m.current_user_role==='owner')
       setPages(mine)
       setSource(s=>mine.some(m=>String(m.id)===s)?s:String(mine[0]?.id||''))
     })]).catch(()=>setError(t('Не удалось загрузить страницы','Could not load pages')))
-  },[])
+  },[t,tab])
   async function run(work){
     if(busy)return
     setBusy(true);setError('');setNotice('')
@@ -67,31 +62,39 @@ function Kin(){
       setError(typeof reason==='string'?reason:t('Не удалось выполнить действие. Попробуйте ещё раз.','Could not complete this action. Please retry.'))
     }finally{setBusy(false)}
   }
-  const tabs={find:t('Найти','Find'),requests:t('Обращения','Requests'),settings:t('Приватность','Privacy')}
-  const count=others.length+requests.filter(r=>r.incoming&&r.status==='pending').length
+  const requestsTab=tab==='requests'
+  useVisibleRefresh(()=>refresh().catch(()=>setError(t('Не удалось обновить заявки','Could not update requests'))),requestsTab&&!busy)
+  const inTree=tab==='find'&&params.has('source')
+  const filtered=!!source&&params.has('source')&&requestsTab
+  const scopedRequests=filtered?requests.filter(r=>[r.target?.id,r.source?.id].some(id=>String(id)===source)):requests
+  const scopedOthers=filtered?others.filter(r=>String(r.mid)===source):others
   const selectPage=pages.length>0 && <label>{t('Мой мемориал','My memorial')}
     <select value={source} onChange={e=>{setSource(e.target.value);setNotice('');setError('')}}>
       {pages.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}
     </select></label>
-  const props={t,source,selectPage,run,refresh,setTab,setNotice,setError}
-  return <main className="kin">
-    <Link to={params.has('source')&&source?'/memorials/'+source:'/'}>← {t('Назад','Back')}</Link>
-    <h1>{tab==='settings'?tabs.settings:tab==='requests'?tabs.requests:t('Найти мемориал','Find a memorial')}</h1>
-    {tab!=='settings'&&<nav>{['find','requests'].map(key=><Link key={key} to={'/kin?tab='+key} aria-current={tab===key?'page':undefined}>{tabs[key]}{key==='requests'&&count?' · '+count:''}</Link>)}</nav>}
+  const props={t,source,selectPage,run,refresh,setNotice,setError}
+  return <div className={embedded?"kin directory-public":"kin"}>
+    {!embedded&&<Link to={params.has('source')&&source?'/memorials/'+source+(inTree?'?tab=family':''):'/'}>← {t('Назад','Back')}</Link>}
+    {!embedded&&<h1>{tab==='settings'?t('Настройки мемориала','Memorial settings'):requestsTab?t('Заявки','Requests'):t('Выбрать родственника','Choose a relative')}</h1>}
+    {filtered&&<p>{pages.find(m=>String(m.id)===source)?.name} · <Link to="/kin?tab=requests">{t('Все заявки','All requests')}</Link></p>}
     {notice&&<p role="status">{notice}</p>}
     {error&&<p role="alert">{error}</p>}
     <fieldset disabled={busy}>
-      {tab==='find'?<Find {...props}/>:tab==='settings'?<Visibility {...props} key={source}/>:
-        <Inbox {...props} requests={requests} others={others}/>}
+      {tab==='find'?<Find {...props} searchText={searchText} onSearch={onSearch} onRemember={onRemember}/>:tab==='settings'?<Visibility {...props} key={source}/>:
+        <Inbox {...props} requests={scopedRequests} others={scopedOthers}/>}
     </fieldset>
-  </main>
+  </div>
 }
 
-function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
+function Find({t,source,selectPage,run,setNotice,searchText,onSearch,onRemember}){
   const [params]=useSearchParams()
-  const {hash}=useLocation()
+  const {hash,state}=useLocation()
 
-  const [query,setQuery]=useState(hash.slice(1)||params.get('q')||'')
+  const [localQuery,setLocalQuery]=useState(hash.slice(1)||params.get('q')||'')
+  const query=searchText??localQuery
+  const setQuery=onSearch??setLocalQuery
+  const requestedRelation=Object.hasOwn(relation,params.get('relation'))?params.get('relation'):''
+  const inTree=params.has('source')
   const codeMode=/^(VSP-|https?:|#?\d+$)/i.test(query.trim())
   const [family,linkFamily]=useState(false)
   const [years,setYears]=useState({})
@@ -103,23 +106,48 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
   const [kind,setKind]=useState('')
   const [role,setRole]=useState('')
   const [message,setMessage]=useState('')
-  const reset=()=>{setPerson(null);setRows(null);setNotice('')}
+  const searchVersion=useRef(0)
+  const submittedTarget=useRef()
+  const reset=()=>{searchVersion.current++;setPerson(null);setRows(null);setNotice('')}
+  async function lookup(target){
+    if(codeMode)return (await api.post('/kin/resolve',{code:query.trim()})).data
+    const {data}=await api.get('/kin/search',{params:{q:query.trim(),...years,town,target,public_only:!inTree}})
+    return inTree?data:data.filter(item=>item.is_public)
+  }
+  useVisibleRefresh(async()=>{
+    const version=++searchVersion.current
+    try {
+      const current=await lookup(submittedTarget.current)
+      if(version!==searchVersion.current)return
+      setRows(current)
+      if(person){
+        const match=current.find(item=>item.id===person.id)
+        setPerson(match||null)
+        if(!match)setNotice(t('Страница больше недоступна в поиске.','This page is no longer listed.'))
+      }
+    } catch { /* Leave the last successful response visible when offline. */ }
+  },rows!==null&&!writing&&!message&&!family&&!role)
+
   function search(target){
     run(async()=>{
       reset()
+      onRemember?.()
       if(/^#?\d+$/.test(query.trim())){
         window.location.assign(import.meta.env.BASE_URL+'m/'+Number(query.trim().replace('#','')))
         return
       }
       const link=codeMode&&query.trim().match(/^https:\/\/vspomin\.ai\/(?:app\/)?m\/(\d+)\/?(?:#.*)?$/i)
       if(link){window.location.assign(import.meta.env.BASE_URL+'m/'+link[1]);return}
-      const {data}=codeMode?await api.post('/kin/resolve',{code:query.trim()}):
-        await api.get('/kin/search',{params:{q:query.trim(),...years,town,target}})
+      submittedTarget.current=target
+      const version=++searchVersion.current
+      const data=await lookup(target)
+      if(version!==searchVersion.current)return
       setRows(data)
-      if(target&&data.length===1){setPerson(data[0]);setRole(data[0].allow_access===false||data[0].owned||params.has("source")?"":"viewer")}
+      if(target&&data.length===1){setPerson(data[0]);setKind(requestedRelation);linkFamily(inTree&&data[0].allow_family!==false);setRole(data[0].allow_access===false||data[0].owned||params.has("source")?"":"viewer")}
     })
   }
-  useEffect(()=>{if(hash||params.get('q'))search(params.get('target')||undefined)},[])
+  const initialSearch=useRef(()=>{if(hash||params.get('q')||(state?.openDirect&&query))search(params.get('target')||undefined)})
+  useEffect(()=>{initialSearch.current()},[])
   async function submit(){
     if(person.owned){
       await familyAPI.createRelationship(source,{related_memorial_id:person.id,relationship_type:kind,is_public:false})
@@ -128,9 +156,8 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
     }else{
       await api.post('/kin/requests',{target_id:person.id,source_id:kind?Number(source):null,relationship_type:kind||null,
         role:role||null,code:codeMode?query.trim():null,message})
-      setNotice(t('Заявка отправлена','Request sent'))
-      setTab('requests')
-      await refresh()
+      setNotice(t('Заявка отправлена. Статус можно проверить в уведомлениях.','Request sent. Check the status under notifications.'))
+      setPerson(null);setRows(null)
     }
   }
   return <>
@@ -160,11 +187,11 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
     </section>}
     {rows && !person && <section>
       {!rows.length?<p>{t('Совпадений нет. Проверьте написание или попросите у семьи ссылку.','No matches. Check spelling or ask the family for a link.')}</p>:
-        rows.map(m=><button key={m.id} onClick={()=>{linkFamily(false);setPerson(m);setStory('');setWriting(false);window.scrollTo(0,0);setKind('');setRole('');setMessage('')}}>{summary(m)} ›</button>)}
+        rows.map(m=><button key={m.id} onClick={()=>{linkFamily(inTree&&m.allow_family!==false);setPerson(m);setStory('');setWriting(false);window.scrollTo(0,0);setKind(requestedRelation);setRole('');setMessage('')}}>{summary(m)} ›</button>)}
       {params.has('source')&&source&&<Link to={'/memorials/'+source+'?tab=family'}>{t('Вернуться в дерево и добавить личную карточку','Return to your tree to add a private card')}</Link>}
     </section>}
     {person&&<section>
-      <button onClick={()=>setPerson(null)}>← {t('К результатам','Results')}</button>
+      <button onClick={()=>{setPerson(null);linkFamily(false);setRole('');setMessage('');setWriting(false)}}>← {t('К результатам','Results')}</button>
       <h2>{summary(person)}</h2>
       {(person.is_public||person.owned)&&<Link to={(person.owned?'/memorials/':'/m/')+person.id}>{t('Открыть страницу','Open page')}</Link>}
       {!person.owned&&!codeMode&&person.allow_memories!==false&&<>
@@ -204,21 +231,23 @@ function Find({t,source,selectPage,run,refresh,setTab,setNotice}){
 
 function Visibility({t,source,selectPage,run,setNotice,setError}){
   const [settings,set]=useState(null)
+  const saved=useRef(null)
+  const [params]=useSearchParams()
+  const chatOnly=params.get('section')==='chat'
   const path='/kin/'+source+'/privacy'
   useEffect(()=>{
     if(!source)return
     let active=true
-    api.get(path).then(r=>{if(active)set(r.data)}).catch(()=>{if(active)setError(t('Не удалось загрузить настройки','Could not load settings'))})
+    api.get(path).then(r=>{if(active){saved.current=r.data;set(r.data)}}).catch(()=>{if(active)setError(t('Не удалось загрузить настройки','Could not load settings'))})
     return ()=>{active=false}
-  },[source])
+  },[source,path,t,setError])
   const modes=[
-    [true,true,t('Публичный в поиске','Public and listed')],
+    [true,true,t('Публичный','Public')],
     [true,false,t('По ссылке','Anyone with the link')],
-    [false,true,t('Закрытый в поиске','Private and listed')],
-    [false,false,t('Только приглашённые','Invite only')]
+    [false,false,t('Закрытый','Private')]
   ]
   const fields=[
-    ['allow_access',t('Запросы на просмотр','Viewing requests')],
+    ['allow_access',t('Разрешить запросы по ссылке','Allow requests via link')],
     ['allow_family',t('Предложения родства','Family links')],
     ['allow_memories',t('Воспоминания на проверку','Story submissions')],
     ['allow_signs',t('Знаки памяти','Signs of remembrance')],
@@ -230,25 +259,43 @@ function Visibility({t,source,selectPage,run,setNotice,setError}){
   function change(next){changed(true);set({...settings,...next});show(null);setNotice('');setError('')}
   return <section>{selectPage||<Link to="/memorials/new">{t('Создать мемориал','Create a memorial')}</Link>}
     {settings&&<>
-      <div className="hub-tools">{modes.map(([is_public,listed,title])=><button key={title}
+      {!chatOnly&&<><div className="hub-tools">{modes.map(([is_public,listed,title])=><button key={title}
         aria-pressed={settings.is_public===is_public&&settings.listed===listed}
-        onClick={()=>change({is_public,listed,allow_access:!is_public&&listed,...(!is_public&&!listed?{allow_family:false,allow_memories:false}:{})})}>{title}</button>)}</div>
-      <p>{settings.is_public?t('Страница доступна без входа.','Anyone can read this page.'):t('Страницу видят только владелец и те, кому он дал доступ.','Only the owner and members can view the memorial.')}</p>
+        onClick={()=>change({is_public,listed,...(!is_public&&settings.is_public?{allow_access:false}:{})})}>{title}</button>)}</div>
+      <p>{settings.listed?t('Страницу можно найти по имени и открыть без входа.','Searchable by name. Anyone can read this page.'):settings.is_public?t('В поиске страницы нет. Любой, кто получил ссылку, может прочитать материалы.','Unlisted. Anyone with the link can read the page.'):t('В поиске страницы нет. Читать могут только участники.','Unlisted. Only members can read the page.')}</p>
       {settings.listed&&<p>{t('В поиске видны имя, прежняя фамилия, годы жизни и город. Нужна дата ухода.','Search shows the name, former surname, years and town. A date of death is required.')}</p>}
       {settings.listed&&<label>{t('Город рождения','Birth town')}<input type="text" maxLength={100} value={settings.town||''} onChange={e=>change({town:e.target.value})}/></label>}
-      {fields.map(([key,label],i)=><label className="kin-check" key={key}>
-        <input type="checkbox" disabled={(i<3&&!settings.is_public&&!settings.listed&&!settings[key])||(i===5&&!settings.allow_chat)} checked={!!settings[key]} onChange={e=>change({[key]:e.target.checked})}/>{label}
-      </label>)}
-      <p>{t('Права участников и ранее отправленные заявки сохранятся. Старый семейный код перестанет действовать.','Existing rights and pending requests remain. The old family code will stop working.')}</p>
+      </>}
+      {fields.map(([key,label],i)=>(i>=4)===chatOnly&&<div key={key}>
+        {i===4&&<h2 id="chat">{t('Диалог и голос','Chat and voice')}</h2>}
+        <label className="kin-check">
+        <input type="checkbox" disabled={key==='allow_family_context'&&!settings.allow_chat} checked={!!settings[key]} onChange={e=>change({[key]:e.target.checked})}/>{label}
+      </label></div>)}
+      {!chatOnly&&<p>{t('Права участников и ранее отправленные заявки сохранятся. Старый семейный код перестанет действовать.','Existing rights and pending requests remain. The old family code will stop working.')}</p>}
       <button className="primary" onClick={()=>run(async()=>{
-        const {data}=await api.put(path,settings)
+        // Merge only changes from this form. A phone may have updated the other section.
+        const {data:latest}=await api.get(path)
+        const update={...latest}
+        const groups=[['listed','is_public'],['town'],...fields.map(([name])=>[name])]
+        for(const keys of groups){
+          const differs=(a,b)=>keys.some(key=>a[key]!==b[key])
+          if(!differs(settings,saved.current))continue
+          if(differs(latest,saved.current)&&differs(settings,latest)){
+            setError(t('Настройка изменилась на другом устройстве. Обновите страницу и проверьте её.','This setting changed on another device. Reload and review it.'))
+            window.scrollTo(0,0)
+            return
+          }
+          for(const key of keys)update[key]=settings[key]
+        }
+        const {data}=await api.put(path,update)
+        saved.current=data
         set(data);show(null);changed(false);setNotice(t('Настройки сохранены','Settings saved'));window.scrollTo(0,0)
       })}>{t('Сохранить настройки','Save settings')}</button>
-      <button disabled={dirty} onClick={()=>run(async()=>{
+      {!chatOnly&&<button disabled={dirty} onClick={()=>run(async()=>{
         const r=await fetch(api.defaults.baseURL+'/memorials/'+source,{credentials:'omit'})
         if(!r.ok&&![401,403,404].includes(r.status))throw Error()
         show(r.ok?await r.json():{})
-      })}>{t('Что видит гость после сохранения','Saved guest view')}</button>
+      })}>{t('Что видит гость после сохранения','Saved guest view')}</button>}
       {preview&&<section>{preview.name?<><h3>{preview.name}</h3><p>{preview.description}</p><Link to={'/m/'+source}>{t('Открыть страницу','Open page')}</Link></>:t('Страница закрыта','Private page')}</section>}
     </>}
   </section>
@@ -283,22 +330,30 @@ function Inbox({requests,others,...props}){
   const {t}=props
   const [params]=useSearchParams()
   const focus=params.get('focus')
+  const [incoming,choose]=useState(true)
+  const sent=others.filter(i=>!i.incoming)
+  others=others.filter(i=>i.incoming)
   const first=r=>focus===(r.kind||'kin')+'-'+r.id
   const target=others.find(first)
   const proposal=requests.find(r=>r.status==='pending'&&first(r))
   others=others.filter(i=>!first(i))
   const pending=requests.filter(r=>!first(r)).filter(r=>r.status==='pending')
-  const history=requests.filter(r=>r.status!=='pending')
+  const history=requests.filter(r=>r.status!=='pending'&&r.incoming===incoming)
   return <>
-    {target&&<Pending key={focus} item={target} {...props}/>}
-    {proposal&&<Review key={focus} r={proposal} {...props}/>}
-    <button onClick={()=>props.run(props.refresh)}>{t('Обновить','Refresh')}</button>
-    {[true,false].map(incoming=><div key={String(incoming)}>
-      <h2>{incoming?t('Входящие','Incoming'):t('Исходящие','Sent')}</h2>
-      {!pending.some(r=>r.incoming===incoming)&&!(incoming&&(others.length||target||proposal))&&<p>{t('Заявок пока нет','No requests yet')}</p>}
-      {incoming&&others.map(item=><Pending key={item.kind+item.id} item={item} {...props}/>)}
-      {pending.filter(r=>r.incoming===incoming).map(r=><Review key={r.id} r={r} {...props}/>)}
-    </div>)}
+    <div className="hub-tools">
+      <button aria-pressed={incoming} onClick={()=>choose(true)}>{t('Входящие','Incoming')}</button>
+      <button aria-pressed={!incoming} onClick={()=>choose(false)}>{t('Отправленные','Sent')}</button>
+      <button onClick={()=>props.run(props.refresh)}>{t('Обновить','Refresh')}</button>
+    </div>
+    {incoming&&target&&<Pending key={focus} item={target} {...props}/>}
+    {incoming&&proposal&&<Review key={focus} r={proposal} {...props}/>}
+    {!pending.some(r=>r.incoming===incoming)&&!(incoming?(others.length||target||proposal):sent.length)&&<p>{t('Заявок пока нет','No requests yet')}</p>}
+    {incoming?others.map(item=><Pending key={item.kind+item.id} item={item} {...props}/>):sent.map(item=>
+      <section key={item.kind+item.id}><strong>{item.title}</strong>
+        <p>{{access:t('Доступ','Access'),memory:t('Воспоминание','Memory'),family:t('Родство','Family link'),transfer:t('Передача владения','Ownership transfer')}[item.kind]} · {t('Ожидает ответа','Pending')}</p>
+        <blockquote>{item.detail}</blockquote>
+      </section>)}
+    {pending.filter(r=>r.incoming===incoming).map(r=><Review key={r.id} r={r} {...props}/>)}
     {history.length>0&&<h2>{t('История запросов из поиска','Discovery history')}</h2>}
     {history.map(r=><Review key={r.id} r={r} {...props}/>)}
   </>
@@ -333,7 +388,7 @@ function Review({t,r,run,refresh,setNotice}){
       {pending&&<button onClick={()=>act('')}>{t('Отменить заявку','Cancel request')}</button>}
       {r.linked&&!r.can_open&&!r.awaiting_access&&<button onClick={()=>run(async()=>{
         await api.post('/kin/requests',{target_id:r.incoming?r.source.id:r.target.id,role:'viewer'})
-        await refresh();setNotice(t('Заявка отправлена','Request sent'))
+        await refresh();setNotice(t('Заявка отправлена. Статус можно проверить в уведомлениях.','Request sent. Check the status under notifications.'))
       })}>{t('Запросить просмотр','Request viewing access')}</button>}
       {r.linked&&<button onClick={()=>{if(window.confirm(t('Разорвать связь? Права доступа сохранятся.','Unlink? Access permissions remain unchanged.')))act('')}}>{t('Разорвать связь','Unlink')}</button>}
       {r.incoming&&r.source&&r.can_open&&<Link to={'/memorials/'+r.source.id}>{r.source.name} →</Link>}

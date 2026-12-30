@@ -2,10 +2,10 @@ import { useLanguage } from '../contexts/LanguageContext'
 import './MemorialActions.css'
 
 const actions = [
-  ['media', 'Посмотреть фотографии', 'View photos', 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 17l6-6 5 5 3-3 4 4M17 8.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0'],
+  ['media', 'Фото и записи', 'Photos and recordings', 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 17l6-6 5 5 3-3 4 4M17 8.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0'],
   ['memories', 'Воспоминания', 'Memories', 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'],
-  ['chat', 'Поговорить', 'Start a chat', 'M21 11a9 8 0 0 1-9 8q-2 0-4-.8L3 21l1.5-5.5A9 8 0 1 1 21 11ZM8 10h8m-8 4h5'],
-  ['family', 'Семейное дерево', 'Family tree', 'M9 2h6v5H9zM3 17h6v5H3zM15 17h6v5h-6zM12 7v5M6 17v-5h12v5'],
+  ['chat', 'Диалог', 'Chat', 'M21 11a9 8 0 0 1-9 8q-2 0-4-.8L3 21l1.5-5.5A9 8 0 1 1 21 11ZM8 10h8m-8 4h5'],
+  ['family', 'Семья', 'Family', 'M9 2h6v5H9zM3 17h6v5H3zM15 17h6v5h-6zM12 7v5M6 17v-5h12v5'],
   ['share', 'Поделиться', 'Share', 'M9 10.5l6-4M9 13.5l6 4M9 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
 ]
 

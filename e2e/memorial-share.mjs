@@ -23,9 +23,9 @@ for (const [engine, width] of [[chromium, 1280], [webkit, 390]]) {
         return route.fulfill({ path: fileURLToPath(new URL(path.slice(5), app)) })
       }
       if (!path.includes('/api/')) return route.abort()
-      if (path.endsWith('/qr')) {
+      if (path.endsWith('/kin/1/share')) {
         qr++
-        return route.fulfill({ status: 503, json: {} })
+        return qr===1?route.fulfill({ status: 503, json: {} }):route.fulfill({json:{link:'http://archive.test/app/m/1',qr:'data:image/png;base64,AA=='}})
       }
       const json = path.endsWith('/memorials/1') ? { id: 1, name: 'Тест', is_public: true }
         : path.includes('/signs') ? { items: [] } : []
@@ -36,6 +36,11 @@ for (const [engine, width] of [[chromium, 1280], [webkit, 390]]) {
     const dialog = page.locator('dialog[open].memorial-share')
     await dialog.locator('[role=alert]').waitFor()
     assert.equal(qr, 1)
+    assert.equal(await dialog.locator('.share-url').count(), 0)
+    assert.match(await dialog.locator('.hub-pill').innerText(), /ID 1/)
+    await dialog.getByRole('button',{name:'Повторить'}).click()
+    await dialog.locator('.share-url').waitFor()
+    assert.equal(qr, 2)
     assert.equal(await dialog.locator('.share-url').getAttribute('href'), 'http://archive.test/app/m/1')
     await dialog.locator('.share-close').click()
     await page.locator('[data-tour=tab-memories]').click()

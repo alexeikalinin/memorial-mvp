@@ -33,7 +33,7 @@ const titles = ['Light of memory','Eternal light','Garden of memories','Family h
 
 
 const themes = [
-  ['album', 'Семейный альбом', 'Family album'],
+  ['album', 'Семейные фотографии', 'Family photos'],
   ['portrait', 'Портрет', 'Portrait'],
   ['family', 'Семейный кадр', 'Family moment'],
 ]

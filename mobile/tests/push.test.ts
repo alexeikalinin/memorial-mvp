@@ -23,9 +23,9 @@ test("A tap only opens a target from the current authorized inbox",()=>{
   assert.equal(target(undefined),"/notifications");
   assert.equal(target({...item,action:"none"}),"/notifications");
   for(const kind of ["access","family","transfer","kin"] as const){
-    assert.equal(target({...item,kind}),"/kin?tab=inbox&ref=3&kind="+kind);
+    assert.equal(target({...item,kind}),"/notifications?tab=inbox&ref=3&kind="+kind);
   }
-  assert.equal(target({...item,kind:"access",action:"requests"}),"/kin?tab=outbox");
+  assert.equal(target({...item,kind:"access",action:"requests"}),"/notifications?tab=outbox");
   assert.equal(target({...item,kind:"voice",action:"voice"}),"/m/7?tab=voice&ref=3");
   assert.equal(target({...item,kind:"sign",action:"signs"}),"/m/7?tab=signs&ref=3");
   assert.equal(target({...item,action:"open"}),"/m/7?tab=memories&ref=3");

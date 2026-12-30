@@ -42,13 +42,13 @@ export default function DemoPage() {
   })
 
   const skipTutorial = () => {
-    try { localStorage.setItem(TUTORIAL_KEY, 'done') } catch {}
+    try { localStorage.setItem(TUTORIAL_KEY, 'done') } catch { /* Storage is optional. */ }
     setTutorialStep(null)
   }
 
   const advanceTutorial = () => {
     const next = (tutorialStep || 0) + 1
-    try { localStorage.setItem(TUTORIAL_KEY, next > 2 ? 'done' : String(next)) } catch {}
+    try { localStorage.setItem(TUTORIAL_KEY, next > 2 ? 'done' : String(next)) } catch { /* Storage is optional. */ }
     setTutorialStep(next <= 2 ? next : null)
   }
 

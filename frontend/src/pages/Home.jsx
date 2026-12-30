@@ -1,9 +1,9 @@
-import {KinShortcut} from './Kin'
+import { useVisibleRefresh } from '../utils/useVisibleRefresh'
+import {Kin} from './Kin'
 import {memorialName,matchesMemorial} from '../utils/memorialName'
-import FamilyNotifications from '../components/FamilyNotifications'
 import BrandVisual from '../components/BrandVisual'
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import api, { memorialsAPI } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -37,7 +37,21 @@ async function waitForHeroFonts() {
 function Home() {
   const { user } = useAuth()
   const [memorials, setMemorials] = useState([])
-  const [search,setSearch] = useState('')
+  const location=useLocation()
+  const navigate=useNavigate()
+  const params=new URLSearchParams(location.search)
+  const publicScope=params.get('scope')==='public'
+  const [search,setSearch]=useState(()=>location.hash.slice(1)||params.get('q')||location.state?.directoryQuery||'')
+  const remember=()=> {
+    const directoryQuery=/^(?:VSP-|https?:)/i.test(search.trim())?'':search
+    if (location.state?.directoryQuery!==directoryQuery || location.state?.openDirect) {
+      navigate(location.pathname+location.search,{replace:true,state:{directoryQuery}})
+    }
+  }
+  const switchScope=next=>navigate(next?'/?scope=public':'/',{replace:true,state:{
+    directoryQuery:/^(?:VSP-|https?:)/i.test(search.trim())?'':search,
+    openDirect:next&&/^(?:VSP-|https?:|#?\d+$)/i.test(search.trim()),
+  }})
   const [loadFailed, setLoadFailed] = useState(false)
   const [retry, setRetry] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -62,21 +76,32 @@ function Home() {
     }
   }, [])
 
+  const [revision, refresh] = useState(0)
+  useVisibleRefresh(() => refresh(value => value + 1), !publicScope && !loading && !!user?.id)
+
   useEffect(() => {
-    let active = true
     setMemorials([])
     setLoadFailed(false)
     setLoading(true)
+  }, [lang, retry, user?.id])
+
+  useEffect(() => {
+    let active = true
     memorialsAPI
       .list(lang, true)
-      .then((res) => active && setMemorials(Array.isArray(res.data) ? res.data : []))
+      .then(({data}) => {
+        if (active) {
+          setMemorials(Array.isArray(data) ? data : [])
+          setLoadFailed(false)
+        }
+      })
       .catch(() => { if (active) setLoadFailed(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [lang, retry, user?.id])
+  }, [lang, retry, user?.id, revision])
 
   const nonDemoMemorials = memorials.filter((m) => !m.is_demo_seed && m.current_user_role !== null)
-  const isFirstTimeUser = !loading && !loadFailed && nonDemoMemorials.length === 0
+  const isFirstTimeUser = !publicScope && !params.has('profile') && !loading && !loadFailed && nonDemoMemorials.length === 0
 
   useEffect(() => {
     if (!user?.id || !isFirstTimeUser) return
@@ -91,18 +116,21 @@ function Home() {
   const views = [
     ['grid', ru ? 'Карточки' : 'Cards'],
     ['list', ru ? 'Список' : 'List'],
-    ['album', ru ? 'Альбом' : 'Album'],
+    ['album', ru ? 'Портреты' : 'Portraits'],
     ['evening', ru ? 'Вечер' : 'Evening'],
   ]
 
   const [group,choose]=useState('all')
   const [favorites,save]=useState([])
-  useEffect(()=>{
-    let current=true
-    save([])
-    if(group==='saved'&&user)api.get('/hub/favorites').then(r=>{if(current)save(r.data)}).catch(()=>{if(current)save(null)})
-    return ()=>{current=false}
-  },[user?.id,group])
+  useEffect(() => { save([]) }, [user?.id, group])
+  useEffect(() => {
+    if (group !== 'saved' || !user?.id || publicScope) return
+    let current = true
+    api.get('/hub/favorites').then(({data}) => {
+      if (current) save(data)
+    }).catch(() => { if (current) save(null) })
+    return () => { current = false }
+  }, [user?.id, group, publicScope, revision, retry])
   const directory=group==='saved'?favorites||[]:nonDemoMemorials.filter(m=>group==='all'||(group==='mine')===(m.current_user_role==='owner'))
   const visibleMemorials = directory.filter(m => matchesMemorial(m, search))
   const renderMemorialCard = (memorial, i) => {
@@ -180,7 +208,7 @@ function Home() {
           </div>
 
           <div className="hero-visual hero-album-scene">
-            <img className="hero-album-image" src={`${import.meta.env.BASE_URL}preview-albums/album-1.png`} alt={lang === 'ru' ? 'Семейный альбом памяти с вымышленными фотографиями' : 'Family memory album with fictional photographs'} />
+            <img className="hero-album-image" src={`${import.meta.env.BASE_URL}preview-albums/album-1.png`} alt={lang === 'ru' ? 'Семейные фотографии на примере мемориала' : 'Family memory album with fictional photographs'} />
             <BrandVisual kind="lantern" className="hero-album-lantern" />
             <div className="hero-album-caption">
               <blockquote>{lang === 'ru' ? '«Я всегда буду рядом' : '“I will always be close'}<br />{lang === 'ru' ? 'в ваших воспоминаниях»' : 'in your memories”'}</blockquote>
@@ -195,39 +223,44 @@ function Home() {
         </div>
       </section>}
 
-      <FamilyNotifications />
       <div id="home-memorials-panel" className="home-content">
-          <KinShortcut/>
-          <div className="hub-tools">{Object.entries({all:ru?'Все':'All',mine:ru?'Мои':'Mine',shared:ru?'Доступные мне':'Shared with me',saved:ru?'Избранное':'Saved'}).map(([key,title])=><button key={key} aria-pressed={group===key} onClick={()=>choose(key)}>{title}</button>)}</div>
-          {!favorites&&<p role="alert">{ru?'Не удалось загрузить избранное':'Could not load favorites'}</p>}
           <div className="section-header">
             <h2 className="section-title">{t('home.section_title')}</h2>
-            {!loading && !loadFailed && nonDemoMemorials.length > 0 && (
+            {!publicScope && !loading && !loadFailed && nonDemoMemorials.length > 0 && (
               <span className="section-count">
                 {visibleMemorials.length}
               </span>
             )}
-            {!loading && !loadFailed && nonDemoMemorials.length > 1 && (
-              <div className="directory-views" role="group" aria-label={ru ? 'Вид мемориалов' : 'Directory view'}>
-                {views.map(([key, title]) => (
-                  <button type="button" key={key} aria-pressed={key === view} onClick={() => {
-                    setView(key)
-                    try { localStorage.setItem('memorialDirectoryView', key) } catch { /* Private mode. */ }
-                  }}>{title}</button>
-                ))}
-              </div>
+            {!publicScope && !loading && !loadFailed && nonDemoMemorials.length > 1 && (
+              <select className="directory-views" value={view} aria-label={ru ? 'Вид мемориалов' : 'Directory view'}
+                onChange={event=>{
+                  const next=event.target.value
+                  setView(next)
+                  try { localStorage.setItem('memorialDirectoryView', next) } catch { /* Private mode. */ }
+                }}>
+                {views.map(([key,title])=><option key={key} value={key}>{title}</option>)}
+              </select>
             )}
           </div>
 
-          {!loading && !loadFailed && nonDemoMemorials.length > 0 && (
-            <label className="directory-search">
+          <div className="directory-scope" role="group" aria-label={ru?'Где искать':'Search scope'}>
+            <button type="button" aria-pressed={!publicScope} onClick={()=>switchScope(false)}>{ru?'Свои и доступные':'My memorials'}</button>
+            <button type="button" aria-pressed={publicScope} onClick={()=>switchScope(true)}>{ru?'Публичные':'Public'}</button>
+          </div>
+          {publicScope?<Kin embedded searchText={search} onSearch={setSearch} onRemember={remember}/>:<>
+          <label className="directory-search">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-              <input type="search" value={search} onChange={e => setSearch(e.target.value)}
+              <input type="search" value={search} onBlur={remember} onChange={e => setSearch(e.target.value)}
                 aria-label={ru ? 'Поиск по имени, девичьей фамилии или году' : 'Search by name, birth surname or year'}
-                placeholder={ru ? 'Имя, девичья фамилия, год' : 'Name, birth surname or year'} />
+                placeholder={ru ? 'Имя, фамилия, год, ссылка или код' : 'Name, year, link or code'}
+                onKeyDown={e=>{
+                  if(e.key==='Enter'&&/^(?:VSP-|https?:|#?\d+$)/i.test(search.trim()))switchScope(true)
+                }}/>
             </label>
-          )}
-          {!loading && !loadFailed && search.trim() && !visibleMemorials.length && <p role="status">{ru ? 'Ничего не найдено' : 'No results'}</p>}
+          <div className="hub-tools">{Object.entries({all:ru?'Все':'All',mine:ru?'Мои':'Mine',shared:ru?'Доступные':'Shared with me',saved:ru?'Избранное':'Saved'}).map(([key,title])=><button key={key} aria-pressed={group===key} onClick={()=>choose(key)}>{title}</button>)}</div>
+          {!favorites&&<p role="alert">{ru?'Не удалось загрузить избранное':'Could not load favorites'}</p>}
+          {/^(?:VSP-|https?:|#?\d+$)/i.test(search.trim())&&<button className="hub-pill" type="button" onClick={()=>switchScope(true)}>{ru?'Открыть по номеру, ссылке или коду':'Open by ID, link or code'}</button>}
+          {!loading && !loadFailed && search.trim() && !visibleMemorials.length && <p role="status">{ru ? 'Ничего не найдено. Попробуйте выбрать «Публичные».' : 'No results. Try the Public tab.'}</p>}
           {loadFailed ? (
             <div role="alert">
               <p>{ru ? 'Не удалось загрузить семейные страницы. Попробуйте ещё раз.' : 'Family pages could not be loaded. Please try again.'}</p>
@@ -262,6 +295,7 @@ function Home() {
 
             </>
           )}
+        </>}
         <div className="directory-pricing"><Link to="/pricing">{ru ? 'Тарифы и возможности' : 'Plans and features'}</Link></div>
       </div>
 

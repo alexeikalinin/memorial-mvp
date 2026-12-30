@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Text, View } from "react-native";
 import { router } from "expo-router";
 import { useSession } from "../auth/session";
 import type { MobileApi } from "../api/client";
@@ -34,7 +34,7 @@ export default function Account() {
     finally{ setJoining(false); }
   }
   if(!user)return null;
-  return <Screen title="Аккаунт и подписка" onBack={()=>router.back()} onRefresh={()=>{setLoading(true);setError("");refresh(r=>r+1);}} refreshing={loading}>
+  return <Screen title="Аккаунт и данные" onBack={()=>router.back()} onRefresh={()=>{setLoading(true);setError("");refresh(r=>r+1);}} refreshing={loading}>
     <View style={s.card}>
       <Text style={s.h2}>{user.full_name||user.username}</Text>
       <Text style={s.text} selectable>{user.email}</Text>
@@ -48,6 +48,8 @@ export default function Account() {
         <Text style={s.text}>Ответы мемориала за месяц · {usage.chat_messages_used}{usage.chat_messages_limit==null?" · без лимита":" из "+usage.chat_messages_limit}</Text>
         <Text style={s.small}>Лимит общий для всех страниц аккаунта.</Text>
       </View>}
+    <Row compact title="Изменить пароль" onPress={()=>void Linking.openURL(api.websiteUrl("/forgot-password")).catch(e=>setError(message(e)))}/>
+    <Row compact title="Способы входа и архив на сайте" body="Привязать Google или Яндекс ID, скачать архив. Войдите в тот же аккаунт." onPress={()=>void Linking.openURL(api.websiteUrl("/?profile=account")).catch(e=>setError(message(e)))}/>
     <Row title="Тарифы" body="Условия и заявка без оплаты" icon={catalog?"−":"+"} onPress={()=>setCatalog(!catalog)}/>
     {catalog&&<>
       {plans.map(plan=><View key={plan.name} style={s.card}>

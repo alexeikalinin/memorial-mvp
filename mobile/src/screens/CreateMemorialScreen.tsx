@@ -77,14 +77,14 @@ export function CreateMemorialScreen({
           <Text accessibilityLiveRegion="polite" style={s.h2}>Такой мемориал уже есть</Text>
           <Text style={s.text}>Совпадают имя, обе даты и место рождения. Проверьте страницу перед созданием второй.</Text>
           {sent === key ? (
-            <Button label="Заявка отправлена · К исходящим" onPress={() => router.push("/kin?tab=outbox")} />
+            <Button label="Заявка отправлена · К отправленным" onPress={() => router.push("/notifications?tab=outbox")} />
           ) : selected && duplicates.includes(selected) ? (
             <Proposal api={api} target={selected} pages={[]} back={() => setSelected(undefined)}
               done={() => {setSent(key); setSelected(undefined);}} />
           ) : duplicates.map(row => (
             <Button key={row.id} disabled={busy}
-              label={(row.owned ? "Моя страница" : "Запросить доступ") + " · " + row.name}
-              onPress={() => row.owned ? router.push(`/m/${row.id}`) : setSelected(row)} />
+              label={(row.owned ? "Моя страница" : row.is_public ? "Открыть мемориал" : "Запросить доступ") + " · " + row.name}
+              onPress={() => row.owned || row.is_public ? router.push(`/m/${row.id}`) : setSelected(row)} />
           ))}
           {(!selected || !duplicates.includes(selected)) && <Button secondary
             label="Это другой человек · Создать страницу" busy={busy} onPress={() => void create(true)} />}

@@ -1,3 +1,4 @@
+import {useScreenRefresh} from "../utils/useScreenRefresh";
 import React,{useCallback,useState} from "react";
 import { Pressable, Text, View } from "react-native";
 import Icon from "@expo/vector-icons/MaterialCommunityIcons";
@@ -9,14 +10,12 @@ import {styles as s,colors} from "../theme";
 export function Bell(){
  const {api,user}=useSession();
  const [count,setCount]=useState(0);
- useFocusEffect(useCallback(()=>{
+ const generation=React.useRef(0);
+ useScreenRefresh(useCallback(()=>{
    if(!user)return;
-   let active=true;
-   const refresh=()=>void api.notifications().then(data=>{if(active)setCount(data.unread)}).catch(()=>{});
-   refresh();
-   const timer=setInterval(refresh,60000);
-   return ()=>{active=false;clearInterval(timer)};
- },[api,user]));
+   const request=++generation.current;
+   void api.notifications().then(data=>{if(request===generation.current)setCount(data.unread)}).catch(()=>{});
+ },[api,user]),useCallback(()=>{generation.current++;},[]));
  if(!user)return null;
  return <Pressable accessibilityRole="button" accessibilityLabel={"Уведомления"+(count?", непрочитанных "+count:"")}
    onPress={()=>router.push("/notifications")} style={{width:48,height:48,alignItems:"center",justifyContent:"center"}}>

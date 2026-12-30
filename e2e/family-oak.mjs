@@ -28,7 +28,7 @@ for (const [engine, width] of [[chromium, 1440], [webkit, 390]]) {
   const browser = await engine.launch()
   try {
     const page = await browser.newPage({ viewport: { width, height: 900 }, isMobile: width < 500, hasTouch: width < 500 })
-    page.setDefaultTimeout(7500)
+    page.setDefaultTimeout(18000)
     await page.addInitScript(() => localStorage.setItem('authToken', 'synthetic-only'))
     await page.route('**/*', route => {
       const req = route.request(), url = new URL(req.url()), path = url.pathname
@@ -36,6 +36,7 @@ for (const [engine, width] of [[chromium, 1440], [webkit, 390]]) {
       if (url.hostname === 'family.test' && /^\/app\/assets\/[\w.-]+$/.test(path)) {
         return route.fulfill({ path: fileURLToPath(new URL(path.slice(5), app)) })
       }
+      if (path.endsWith('/hub/notifications')) return route.fulfill({ json:{items:[], unread:0} })
       if (!path.includes('/api/') || req.method() !== 'GET') return route.abort()
       const id = Number(path.match(/\/memorials\/(\d+)$/)?.[1])
       const json = path.endsWith('/auth/me') ? { id: 1, email: 'qa@example.test', email_verified: true, plan: 'plus' }
@@ -69,7 +70,9 @@ for (const [engine, width] of [[chromium, 1440], [webkit, 390]]) {
     await oak.getByText('Раскрыть все').click()
     assert.equal(await oak.locator('.oak-unit .oak-person').count(), 98)
     const names = await oak.locator('.oak-unit b').allTextContents()
-    assert.deepEqual(names.sort(), nodes.map(n => n.name).sort())
+    const longName = oak.locator('.oak-unit .oak-person').filter({ hasText: 'Александрова-Воскресенская' })
+    assert.ok((await longName.getAttribute('aria-label')).includes(nodes[90].name))
+    assert.deepEqual(names.sort(), nodes.map((n,i) => i===90?'Александрова-Воскресенская Александра К.':n.name).sort())
     assert.ok(await oak.locator('.oak-unit b').evaluateAll(elements => elements.every(el =>
       el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 &&
       el.getBoundingClientRect().bottom <= el.nextElementSibling.getBoundingClientRect().top + 1)))

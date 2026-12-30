@@ -15,6 +15,8 @@ const D=process.env.SHOTS
  await p.getByLabel('Пароль',{exact:true}).fill(process.env.QA_PASSWORD || 'MobileTest123!')
  await btn('Войти').click()
  await p.getByRole('button').filter({hasText:'Анна Соколова'}).first().click()
+ await btn('Управление страницей').click()
+ await p.getByRole('button',{name:/^Сведения и оформление/}).click()
  const c=await p.context().newCDPSession(p)
  async function swipe(x,y,dx,dy){
  for(let i=0;i<=10;i++){

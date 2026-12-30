@@ -176,7 +176,7 @@ function ScopedChat({ voiceRequest, allowFamily, storageKey, memorialId, coverPh
   const [voiceStep, setVoiceStep] = useState(0)
   useEffect(()=>{
     if(voiceRequest&&canManageVoice){setVoiceStep(hasCustomVoice?2:0);setShowVoicePanel(true)}
-  },[voiceRequest,canManageVoice])
+  },[voiceRequest,canManageVoice,hasCustomVoice])
   const voiceDialog = useRef(null)
   const voiceBody = useRef(null)
   const [voiceSamples, setVoiceSamples] = useState([]) // { id, file, label }[] — накопленные образцы перед отправкой

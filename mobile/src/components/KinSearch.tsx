@@ -1,6 +1,7 @@
 import { Favorite } from "./Hub";
-import React, { useState } from "react";
-import { memorialPath } from "../navigation/links";
+import React, { useCallback, useRef, useState } from "react";
+import { useScreenRefresh } from "../utils/useScreenRefresh";
+import { directoryPath } from "../navigation/links";
 import { router } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import type { MobileApi } from "../api/client";
@@ -32,7 +33,7 @@ export function Choices<T extends string | number | null>({
 }) {
   return (
     <View style={{ gap: 8 }}>
-      <Text style={s.text}>{label}</Text>
+      {!!label && <Text style={s.text}>{label}</Text>}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {options.map(([id, text]) => (
           <View key={String(id)} style={{ maxWidth: "100%" }}>
@@ -118,6 +119,7 @@ export function Proposal({
   source,
   code,
   intent="access",
+  initialRelation,
   done,
   back,
 }: {
@@ -126,6 +128,7 @@ export function Proposal({
   pages: KinPerson[];
   source?: KinPerson;
   code?: string;
+  initialRelation?: KinRelation;
   intent?: "family"|"access"|"memory";
   done: (text: string) => void;
   back: () => void;
@@ -133,7 +136,7 @@ export function Proposal({
   const family = intent==="family" && (target.owned || target.allow_family !== false);
   const access = !target.owned && target.allow_access !== false;
   const [from, setFrom] = useState<number | null>(family ? source?.id ?? null : null);
-  const [relationship, setRelationship] = useState<KinRelation | null>(null);
+  const [relationship, setRelationship] = useState<KinRelation | null>(initialRelation ?? null);
   const [role, setRole] = useState<KinRole>(access && !family ? "viewer" : null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -176,7 +179,7 @@ export function Proposal({
           message: note.trim(),
           ...(code ? { code } : {}),
         });
-        done("Заявка отправлена. Ответ появится в исходящих.");
+        done("Заявка отправлена. Ответ появится в «Уведомлениях».");
       }
     } catch (e) {
       setError(message(e));
@@ -288,14 +291,19 @@ export function KinSearch({
   pages,
   source,
   accessible,
+  query: q, onQuery, remote = true, initialRelation, onLinked,
 }: {
   api: MobileApi;
   pages: KinPerson[];
   source?: KinPerson;
   accessible:Set<number>;
+  query: string;
+  onQuery: (value:string)=>void;
+  remote?: boolean;
+  onLinked?: (notice:string)=>void;
+  initialRelation?: KinRelation;
 }) {
-  const [q, setQ] = useState(""),
-    [birth, setBirth] = useState(""),
+  const [birth, setBirth] = useState(""),
     [death, setDeath] = useState(""),
     [birthApprox, setBirthApprox] = useState(false),
     [deathApprox, setDeathApprox] = useState(false),
@@ -308,19 +316,53 @@ export function KinSearch({
   const [intent,setIntent]=useState<"family"|"access"|"memory">("access");
   const [filters,setFilters]=useState(false);
   const code=kinCode(q);
-  const path=memorialPath(q.trim()) || (/^#?[1-9]\d*$/.test(q.trim())&&Number.isSafeInteger(Number(q.trim().replace("#",""))) ? "/m/"+q.trim().replace("#","") : null);
+  const path=directoryPath(q);
+  const generation=useRef(0);
+  const [submitted,setSubmitted]=useState(false);
+  const [revision,retry]=useState(0);
+  const sourceId=source?.id;
+  useScreenRefresh(useCallback(()=>{
+    if(!remote){setBusy(false);return;}
+    if(!submitted || target || !revision) return;
+    const request=++generation.current;
+    const matches=code ? api.kinResolve(code) : api.kinSearch(q, {
+      town, birth_year:birth, death_year:death, birth_approx:birthApprox, death_approx:deathApprox,
+      public_only:!sourceId,
+    });
+    void matches.then(rows=>{
+      if(request!==generation.current)return;
+      setResults(rows.filter(row=>row.id!==sourceId && (code || sourceId || row.is_public)));
+      setError("");
+    }).catch(e=>{
+      if(request===generation.current){setResults(undefined);setError(message(e));}
+    }).finally(()=>{if(request===generation.current)setBusy(false)});
+  },[api,sourceId,code,q,remote,submitted,target,birth,death,town,birthApprox,deathApprox,revision]),
+  useCallback(()=>{generation.current++;},[]));
   const byCode=!!(code||path);
   function select(row:KinResult, action:typeof intent){
     setTarget({...row,allow_access:!accessible.has(row.id)&&!row.is_public&&row.allow_access!==false});
     setIntent(action);
   }
   async function search() {
-    if (busy) return;
+    if (busy || (!remote && !byCode)) return;
     setResults(undefined);
     setError("");
     setNotice("");
 
-    if(path){router.push(path as `/m/${number}`);return;}
+    if(path){
+      if(!source){router.push(path as `/m/${number}`);return;}
+      const id=Number(path.slice(3));
+      if(id===source.id){setError("Укажите другой мемориал.");return;}
+      setBusy(true);
+      try {
+        const [page,opts] = await Promise.all([api.getMemorial(id),api.pageOptions(id)]);
+        setResults([{...opts, id, name:page.name, owned:pages.some(p=>p.id===id), is_public:page.is_public,
+          birth_year:page.birth_year_only??null, death_year:page.death_year_only??null,
+          maiden_name:page.maiden_name??null, town:page.birth_city??null}]);
+      } catch {setError("Эта страница недоступна. Попросите у семьи код или приглашение.");}
+      finally {setBusy(false);}
+      return;
+    }
     if (byCode && !code) {
       setError("Вставьте код VSP целиком или ссылку от семьи.");
       return;
@@ -339,21 +381,15 @@ export function KinSearch({
       setError("Введите примерный год или снимите отметку «Не помню точно».");
       return;
     }
+    setSubmitted(true);
     setBusy(true);
-    try {
-      const matches = code
-        ? await api.kinResolve(code)
-        : await api.kinSearch(q, {town, birth_year: birth, death_year: death,
-            birth_approx: birthApprox, death_approx: deathApprox});
-      setResults(matches.filter((row) => row.id !== source?.id));
-    } catch (e) {
-      setError(message(e));
-    } finally {
-      setBusy(false);
-    }
+    retry(v=>v+1);
   }
   function edit<T,>(update: (text: T) => void) {
     return (text: T) => {
+      generation.current++;
+      setSubmitted(false);
+      setBusy(false);
       setResults(undefined);
       setError("");
       setNotice("");
@@ -368,12 +404,13 @@ export function KinSearch({
         source={source}
         target={target}
         intent={intent}
+        initialRelation={initialRelation}
         code={code ?? undefined}
         back={() => setTarget(undefined)}
         done={(text) => {
-          setNotice(text);
+          if(intent==="family"&&onLinked)onLinked(text);
+          else setNotice(text);
           setTarget(undefined);
-
         }}
       />
     );
@@ -388,18 +425,19 @@ export function KinSearch({
         </Text>
       )}
       <Field
-        label="Имя, номер, ссылка или код"
+        label="Имя, фамилия, год, ссылка или код"
         placeholder={
-          "Можно указать прежнюю фамилию"
+          "Фамилия, в том числе прежняя"
         }
         maxLength={255}
         autoCorrect={false}
         value={q}
-        onChangeText={edit(setQ)}
-        editable={!busy}
+        onChangeText={edit(onQuery)}
+        clearButtonMode="while-editing"
         returnKeyType="search"
         onSubmitEditing={() => void search()}
       />
+      {(remote||byCode)&&<>
       {!byCode&&<Button secondary label={filters?"Скрыть фильтры":"Уточнить годы и город"} onPress={()=>setFilters(!filters)}/>}
       {!byCode && filters && (
         <>
@@ -417,19 +455,20 @@ export function KinSearch({
         </>
       )}
       <Button
-        label={byCode ? (path?"Открыть мемориал":"Найти по коду") : "Найти мемориал"}
+        label={byCode ? (path?"Открыть мемориал":"Найти по коду") : "Найти"}
         disabled={!q.trim()}
         busy={busy}
         onPress={() => void search()}
       />
+      </>}
       <ErrorText error={error} />
-      {results?.length === 0 && (
+      {remote && results?.length === 0 && (
         <Text style={s.text}>
           Совпадений нет. Уточните данные или попросите у семьи ссылку. В дереве
           можно создать личную карточку.
         </Text>
       )}
-      {results?.map((row) => (
+      {(remote||byCode) && results?.map((row) => (
         <View key={row.id} style={s.card}>
           <Text style={s.h2}>{row.name}</Text>
           {!!kinDetails(row) && (

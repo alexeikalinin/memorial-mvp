@@ -368,7 +368,13 @@ async def _avatar_chat_response(
     
     from app.services.profile_facts import profile_answer
     fact = profile_answer(request.question, memorial, request.language)
-    if not all_memories and not fact:
+    # Family sources are never used as the speaker's personal stories, voice or cache.
+    family_memories = []
+    if family_memorial_map and not fact:
+        family_memories = db.query(Memory).filter(
+            Memory.memorial_id.in_(family_memorial_map.keys()), Memory.status == "approved",
+        ).order_by(Memory.id.desc()).limit(30).all()
+    if not all_memories and not family_memories and not fact:
         no_mem_msg = (
             "I don't have any memories yet. Please add some memories so I can answer questions."
             if request.language == "en" else
@@ -395,7 +401,7 @@ async def _avatar_chat_response(
 
     # Creation time is irrelevant: a family can add childhood memories decades later.
     all_memories = [m for m in all_memories if within_lifetime(m)]
-    overview = is_memory_overview_question(request.question)
+    overview = is_memory_overview_question(request.question) and bool(all_memories)
     if not fact and not overview and saved_speech is None:
         # Проверяем, есть ли воспоминания с embeddings
         # Важно: используем новый запрос к БД, чтобы избежать проблем с кэшем сессии
@@ -541,15 +547,6 @@ async def _avatar_chat_response(
                     if memory and within_lifetime(memory):
                         source_memorial_id = memory.memorial_id
                         text = memory.content
-                        # Добавляем метку, если воспоминание от родственника
-                        if source_memorial_id and source_memorial_id != request.memorial_id and source_memorial_id in family_memorial_map:
-                            rel_name, rel_type = family_memorial_map[source_memorial_id]
-                            if request.language == "en":
-                                label = f"[From memories of {rel_name} ({rel_type})]: "
-                            else:
-                                label = f"[Из воспоминаний {rel_name} ({rel_type})]: "
-                            text = label + text
-                            has_family_context = True
                         context_chunks.append({
                             "text": text,
                             "memory_id": memory.id,
@@ -566,7 +563,8 @@ async def _avatar_chat_response(
         if not fact and not overview and saved_speech is None:
             included_ids = {chunk.get("memory_id") for chunk in context_chunks}
             remaining = 18000
-            for memory in sorted(all_memories, key=lambda item: item.id, reverse=True):
+            approved = all_memories + [m for m in family_memories if within_lifetime(m)]
+            for memory in sorted(approved, key=lambda item: item.id, reverse=True):
                 if memory.id in included_ids or remaining <= 0:
                     continue
                 piece = (memory.content or "").strip()[:remaining]
@@ -578,10 +576,19 @@ async def _avatar_chat_response(
                     "contributor_name": memory.contributor_name,
                     "score": 0.35,
                     "title": memory.title,
-                    "source_memorial_id": request.memorial_id,
+                    "source_memorial_id": memory.memorial_id,
                 })
                 included_ids.add(memory.id)
                 remaining -= len(piece)
+
+        # Attribute both indexed and fallback chunks to their actual author.
+        for chunk in context_chunks:
+            relative = family_memorial_map.get(chunk["source_memorial_id"])
+            if relative:
+                name, relation = relative
+                prefix = "From memories of" if request.language == "en" else "Из воспоминаний"
+                chunk["text"] = f"[{prefix} {name} ({relation})]: " + chunk["text"]
+                has_family_context = True
 
         if not context_chunks and not fact:
             print(f"❌ No context chunks after RAG + DB fallback (similar_hits={len(similar_memories)})")

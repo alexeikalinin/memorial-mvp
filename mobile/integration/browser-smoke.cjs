@@ -142,7 +142,7 @@ fs.mkdirSync(out, { recursive: true });
     await mobile.screenshot({path:path.join(out,'mobile-materials.png'),fullPage:true});
     await mobile.getByRole("button", { name: "Назад", exact: true }).click();
     await mobile
-      .getByRole("button", { name: /^Разговор по воспоминаниям/ })
+      .getByRole("button", { name: /^Диалог$/ })
       .click();
     await mobile.getByLabel("Ваш вопрос").fill("Проверка общего сервера");
     await mobile

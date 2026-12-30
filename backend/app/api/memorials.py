@@ -244,13 +244,14 @@ async def list_demo_memorials(db: Session = Depends(get_db)):
 @router.post("/", response_model=MemorialResponse, status_code=status.HTTP_201_CREATED)
 async def create_memorial(
     memorial: MemorialCreate,
+    lang: str = Depends(get_lang),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """
     Создать новый мемориал. Текущий пользователь автоматически получает роль OWNER.
     """
-    check_memorial_limit(current_user, db)
+    check_memorial_limit(current_user, db, lang)
     from app.api import hub
     db_memorial = Memorial(**memorial.model_dump(exclude={"birth_city"} | hub.PERSON), owner_id=current_user.id)
     db.add(db_memorial)
@@ -467,15 +468,16 @@ async def update_memorial(
     memorial = require_memorial_access(memorial_id, current_user, db, min_role=UserRole.EDITOR)
     
     update_data = memorial_update.dict(exclude_unset=True)
-    from app.api.kin import Directory, invalidate
+    from app.api.kin import Directory, Privacy, invalidate
     if "is_public" in update_data and update_data["is_public"] != memorial.is_public:
         if current_user.id != memorial.owner_id:
             raise HTTPException(403, "Only the owner can change visibility")
         db.query(Directory).filter_by(mid=memorial_id).update(
             {"mode": "public" if update_data["is_public"] else "private", "code": None})
+        if not update_data["is_public"]:
+            db.query(Privacy).filter_by(mid=memorial_id).update({"listed": False})
         invalidate(db, memorial_id)
     if "death_date" in update_data and not update_data["death_date"]:
-        from app.api.kin import Privacy
         db.query(Privacy).filter_by(mid=memorial_id).update({"listed": False})
         if db.query(Directory).filter_by(mid=memorial_id, mode="search").update({"mode": "private"}):
             invalidate(db, memorial_id)

@@ -14,7 +14,7 @@ import {
   setAudioModeAsync,
 } from "expo-audio";
 import { useVideoPlayer, VideoView } from "expo-video";
-import { Button } from "./UI";
+import { Button, ErrorText } from "./UI";
 import { styles as s } from "../theme";
 import type { MobileApi, Media } from "../api/client";
 type Source = { uri: string; headers?: Record<string, string> };
@@ -114,25 +114,33 @@ function AudioControl({
 }: {
   source: { uri: string; headers?: Record<string, string> };
 }) {
+  const [attempt,retry]=React.useState(0);
+  return <Playback key={source.uri+":"+attempt} source={source} retry={()=>retry(n=>n+1)} />;
+}
+function Playback({source,retry}:{source: Source; retry:()=>void}) {
   const player = useAudioPlayer(source);
   const status = useAudioPlayerStatus(player);
-  return (
-    <Button
-      secondary
-      label={status.playing ? "Пауза" : "▶ Прослушать"}
-      onPress={() => {
-        if (status.playing) player.pause();
-        else
-          void setAudioModeAsync({
-            allowsRecording: false,
-            playsInSilentMode: true,
-          }).then(() => {
-            if (status.didJustFinish) void player.seekTo(0);
-            player.play();
-          });
-      }}
-    />
-  );
+  const timer=React.useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+  const [failed,setFailed]=React.useState(false);
+  React.useEffect(()=>{
+    if(status.playing||status.error||status.didJustFinish) clearTimeout(timer.current);
+    return ()=>clearTimeout(timer.current);
+  },[status.playing,status.error,status.didJustFinish]);
+  async function toggle() {
+    try {
+      if(status.playing){player.pause();return;}
+      clearTimeout(timer.current);
+      await setAudioModeAsync({allowsRecording:false,playsInSilentMode:true});
+      if(status.didJustFinish) await player.seekTo(0);
+      player.play();
+      timer.current=setTimeout(()=>{player.pause();setFailed(true)},15000);
+    } catch {setFailed(true);}
+  }
+  if (failed || status.error || status.playbackState==="failed") return <>
+    <ErrorText error="Не удалось воспроизвести запись. Проверьте соединение и доступ к странице."/>
+    <Button label="Загрузить запись заново" secondary onPress={retry}/>
+  </>;
+  return <Button secondary label={status.playing?"Пауза":"▶ Прослушать"} onPress={()=>void toggle()}/>;
 }
 function VideoPlayer({
   source,

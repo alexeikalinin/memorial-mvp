@@ -8,6 +8,7 @@ export default function MemorialShare({ memorial, onClose, onAccess }) {
   const { lang, t } = useLanguage()
   const ru = lang === 'ru'
   const dialog = useRef(null)
+  const [attempt, retry] = useState(0)
   const [qr, setQr] = useState('')
   const [error, setError] = useState(false)
   const [status, setStatus] = useState('')
@@ -22,11 +23,12 @@ export default function MemorialShare({ memorial, onClose, onAccess }) {
   useEffect(() => {
 
     let disposed = false
+    setError(false);setQr('');setUrl('');setStatus('')
     api.get('/kin/'+id+'/share').then(({data})=>{
       if(!disposed){setUrl(data.link);setQr(data.qr)}
     }).catch(()=>{if(!disposed)setError(true)})
     return ()=>{disposed=true}
-  },[id])
+  },[id,attempt])
 
   async function copy() {
     try {
@@ -62,8 +64,9 @@ export default function MemorialShare({ memorial, onClose, onAccess }) {
           <button type="button" className="btn btn-primary" onClick={copy}>{ru ? 'Скопировать ссылку' : 'Copy link'}</button>
           {navigator.share && <button type="button" className="btn btn-secondary" onClick={share}>{ru ? 'Отправить…' : 'Send…'}</button>}
         </div>
-        <div role="status">{status}</div></>}
-        {error ? <p role="alert">{t('detail.qr_error')}</p> : !qr ? <p>{t('public.qr_generating')}</p> : <>
+        </>}
+        <div role="status">{status}</div>
+        {error ? <div role="alert"><p>{ru?'Не удалось получить ссылку и QR-код. Можно скопировать ID.':'Link and QR unavailable. You can still copy the ID.'}</p><button className="btn btn-secondary" onClick={()=>retry(n=>n+1)}>{ru?'Повторить':'Retry'}</button></div> : !qr ? <p>{t('public.qr_generating')}</p> : <>
           <img className="share-qr" src={qr} alt="QR" />
           <p>{ru ? 'QR-код открывает эту же страницу.' : 'The QR code opens the same page.'}</p>
           <a className="btn btn-secondary btn-download-qr" href={qr} download={`memorial_${id}_qr.png`}>{t('public.download_png')}</a>

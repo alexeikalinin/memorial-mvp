@@ -27,7 +27,7 @@ export default function VerifyEmailPage() {
         setStatus('error')
         setMessage(err.response?.data?.detail || t('verifyEmail.default_error'))
       })
-  }, [token])
+  }, [token, t])
 
   return (
     <div className="auth-page">

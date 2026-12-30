@@ -20,7 +20,7 @@ const { chromium, expect } = require("../../e2e/node_modules/@playwright/test");
     page.on("response", r => {
       if (new URL(r.url()).pathname.endsWith("/media/portrait/1/avatar.jpg")) portraits.push(r.status());
     });
-    await button(/^Семейное дерево$/).click();
+    await button(/^Семья$/).click();
     await expect(page.getByText("Здесь пока нет родных")).toHaveCount(0);
     await button(/^Обновить дерево$/).click();
     const board = page.getByTestId("tree-viewport");
@@ -66,9 +66,28 @@ const { chromium, expect } = require("../../e2e/node_modules/@playwright/test");
       )).toBe(true);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
+    // The global directory stays on the Memorials screen. The relative picker
+    // starts in context, keeps a partially typed card and preselects kinship.
+    await button(/^В центр · Соколова Александра/).click();
+    await expect(button(/^Найти мемориал/)).toHaveCount(0);
+    await button(/^Добавить родственника$/).click();
+    await button(/^Брат или сестра$/).click();
+    const cardName=page.getByLabel("Имя и фамилия",{exact:true});
+    await cardName.fill("Александр");
+    await button(/^Выбрать существующий мемориал$/).click();
+    await button(/^Вернуться к карточке$/).click();
+    await expect(cardName).toHaveValue("Александр");
+    await button(/^Выбрать существующий мемориал$/).click();
+    await page.getByRole("textbox",{name:"Имя, фамилия, год, ссылка или код",exact:true}).fill("3");
+    await button(/^Открыть мемориал$/).click();
+    await button(/^Добавить в семейное дерево$/).click();
+    await expect(button(/^✓ Брат или сестра$/)).toBeVisible();
+    await button(/^Связать страницы$/).click();
+    await button(/^Вернуться в дерево$/).click();
+    await expect(button(/^Добавить родственника$/)).toBeVisible();
     await button(/^Назад$/).click();
-    await expect(button(/^Семейное дерево$/)).toBeVisible();
-    console.log("Relatives passed: retry, pinch, zoom controls, groups, navigation, years, protected portrait and narrow widths");
+    await expect(button(/^Семья$/)).toBeVisible();
+    console.log("Relatives passed: retry, pinch, zoom controls, groups, navigation, years, protected portrait, narrow widths and choosing a relative in context");
   } finally {
     await browser.close();
   }

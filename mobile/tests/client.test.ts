@@ -470,14 +470,18 @@ test("private sharing, access and removal use authenticated account operations",
   await api.sharePage(7);
   await api.center();
   await api.askToRead(7,"Мы учились вместе");
+  await api.askToRead(7,"Хочу отредактировать историю","editor");
   await api.reviewFamily(3,"accept");
+  await api.deleteMemorial(7);
   await api.deleteAccount("test@example.com","УДАЛИТЬ");
   assert.deepEqual(calls,[
-    {url:"/api/v1/kin/7/privacy",method:"PUT",body:privacy},
+    {url:"/api/v1/kin/7/privacy",method:"PUT",body:{...privacy,listed:false}},
     {url:"/api/v1/kin/7/share",method:"GET",body:null},
     {url:"/api/v1/kin/center",method:"GET",body:null},
     {url:"/api/v1/memorials/7/access/request",method:"POST",body:{requested_role:"viewer",message:"Мы учились вместе"}},
+    {url:"/api/v1/memorials/7/access/request",method:"POST",body:{requested_role:"editor",message:"Хочу отредактировать историю"}},
     {url:"/api/v1/family/requests/3/respond",method:"POST",body:{decision:"accept"}},
+    {url:"/api/v1/memorials/7",method:"DELETE",body:null},
     {url:"/api/v1/auth/me/delete",method:"POST",body:{email:"test@example.com",confirmation:"УДАЛИТЬ"}},
   ]);
 });

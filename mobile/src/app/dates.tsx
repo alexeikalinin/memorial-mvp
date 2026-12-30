@@ -38,6 +38,7 @@ export default function Dates(){
  return <Screen title="Уведомления и даты" onBack={()=>router.back()}>
    <PushSettings key={user.id} api={api} uid={user.id}/>
    {prefs?<>
+     <Text style={s.h2}>Для всего аккаунта</Text>
      {([["anniversaries","Памятные даты"],["signs","Новые знаки памяти"],["updates","Новые материалы и обновления"]] as const).map(([key,label])=>
        <CheckOption key={key} label={label} checked={prefs[key]} disabled={busy} onChange={v=>edit({[key]:v})}/>)}
      <Text style={s.h2}>Мой день рождения</Text>

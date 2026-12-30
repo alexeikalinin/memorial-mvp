@@ -1,10 +1,11 @@
+import { useVisibleRefresh } from '../utils/useVisibleRefresh'
 import {Favorite} from '../components/Hub'
 import MemorialShare from '../components/MemorialShare'
 import MemorialActions from '../components/MemorialActions'
 import { fullMemorialDate } from '../utils/memorialDates'
 import {memorialName} from '../utils/memorialName'
 import PrivateMemorialAccess from '../components/PrivateMemorialAccess'
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useState, useEffect, useRef } from 'react'
 import { useParams, Link, useSearchParams, useLocation } from 'react-router-dom'
 import { memorialsAPI, accessAPI } from '../api/client'
 import ApiMediaImage from '../components/ApiMediaImage'
@@ -97,34 +98,38 @@ function PublicPage() {
     }
   }
 
-  useEffect(() => {
-    let cancelled = false
-    setLoading(true)
-    setError(null)
-    setAccessDenied(false)
-    const loadData = async () => {
+  const pageVersion=useRef(0)
+  const loadData = useCallback(async (background=false) => {
+      const version=++pageVersion.current
       try {
         const [memRes, memoriesRes, mediaRes] = await Promise.all([
           memorialsAPI.get(id),
           user ? memorialsAPI.getMemories(id) : Promise.resolve({ data: [] }),
           memorialsAPI.getMedia(id),
         ])
-        if (cancelled) return
+        if (version!==pageVersion.current) return
+        setAccessDenied(false);setError(null)
         setMemorial(memRes.data)
         setMemories(Array.isArray(memoriesRes.data) ? memoriesRes.data : [])
         setPhotos(Array.isArray(mediaRes.data) ? mediaRes.data.filter((m) => m.media_type === 'photo') : [])
       } catch (err) {
-        if (!cancelled) setAccessDenied([401,403].includes(err.response?.status))
-        if (!cancelled) setError([401, 403].includes(err.response?.status) ? t('public.private_memorial') : err.response?.status === 404 ? t('public.not_found') : (lang === 'en' ? 'Cannot load this page right now. Please refresh it in a moment.' : 'Сейчас страницу загрузить не удалось. Попробуйте обновить её чуть позже.'))
+        if (version!==pageVersion.current) return
+        if(background&&![401,403,404].includes(err.response?.status))return
+        setMemorial(null);setMemories([]);setPhotos([])
+        setAccessDenied([401,403].includes(err.response?.status))
+        setError([401, 403].includes(err.response?.status) ? t('public.private_memorial') : err.response?.status === 404 ? t('public.not_found') : (lang === 'en' ? 'Cannot load this page right now. Please refresh it in a moment.' : 'Сейчас страницу загрузить не удалось. Попробуйте обновить её чуть позже.'))
       } finally {
-        if (!cancelled) setLoading(false)
+        if (version===pageVersion.current) setLoading(false)
       }
-    }
+    }, [id, user, lang, t])
+
+  useEffect(() => {
+    setLoading(true)
     setRequestSent(false)
     setRequestMessage('')
     loadData()
-    return () => { cancelled = true }
-  }, [id, user?.id])
+  }, [loadData])
+  useVisibleRefresh(() => loadData(true), !loading)
 
   useEffect(() => {
     if (loading || error || !['#chat', '#memories'].includes(hash)) return

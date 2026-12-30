@@ -121,3 +121,8 @@
 .memorial-share .share-qr {display:block;width:min(180px,100%);height:auto;margin:18px auto 0;border-radius:10px}
 .memorial-share .share-url,.memorial-share [role=status] {color:var(--accent-dark);user-select:all}
 .memorial-share [role=status]:not(:empty) {margin-top:10px}
+
+.layout .memory-more .memory-tools > a {display:flex;align-items:center;text-align:left;overflow-wrap:anywhere}
+.layout .memory-more .memory-tools > strong {color:var(--text);padding:4px 8px}
+.layout .memory-more .memory-tools > button.btn-danger {grid-column:1/-1;color:var(--danger);margin-top:12px;overflow-wrap:anywhere;border:1px solid var(--border)}
+.layout .memorial-shortcuts .onboarding-help-btn {width:auto;height:auto;gap:6px;padding:8px 0;color:var(--text-muted);font:inherit;min-height:44px;background:transparent;border:none;cursor:pointer}

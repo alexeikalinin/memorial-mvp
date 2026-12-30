@@ -14,6 +14,7 @@ from app.models import (RelativeCard, CardLink, Memorial, MemorialAccess,
                         User, UserRole, RelationshipType)
 from app.schemas import FullTreeNode, FamilyRelationshipCreate
 from app.services.billing import check_memorial_limit
+from app.i18n import get_lang
 from app.services.family_graph import visible_relationships, store_link, validate_link, REVERSE
 
 router = APIRouter()
@@ -116,12 +117,12 @@ def remove(cid: int, user=Depends(get_current_user), db=Depends(get_db)):
 
 
 @router.post("/cards/{cid}/convert", status_code=201)
-def convert(cid: int, user=Depends(get_current_user), db=Depends(get_db)):
+def convert(cid: int, lang: str = Depends(get_lang), user=Depends(get_current_user), db=Depends(get_db)):
     db.query(User.id).filter_by(id=user.id).with_for_update().one()
     card = own_card(db, user, cid, True)
     if card.is_living:
         raise HTTPException(409, "Для живого родственника доступна только карточка")
-    check_memorial_limit(user, db)
+    check_memorial_limit(user, db, lang)
     page = Memorial(owner_id=user.id, name=card.name, gender=card.gender, birth_date=card.birth_date,
                     death_date=card.death_date, is_public=False)
     db.add(page)
